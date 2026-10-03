@@ -29,13 +29,14 @@ const FLASH_SAMPLE: FlashMessage[] = [
 
 const OOB_MARKUP = '<div hx-swap-oob="beforeend:#flash-container"> … </div>';
 
-/** The Flash channel demo — server-pushed messages into the page's one live region. @internal */
+/** The Flash channel demo — server-pushed messages into the page's toast container. @internal */
 export const FlashSection: FC = () => (
   <CatalogSection id='flash' title='Flash'>
     <CatalogNote>
       Flash is the server channel to the reader: <code>createFlash</code> writes the messages onto a signed, single-read cookie, and the next render
-      hands them to <code>FlashContainer</code> — the fixed container at the bottom right of this page, and the only live region on it.{" "}
-      <code>FlashOob</code> swaps one message into that same container mid-page, with no reload.
+      hands them to <code>FlashContainer</code> — the fixed container at the bottom right of this page. It is visual, not a live region: it hands
+      each message to <code>announce()</code>, which speaks it through the layout's <code>Announcer</code>. <code>FlashOob</code> swaps one message
+      into that same container mid-page, with no reload.
     </CatalogNote>
     <Button tone='neutral' appearance='outline' size='sm' hx-get={`${showcaseRouteMap.api.toast.href()}?type=info`} hx-swap='none'>
       Flash a message
@@ -78,7 +79,7 @@ export const LazySection: FC = () => (
         <code>onError</code> writes each attempt to the line below, and the third resolves.
       </CatalogNote>
       <div data-ref={LAZY_RETRY_REF} class='flex min-h-24 w-full flex-col gap-3 rounded-xl border border-dashed border-border p-4'>
-        <p data-ref={LAZY_RETRY_STATUS_REF} role='status' class='text-sm text-foreground'>
+        <p data-ref={LAZY_RETRY_STATUS_REF} class='text-sm text-foreground'>
           {LAZY_RETRY_PENDING}
         </p>
       </div>

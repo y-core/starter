@@ -97,7 +97,7 @@ describe("SettingsSurface", () => {
   it("names the unvalidated settings row from the control itself", async () => {
     const out = await render(<SettingsSurface />);
     expect(openTagsOfSlot(out, "switch")).toEqual([
-      '<label data-slot="switch" data-orientation="horizontal" data-label-position="after" data-size="md" class="state-busy inline-flex items-center gap-2 state-invalid">',
+      '<label data-slot="switch" data-orientation="horizontal" data-label-position="after" data-size="md" class="group/switch state-busy inline-flex items-center gap-2 state-invalid">',
     ]);
     expect(textsOf(out, "label")).toEqual(["Rows per page", "Row height", "Show subpath"]);
   });
@@ -119,7 +119,7 @@ describe("FeedbackSurface", () => {
 
   it("scopes the Spinner to the control in flight and the Skeleton to the known shape", async () => {
     const busy = cardOf(await render(<FeedbackSurface />), "Spinner or Skeleton");
-    expect(openTagsOfSlot(busy, "spinner")).toEqual(['<span data-slot="spinner" role="status" class="inline-flex items-center justify-center">']);
+    expect(openTagsOfSlot(busy, "spinner")).toEqual(['<span data-slot="spinner" class="inline-flex items-center justify-center">']);
     expect(openTagsOfSlot(busy, "skeleton")).toEqual([
       '<div data-slot="skeleton" aria-hidden="true" class="rounded-field bg-muted motion-safe:animate-pulse h-4 w-3/4">',
       '<div data-slot="skeleton" aria-hidden="true" class="rounded-field bg-muted motion-safe:animate-pulse h-4 w-full">',

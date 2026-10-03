@@ -76,7 +76,7 @@ describe("ShowcaseContent", () => {
       );
       expect(headingText(out)).toBe(`UI Component Showcase — ${SHOWCASE_PAGES[which].label}`);
       expect(tagWith(out, "id", "flash-container")).toBe(
-        '<section data-slot="toast-container" data-position="bottom-right" aria-label="Notifications" aria-live="polite" aria-atomic="false" class="fixed z-50 flex max-h-dvh w-full max-w-sm flex-col gap-2 p-4 bottom-4 right-4 items-end" id="flash-container">',
+        '<section data-slot="toast-container" data-scope="toast-container" data-position="bottom-right" aria-label="Notifications" class="fixed z-50 flex max-h-dvh w-full max-w-sm flex-col gap-2 p-4 bottom-4 right-4 items-end" id="flash-container">',
       );
     }
   });
@@ -331,7 +331,7 @@ describe("ShowcaseContent", () => {
     ]);
   });
 
-  it("renders one toast container per position, every one silenced to aria-live=off", async () => {
+  it("renders one toast container per position, every one without the scope that would announce it", async () => {
     const body = await bodyOf("toast");
     const containers = openTags(body, "toast-container");
     expect(containers.map((tag) => attrOf(tag, "data-position"))).toEqual([
@@ -342,7 +342,7 @@ describe("ShowcaseContent", () => {
       "bottom-center",
       "bottom-right",
     ]);
-    expect(containers.map((tag) => attrOf(tag, "aria-live"))).toEqual(["off", "off", "off", "off", "off", "off"]);
+    expect(containers.map((tag) => attrOf(tag, "data-scope"))).toEqual([null, null, null, null, null, null]);
   });
 
   it("serialises the cycling toast's duration into data-island-state as Flash ships it, leaving the dismiss-only toast an empty state", async () => {
@@ -370,12 +370,13 @@ describe("ShowcaseContent", () => {
     ).toEqual(["neutral", "success", "warning", "destructive", "info", "neutral"]);
   });
 
-  it("announces from exactly one live region on every page, the flash container", async () => {
+  // The layout's `<Announcer />` holds the page's live regions, so the showcase opens none of its own.
+  it("opens no live region on any page", async () => {
     for (const which of PAGE_ORDER) {
       const out = await page(which);
-      expect({ page: which, polite: [...out.matchAll(/aria-live="([^"]*)"/g)].filter((match) => match[1] === "polite").length }).toEqual({
+      expect({ page: which, live: [...out.matchAll(/aria-live="[^"]*"|role="(?:alert|status|log)"/g)].map((match) => match[0]) }).toEqual({
         page: which,
-        polite: 1,
+        live: [],
       });
     }
   });

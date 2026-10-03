@@ -533,13 +533,14 @@ test.describe("the customiser's accent family", () => {
 test.describe("the customiser's copy controls", () => {
   const button = (id: string) => `button[data-copy-target="${id}"]`;
 
-  function control(page: Page, id: string): Promise<{ label: string | undefined; status: string | undefined }> {
+  // The outcome is spoken through the layout's announcer, which holds a message only while it lingers.
+  function control(page: Page, id: string): Promise<{ label: string | undefined; announced: string | undefined }> {
     return page.evaluate(
-      ([selector, targetId]) => ({
+      (selector) => ({
         label: document.querySelector(`${selector} [data-copy-label]`)?.textContent ?? undefined,
-        status: document.querySelector(`[data-copy-status="${targetId}"]`)?.textContent ?? undefined,
+        announced: document.querySelector("[data-slot~='announcer']")?.textContent?.trim() || undefined,
       }),
-      [button(id), id] as const,
+      button(id),
     );
   }
 
@@ -556,7 +557,7 @@ test.describe("the customiser's copy controls", () => {
 
     await expect.poll(() => clipboardText(page)).toBe(displayed ?? "");
     await expect.poll(async () => (await control(page, "css")).label).toBe("Copied");
-    expect((await control(page, "css")).status).toBeTruthy();
+    await expect.poll(async () => (await control(page, "css")).announced).toBeTruthy();
 
     await expect.poll(async () => (await control(page, "css")).label, { timeout: COPY_CONFIRM_MS + 2000 }).toBe("Copy CSS");
   });
@@ -580,7 +581,7 @@ test.describe("the customiser's copy controls", () => {
 
     await page.click(button("css"));
 
-    await expect.poll(async () => (await control(page, "css")).status).toBeTruthy();
+    await expect.poll(async () => (await control(page, "css")).announced).toBeTruthy();
     expect((await control(page, "css")).label).toBe("Copy CSS");
   });
 });

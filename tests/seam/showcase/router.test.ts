@@ -58,8 +58,16 @@ describe("the showcase mount", () => {
   });
 });
 
+/** The bar without the collapsed disclosure twins, innermost first, so each entry is read once in its desktop order. */
+function withoutDisclosures(nav: string): string {
+  const innermost = /<details[^>]*data-slot="navbar-disclosure"[^>]*>(?:(?!<details)[\s\S])*?<\/details>/g;
+  let rest = nav;
+  while (innermost.test(rest)) rest = rest.replace(innermost, "");
+  return rest;
+}
+
 function barLabels(html: string): string[] {
-  const nav = elementOf(html, "nav", 'aria-label="Primary"');
+  const nav = withoutDisclosures(elementOf(html, "nav", 'aria-label="Primary"'));
   return [...nav.matchAll(/data-slot="(?:menu-trigger|navbar-link)"[^>]*>\s*(?:<span>)?([^<]*)/g)].map(([, label = ""]) => label);
 }
 
@@ -92,8 +100,9 @@ describe("the showcase nav entry", () => {
       { href: "/showcase/ui", label: "Components" },
       { href: "/showcase/ui/theme", label: "Theme customiser" },
     ]);
-    expect(text.split('href="/showcase/ui"').length).toBe(2);
-    expect(text.split('href="/showcase/ui/theme"').length).toBe(2);
+    // Once in the menu popup and once in its collapsed disclosure twin.
+    expect(text.split('href="/showcase/ui"').length).toBe(3);
+    expect(text.split('href="/showcase/ui/theme"').length).toBe(3);
   });
 });
 

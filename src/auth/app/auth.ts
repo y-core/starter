@@ -20,6 +20,8 @@ import {
   createNonceStore,
   createOtpStateStore,
   createPasskeyFactor,
+  createRecoveryCodeFactor,
+  createRecoveryCodeStore,
   createSigninFlow,
   createSignupFlow,
   createTotpAppFactor,
@@ -110,6 +112,7 @@ function authStores(env: AppEnv) {
     otpState: createOtpStateStore(db),
     challenges: createChallengeStore(db, { prefix: CHALLENGE_PREFIX }),
     nonces: createNonceStore(db, { prefix: NONCE_PREFIX }),
+    recoveryCodes: createRecoveryCodeStore(db),
   };
 }
 
@@ -166,8 +169,6 @@ function authFactors(stores: AuthStores, keys: AuthKeyRing, options: AuthFactorO
     issuer: options.rpName,
     account: (userId) => authAddress(stores.users, userId),
   });
-  // Declared order decides which factor the verify page demands when two are enrolled, because forge
-  // renders no chooser.
   const built: Record<StepUpFactor, AuthFactorService> = { "totp-app": totpFactor, passkey: passkeyFactor };
   // Every page, guard and ceremony forge serves derives from `offered`, so a factor filtered out here
   // is invisible rather than merely unlinked.
@@ -178,7 +179,19 @@ function authFactors(stores: AuthStores, keys: AuthKeyRing, options: AuthFactorO
       role: "second",
       requirement: requirement as "mandatory" | "optional",
     }));
-  return createFactorRegistry(stores.enrolments, { offered: [{ service: emailOtp, role: "primary" }, ...seconds] });
+  // forge refuses an authenticator app or a passkey offered without recovery codes beside it, and
+  // recovery codes offered with neither.
+  const recovery: AuthFactorOffer[] =
+    seconds.length > 0
+      ? [
+          {
+            service: createRecoveryCodeFactor({ factors: stores.enrolments, codes: stores.recoveryCodes }),
+            role: "second",
+            requirement: "optional",
+          },
+        ]
+      : [];
+  return createFactorRegistry(stores.enrolments, { offered: [{ service: emailOtp, role: "primary" }, ...seconds, ...recovery] });
 }
 
 /** The domain services one auth request runs against — the `resolveServices` seam, built once per request. */

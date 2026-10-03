@@ -13,7 +13,7 @@ export default defineFeatures({
   // feature:contact:begin
   contact: {
     directories: ["src/contact/", "tests/unit/contact/", "tests/seam/contact/", "tests/browser/contact/", "tests/workerd/contact/"],
-    seams: ["src/worker.ts", "config/assets.ts", "CLAUDE.md"],
+    seams: ["src/worker.ts", "src/client/main.ts", "config/steps.ts", "config/assets.ts", "CLAUDE.md"],
     requires: ["email", "turnstile", "rate-limit"],
   },
   // feature:contact:end
@@ -48,6 +48,8 @@ export default defineFeatures({
   // feature:db:begin
   db: {
     directories: ["src/db/", "config/db/", "tests/seam/db/"],
+    files: ["config/db.ts"],
+    scripts: ["db:backup", "db:compose", "db:lint", "db:migrate", "db:migrate:remote", "db:reset", "db:restore", "db:schema:check", "db:status"],
     seams: ["src/worker.ts", "config/steps.ts", "wrangler.jsonc", "tests/env.ts", "CLAUDE.md"],
     regenerate: { remove: ["config/db/migrations/", "config/db/schema.snapshot.json"], run: ["forge", "db", "migrate", "compose"] },
   },

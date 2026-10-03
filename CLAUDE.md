@@ -286,7 +286,8 @@ second copy drifts silently, and this repository has already paid that cost once
 <!-- feature:contact:begin -->
 
 - **`src/contact/`**: the enquiry form, and the enquiry it composes and hands to the email slice; it
-  contributes a home section, hero CTAs, a bar link and a footer link.
+  contributes a home section, hero CTAs, a bar link and a footer link. `src/contact/client`, which
+  announces the form's outcome, is in `ssrBoundary.clientDirs` beside `src/client`.
 
 <!-- feature:contact:end -->
 <!-- feature:email:begin -->
@@ -344,7 +345,6 @@ goes is read off the file that already holds one of its kind** — open the neig
 | a configured scalar or a new binding | `src/app/config.ts`, read through the validated accessor | `APP_ARCHITECTURE.md` §3a |
 | client behaviour | a mounted scope in `src/client/`, registered from `main.ts` | `BOUNDARIES.md` §1b |
 | a theme token | `src/assets/tailwind.css` — registered, never inlined | `FORGE_CONSUMPTION.md` §5b |
-| a schema change | `config/schema.sql`, listed in `config/db.ts`'s `schemas` with the first table, then `forge db migrate compose` — never hand-written | — |
 | a test | `tests/`, in the set decided by what the test needs | `TESTING.md` §2a |
 | a build-time config module — assets, gate step table | `config/` — outside `tsconfig.json`'s `include` | `CONFIG_BASELINE.md` §3 |
 | a capability a second application would want | upstream in `@y-core/forge`, not a local helper | `FORGE_CONSUMPTION.md` §3a |
@@ -362,6 +362,12 @@ thing to know.
   comment at the code it governs; one that would bind every forge app is a bug report against the
   canon, which is not writable from here (`AGENT_GUIDE.md` §6d).
 
+<!-- feature:db:begin -->
+
+- **A schema change goes to `config/schema.sql`**, listed in `config/db.ts`'s `schemas` with the
+  first table, then `forge db migrate compose` — never hand-written.
+
+<!-- feature:db:end -->
 ---
 
 ## Type System

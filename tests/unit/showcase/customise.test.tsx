@@ -9,7 +9,6 @@ import {
   COPY_ACTION,
   COPY_LABEL_ATTR,
   COPY_SCOPE,
-  COPY_STATUS_ATTR,
   COPY_TARGET_ATTR,
   COPY_TARGETS,
   CUSTOMISE_SCOPE,
@@ -404,9 +403,10 @@ describe("CustomiseContent", () => {
       expect(tagOf(out, `${COPY_TARGET_ATTR}="${target.id}"`)).toBe(
         `<button type="button" data-slot="button" class="${classes}" data-on-click="${COPY_ACTION}" ${COPY_TARGET_ATTR}="${target.id}">`,
       );
-      expect(tagOf(out, `${COPY_STATUS_ATTR}="${target.id}"`)).toBe(`<span role="status" class="sr-only" ${COPY_STATUS_ATTR}="${target.id}">`);
       expect(out.indexOf(`${COPY_TARGET_ATTR}="${target.id}"`)).toBeGreaterThan(scope);
     }
+    // The outcome is spoken through `announce()`, so no copy control opens a region of its own.
+    expect(out.includes(`role="status"`)).toBe(false);
     expect(elementsOf(out, "span", `${COPY_LABEL_ATTR}=""`)).toEqual(
       COPY_TARGETS.map((target) => `<span ${COPY_LABEL_ATTR}="">${target.label}</span>`),
     );

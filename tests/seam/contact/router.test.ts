@@ -85,7 +85,7 @@ describe("the contact section on GET /", () => {
     const text = await homeHtml();
     expect(attrOf(text, "hx-post", 'data-ref="contact-form"')).toBe("/api/contact");
     expect(attrOf(text, "hx-target", 'data-ref="contact-form"')).toBe("#contact-result");
-    expect(attrsOf(text, 'id="contact-result"')).toEqual({ "data-ref": "contact-result", id: "contact-result", "aria-live": "polite" });
+    expect(attrsOf(text, 'id="contact-result"')).toEqual({ "data-ref": "contact-result", id: "contact-result" });
   });
 });
 

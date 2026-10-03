@@ -22,7 +22,7 @@ export interface CoverageAxis {
 export interface CoverageDemo {
   name: string;
   barrel: CoverageBarrel | "extra";
-  /** The catalog section that demonstrates it, or `PAGE_WIDE` for a component the shell mounts. */
+  /** The catalog section that demonstrates it, or `PAGE_WIDE` for a component the shell or the app layout mounts. */
   section: string;
   where: string;
   axes: readonly CoverageAxis[];
@@ -49,7 +49,7 @@ export interface CoverageReportOptions {
   demos: readonly CoverageDemo[];
 }
 
-/** A demo whose component the page shell mounts, so it sits outside every catalog section. @internal */
+/** A demo whose component the page shell or the app layout mounts, so it sits outside every catalog section. @internal */
 export const PAGE_WIDE = "*";
 
 const MISSING_FILE = "tests/unit/showcase/coverage-missing.fixture.ts";
@@ -111,8 +111,8 @@ export function coverageReport({ html, sectionIds, demos }: CoverageReportOption
   const covered: string[] = [];
   const uncovered: string[] = [];
 
-  // `FlashContainer` is mounted once per page and sits outside every section, so section-scoping it
-  // would report a gap that is a property of the contract rather than of the catalog.
+  // `FlashContainer` and the layout's `Announcer` are mounted once per page outside every section, so
+  // section-scoping them would report a gap that is a property of the contract rather than of the catalog.
   const wholePage = html.join("");
 
   for (const demo of demos) {
@@ -150,7 +150,8 @@ export function explainGap(key: string, demos: readonly CoverageDemo[]): string 
 
   const axis = demo.axes.find((candidate) => axisKey(demo, candidate) === key);
   if (!axis) return `${key} is not a key DEMO_COVERAGE can produce.`;
-  return `${key} — ${demo.where} in ${COMPONENTS_FILE} renders no element with ${markerPhrase(axis.marker)}. Add one, then ${removal}`;
+  const site = demo.section === PAGE_WIDE ? demo.where : `${demo.where} in ${COMPONENTS_FILE}`;
+  return `${key} — ${site} renders no element with ${markerPhrase(axis.marker)}. Add one, then ${removal}`;
 }
 
 /** Says that an excused key is now covered and the excuse must go. @internal */
@@ -787,7 +788,7 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
       { axis: "placement", value: "bottom", marker: { kind: "class", token: "md:bottom-0" } },
       { axis: "placement", value: "right", marker: { kind: "class", token: "md:right-0" } },
       { axis: "item", value: "megamenu", marker: { kind: "slot", token: "navbar-megamenu" } },
-      { axis: "item", value: "megamenu-list", marker: { kind: "slot", token: "navbar-megamenu-list" } },
+      { axis: "item", value: "disclosure", marker: { kind: "slot", token: "navbar-disclosure" } },
     ],
   },
   {
@@ -824,11 +825,18 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     ],
   },
   {
+    name: "Announcer",
+    barrel: "core",
+    section: PAGE_WIDE,
+    where: "the app layout in src/views/layout.tsx, which mounts exactly one,",
+    axes: [{ axis: "region", value: "announcer", marker: { kind: "slot", token: "announcer" } }],
+  },
+  {
     name: "FlashContainer",
     barrel: "server",
     section: PAGE_WIDE,
-    where: "the page shell, which mounts exactly one",
-    axes: [{ axis: "region", value: "container", marker: { kind: "slot", token: "toast-container" } }],
+    where: "the page shell in src/showcase/views/components.tsx, which mounts exactly one,",
+    axes: [{ axis: "region", value: "container", marker: { kind: "attr", name: "id", value: "flash-container" } }],
   },
   {
     name: "FlashOob",

@@ -164,7 +164,7 @@ async function countSettles(page: Page): Promise<void> {
   await page.evaluate(() => {
     const counted = window as Window & { showcaseSettles?: number };
     counted.showcaseSettles = 0;
-    document.body.addEventListener("htmx:afterSettle", () => {
+    document.addEventListener("htmx:after:settle", () => {
       counted.showcaseSettles = (counted.showcaseSettles ?? 0) + 1;
     });
   });

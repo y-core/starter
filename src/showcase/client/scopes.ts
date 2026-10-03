@@ -1,4 +1,5 @@
 import {
+  announce,
   bindAttr,
   bindControls,
   bindText,
@@ -22,7 +23,6 @@ import {
   COPY_CONFIRM_MS,
   COPY_LABEL_ATTR,
   COPY_SCOPE,
-  COPY_STATUS_ATTR,
   COPY_TARGET_ATTR,
   COPY_TARGETS,
   CUSTOMISE_SCOPE,
@@ -276,20 +276,17 @@ registerScope(COPY_SCOPE, {
       if (target === undefined) return;
       const doc = ownerDocument(el);
       const label = el.querySelector<HTMLElement>(`[${COPY_LABEL_ATTR}]`);
-      const status = doc.querySelector<HTMLElement>(`[${COPY_STATUS_ATTR}="${target.id}"]`);
       // Read off the DOM rather than recomputed from the dials, so what is copied is exactly what
       // the reader is looking at.
       const text = doc.querySelector(target.source)?.textContent ?? "";
 
       // The label is left alone on failure: a control reading "Copied" over an empty clipboard is
       // worse than one that says nothing.
-      const fail = () => {
-        if (status !== null) status.textContent = target.failed;
-      };
+      const fail = () => announce(target.failed, { channel: COPY_SCOPE, politeness: "assertive", repeat: true, within: el });
 
       const confirm = () => {
         if (label !== null) label.textContent = target.copied;
-        if (status !== null) status.textContent = target.announce;
+        announce(target.announce, { channel: COPY_SCOPE, repeat: true, within: el });
         const previous = copyTimers.get(el);
         if (previous !== undefined) clearTimeout(previous);
         copyTimers.set(
@@ -408,6 +405,7 @@ registerScope(LAZY_DEMO_SCOPE, {
       init: (mod, el) => mod.mountRetryPanel(el),
       onError: () => {
         if (status !== null) status.textContent = lazyRetryAttempt(attempt);
+        announce(lazyRetryAttempt(attempt), { channel: LAZY_DEMO_SCOPE, within: root });
       },
     });
 

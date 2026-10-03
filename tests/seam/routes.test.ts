@@ -113,7 +113,7 @@ describe("GET /logs — full page", () => {
       "hx-target": "#log-tbody",
       "hx-swap": "outerHTML",
       "hx-indicator": "#log-tbody",
-      "hx-disabled-elt": "find button[type=&#39;submit&#39;]",
+      "hx-disable": "find button[type=&#39;submit&#39;]",
       "hx-push-url": "true",
     });
     expect([...elementOf(text, "thead").matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((match) => match[1])).toEqual([
@@ -135,9 +135,11 @@ describe("GET /logs — full page", () => {
   });
 });
 
+const PARTIAL_HEADERS = { "HX-Request": "true", "HX-Request-Type": "partial" };
+
 describe("GET /logs — HTMX partial", () => {
-  it("returns only the tbody fragment when HX-Request is true", async () => {
-    const res = await devApp.request("/logs", { headers: { "HX-Request": "true" } }, logsEnv());
+  it("returns only the tbody fragment when htmx asks for a partial", async () => {
+    const res = await devApp.request("/logs", { headers: PARTIAL_HEADERS }, logsEnv());
     expect(res.status).toBe(200);
     const text = await res.text();
     // exact match proves TBODY_ID in the partial equals the id the full page registers as swap target
@@ -145,9 +147,15 @@ describe("GET /logs — HTMX partial", () => {
   });
 
   it("does not include the full page shell in the partial response", async () => {
-    const res = await devApp.request("/logs", { headers: { "HX-Request": "true" } }, logsEnv());
+    const res = await devApp.request("/logs", { headers: PARTIAL_HEADERS }, logsEnv());
     const text = await res.text();
     expect(text).not.toContain("<!DOCTYPE html>");
     expect(text).not.toContain("<title>Request Log</title>");
+  });
+
+  // htmx 4 sends `HX-Request` on a history restore too, which must get the whole page back.
+  it("returns the full page to an htmx request that does not ask for a partial", async () => {
+    const res = await devApp.request("/logs", { headers: { "HX-Request": "true", "HX-Request-Type": "full" } }, logsEnv());
+    expect((await res.text()).startsWith("<!DOCTYPE html>")).toBe(true);
   });
 });

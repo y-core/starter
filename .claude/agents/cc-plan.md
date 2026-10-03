@@ -13,7 +13,7 @@ description: >
   - "Where should this belong — a controller, a service, or the model?"
   - "Design the config schema addition for the new integration"
   - "Plan the extraction of the duplicated rendering path into a shared view"
-tools: Read, Grep, Glob, Bash, Write, Agent, mcp__warden, mcp__ledger
+tools: Read, Grep, Glob, LSP, Bash, Write, Agent, mcp__warden, mcp__ledger
 model: opus
 color: blue
 ---
@@ -31,8 +31,8 @@ your plan directly and should never have to guess.
 2. Read `CLAUDE.md` — the constitution, the layer discipline, and the Growth Rules placement recipes.
 3. **Before choosing a layer, search the corpus** — `knowledge_search` with the placement question in plain words, then `knowledge_read` on the
    chunk id it returns (`AGENT_GUIDE.md §1`). Placement is where retrieval most changes the answer: the section that rules on it is usually titled
-   after the layer, not after your question. Search **both corpora** — `canon` carries the portable rule, `local` this application's routes, config,
-   bindings and design system, and a placement question almost always needs both. Name the corpus when you cite, because the titles collide. **An
+   after the layer, not after your question. Search **both corpora** — `canon` carries the portable rule, `local` this application's design system
+   and local rulings, and a placement question almost always needs both. Name the corpus when you cite, because the titles collide. **An
    empty result is an answer**: nothing governs it, so decide on the merits and say in the plan that you did — never infer a rule from a near miss.
    Cite the chunk id for every placement claim so a reviewer can resolve it. Where no warden MCP is configured, the same index is `warden search`
    and `warden outline <path>` from a terminal.

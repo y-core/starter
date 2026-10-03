@@ -7,7 +7,7 @@ import { mergeMeta, metaTags } from "@y-core/forge/app";
 import { rawHtml } from "@y-core/forge/http";
 import type { JSXNode } from "@y-core/forge/jsx";
 import { FOUC_SCRIPT, Navbar, ThemeToggle } from "@y-core/forge/ui/chrome";
-import { Separator } from "@y-core/forge/ui/core";
+import { Announcer, Separator } from "@y-core/forge/ui/core";
 
 import type { RenderContext } from "../app/types";
 import { site, siteMeta } from "../model/site.content";
@@ -68,6 +68,8 @@ export function Layout({ ctx, meta, primaryNav, children }: LayoutProps) {
           class='sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-4 focus-visible:left-4 focus-visible:z-50 focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-semibold focus-visible:text-primary-foreground'>
           Skip to main content
         </a>
+
+        <Announcer />
 
         {/* The blur sits on a sibling layer because `backdrop-filter` establishes a containing block,
             against which the drawer's fixed panel would position — inside the header band. */}

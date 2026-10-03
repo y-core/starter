@@ -1,10 +1,13 @@
 {
   "version": 6,
   "desired": {
-    "node_modules/@y-core/forge/src/auth/schema.sql": "871cc7d46e2a8aa647cca3df4d55ec3beba38b5d7cef67b2ee95d0ac3be75f63"
+    "node_modules/@y-core/forge/src/auth/schema.sql": "eea78ecb4f3122680ad985bcb9ecfd127ce735438584786478769f8a518d378a"
   },
   "declared": {
     "node_modules/@y-core/forge/src/auth/schema.sql": [
+      "auth_access_tokens",
+      "auth_access_tokens_token_hash",
+      "auth_access_tokens_user_id",
       "auth_challenges",
       "auth_challenges_expires_at",
       "auth_credentials",
@@ -18,11 +21,13 @@
       "auth_nonces",
       "auth_nonces_expires_at",
       "auth_otp_state",
+      "auth_recovery_codes",
+      "auth_recovery_codes_user_hash",
       "auth_users",
       "auth_users_email_key",
       "auth_users_is_admin",
       "auth_users_webauthn_id"
     ]
   },
-  "migrationsDigest": "70dd3a9be75b48f42e5f9563ad7c48f7bfd416b21fde5eb43ae88be5a49ababb"
+  "migrationsDigest": "c9a1ef47c556e9603c219541a79b265b6a3368cad2174f704edef407d0d2d9f0"
 }

@@ -1,16 +1,23 @@
-/** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
-
 import { beforeAll, describe, expect, it } from "bun:test";
 
-import { render } from "@y-core/forge/testing";
+import { fakeD1, fakeKV } from "@y-core/forge/testing";
 import { COVERAGE_COMPONENTS } from "@y-core/forge/testing/coverage";
 
-import { TURNSTILE_DEMO_DEFAULTS } from "../../../src/showcase/model/turnstile";
-import { PAGE_ORDER, SECTIONS, SHOWCASE_PAGES, ShowcaseContent } from "../../../src/showcase/views/components";
-import { COVERAGE_MISSING } from "./coverage-missing.fixture";
-import { coverageKeys, coverageReport, DEMO_COVERAGE, explainGap, explainStale } from "./coverage.fixture";
-import type { CoverageReport } from "./coverage.fixture";
+import { showcaseRouteMap } from "../../../src/showcase/routes";
+import { PAGE_ORDER, SECTIONS, SHOWCASE_PAGES } from "../../../src/showcase/views/components";
+import { app } from "../../../src/worker";
+import { CONFIG_ENV } from "../../env";
+import { COVERAGE_MISSING } from "../../unit/showcase/coverage-missing.fixture";
+import { coverageKeys, coverageReport, DEMO_COVERAGE, explainGap, explainStale } from "../../unit/showcase/coverage.fixture";
+import type { CoverageReport } from "../../unit/showcase/coverage.fixture";
+
+const MINIMUM_ENV = {
+  ASSETS: { fetch: async () => new Response("", { status: 200 }) },
+  SITE_ORIGIN: "https://example.com",
+  ...CONFIG_ENV,
+  AUTH_KV: fakeKV(),
+  DB: fakeD1(),
+} as unknown as Env;
 
 const excused = new Set(COVERAGE_MISSING.map((gap) => gap.key));
 
@@ -19,7 +26,7 @@ let report: CoverageReport;
 beforeAll(async () => {
   // Rendered page by page and merged, never joined: a joined string would let one page's last
   // section body absorb the next page's rail, and the check would pass on markup outside the section.
-  const html = await Promise.all(PAGE_ORDER.map((page) => render(<ShowcaseContent data={{ turnstile: TURNSTILE_DEMO_DEFAULTS }} page={page} />)));
+  const html = await Promise.all(PAGE_ORDER.map(async (page) => (await app.request(showcaseRouteMap[page].href(), {}, MINIMUM_ENV)).text()));
   report = coverageReport({ html, sectionIds: SECTIONS.map((section) => section.id), demos: DEMO_COVERAGE });
 });
 

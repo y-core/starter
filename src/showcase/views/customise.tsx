@@ -11,7 +11,6 @@ import {
   COPY_ACTION,
   COPY_LABEL_ATTR,
   COPY_SCOPE,
-  COPY_STATUS_ATTR,
   COPY_TARGET_ATTR,
   COPY_TARGETS,
   type CopyTarget,
@@ -286,15 +285,12 @@ const WcagSection: FC<{ theme: GeneratedTheme }> = ({ theme }) => {
 };
 
 // No `aria-label`: the visible label swaps to "Copied", and a static name still reading "Copy CSS"
-// would breach WCAG 2.5.3. The announcement goes through the status span, which is not the name.
-/** One target's control: a `size='sm'` Button — the floor of the scale — and the span it announces through. */
+// would breach WCAG 2.5.3. The announcement goes through `announce()`, which is not the name.
+/** One target's control: a `size='sm'` Button — the floor of the scale. */
 const CopyButton: FC<{ target: CopyTarget }> = ({ target }) => (
-  <span class='inline-flex items-center gap-2'>
-    <Button tone='neutral' appearance='outline' size='sm' data-on-click={COPY_ACTION} {...{ [COPY_TARGET_ATTR]: target.id }}>
-      <span {...{ [COPY_LABEL_ATTR]: "" }}>{target.label}</span>
-    </Button>
-    <span role='status' class='sr-only' {...{ [COPY_STATUS_ATTR]: target.id }} />
-  </span>
+  <Button tone='neutral' appearance='outline' size='sm' data-on-click={COPY_ACTION} {...{ [COPY_TARGET_ATTR]: target.id }}>
+    <span {...{ [COPY_LABEL_ATTR]: "" }}>{target.label}</span>
+  </Button>
 );
 
 const copyTarget = (id: string): CopyTarget => {

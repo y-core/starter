@@ -49,7 +49,7 @@ export function ContactSection({ content, csrfToken, turnstileSiteKey }: Contact
               hx-post={contactRouteMap.submit.href()}
               hx-target='#contact-result'
               hx-swap='innerHTML'
-              hx-disabled-elt="find [data-ref='contact-submit']"
+              hx-disable="find [data-ref='contact-submit']"
               hx-indicator='#form-spinner'
               novalidate={true}
               csrfToken={csrfToken}>
@@ -106,8 +106,7 @@ export function ContactSection({ content, csrfToken, turnstileSiteKey }: Contact
                 {turnstileSiteKey && <Turnstile siteKey={turnstileSiteKey} size='normal' load='focus' />}
               </div>
             </Form>
-            {/* oxlint-disable-next-line forge/a11y-one-live-region -- the only other region on this page is `Spinner`'s `role="status"`, and it sits inside the `aria-hidden` indicator wrapper above, so it never reaches the accessibility tree. This is the page's one live region; the rule reads the markup statically and cannot see the hidden ancestor. */}
-            <div data-ref='contact-result' id='contact-result' class='mt-4' aria-live='polite'></div>
+            <div data-ref='contact-result' id='contact-result' class='mt-4'></div>
           </Card>
         </div>
       </div>

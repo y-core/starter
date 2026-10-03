@@ -1838,8 +1838,8 @@ const ToastCatalog: FC = () => (
       <div class='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
         {TOAST_SAMPLES.map(({ position, tone, title, body }) => (
           <div key={position} class={TOAST_BOX}>
-            {/* oxlint-disable-next-line forge/a11y-live-politeness -- six containers render at once as position samples, not as announcements; leaving them live would queue six utterances the reader never asked for. */}
-            <Toast.Container position={position} aria-label={`Notifications (${position})`} aria-live='off' class={TOAST_CONTAINER}>
+            {/* No container scope: six position samples render at once, and each would announce its toast on load. */}
+            <Toast.Container position={position} aria-label={`Notifications (${position})`} data-scope={undefined} class={TOAST_CONTAINER}>
               <Toast tone={tone} dismissible={tone === "info"} class='w-auto'>
                 <Toast.Title>{title}</Toast.Title>
                 <Toast.Description>{body}</Toast.Description>
@@ -1848,8 +1848,8 @@ const ToastCatalog: FC = () => (
           </div>
         ))}
         <Resumable name={TOAST_CYCLE_SCOPE} class={TOAST_BOX}>
-          {/* oxlint-disable-next-line forge/a11y-live-politeness -- this box re-announces every seven seconds for as long as the page is open, which is the one thing a live region must never be used for. */}
-          <Toast.Container position='bottom-right' aria-label='Notifications (bottom-right)' aria-live='off' class={TOAST_CONTAINER}>
+          {/* No container scope: it would re-announce the toast every seven seconds for as long as the page is open. */}
+          <Toast.Container position='bottom-right' aria-label='Notifications (bottom-right)' data-scope={undefined} class={TOAST_CONTAINER}>
             <Toast dismissible duration={TOAST_CYCLE_DURATION} class='w-auto'>
               <Toast.Title>Timed</Toast.Title>
               <Toast.Description>duration=5000 — returns in 2s.</Toast.Description>

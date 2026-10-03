@@ -601,7 +601,7 @@ describe("the auth group's pipeline on a sign-in POST", () => {
 
   /** The one refusal the sign-in page renders under its address field, whole. */
   function fieldRefusal(message: string): string {
-    return `<p data-slot="field-error" class="text-sm font-normal text-destructive-text" id="field-email-error" role="alert"><svg data-slot="icon" viewBox="0 0 24 24" class="me-2 inline-block size-4" aria-hidden="true"><use href="${SPRITE}#icon-alert"></use></svg>${message}</p>`;
+    return `<p data-slot="field-error" class="text-sm font-normal text-destructive-text" id="field-email-error"><svg data-slot="icon" viewBox="0 0 24 24" class="me-2 inline-block size-4" aria-hidden="true"><use href="${SPRITE}#icon-alert"></use></svg>${message}</p>`;
   }
 
   /** A sign-in posted under a fresh anonymous session with a valid token, on `entry`, carrying `headers` in place of the caller's. */

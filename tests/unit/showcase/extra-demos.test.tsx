@@ -45,7 +45,7 @@ describe("FlashSection", () => {
     ]);
   });
 
-  it("adds no second live region and no second container, which is the invariant that matters", async () => {
+  it("adds no live region and no second container, which is the invariant that matters", async () => {
     const body = await bodyOf("htmx", "flash");
     expect([...body.matchAll(/aria-live="[^"]*"/g)].map((match) => match[0])).toEqual([]);
     expect(occurrences(body, 'data-slot="toast-container"')).toBe(0);

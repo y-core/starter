@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { elementOf, fakeD1, fakeKV, innerOf } from "@y-core/forge/testing";
+import { attrOf, elementOf, fakeD1, fakeKV, innerOf, tagOf } from "@y-core/forge/testing";
 
 import { app } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
@@ -14,6 +14,10 @@ const MINIMUM_ENV = {
 } as unknown as Env;
 
 const NOINDEX = '<meta name="robots" content="noindex">';
+const LIVE = /aria-live="[^"]*"|role="(?:status|alert|log)"/g;
+const ANNOUNCER = /<div data-slot="announcer"[^>]*>(?:<div [^>]*><\/div>)*<\/div>/;
+
+const liveMarkers = (html: string): string[] => [...html.matchAll(LIVE)].map((match) => match[0]);
 
 const CATALOG_PAGES = [
   {
@@ -71,6 +75,22 @@ describe("catalog pages", () => {
 
         expect(innerOf(heading)).toBe(`UI Component Showcase — ${label}`);
         expect(innerOf(elementOf(text.slice(text.indexOf(heading) + heading.length), "p"))).toBe(needs);
+      });
+
+      it("speaks only through the layout's Announcer, one polite region and one assertive", async () => {
+        const text = await (await app.request(path, {}, MINIMUM_ENV)).text();
+        const pair = ['aria-live="polite"', 'aria-live="assertive"'];
+
+        expect(liveMarkers(text)).toEqual(pair);
+        expect(liveMarkers(ANNOUNCER.exec(text)?.[0] ?? "")).toEqual(pair);
+      });
+
+      it("leaves the flash container visual, never a live region of its own", async () => {
+        const text = await (await app.request(path, {}, MINIMUM_ENV)).text();
+        const container = tagOf(text, 'id="flash-container"');
+
+        expect(attrOf(container, "data-slot")).toBe("toast-container");
+        expect(liveMarkers(container)).toEqual([]);
       });
     });
   }

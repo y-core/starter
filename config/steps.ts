@@ -34,8 +34,10 @@ const FORGE_THEME_FILES = [`${FORGE_CSS}/theme-neutral.css`, `${FORGE_CSS}/theme
 
 const CLIENT_DIRS: string[] = ["src/client"];
 CLIENT_DIRS.push("src/showcase/client"); /* feature:showcase */
+CLIENT_DIRS.push("src/contact/client"); /* feature:contact */
 const CROSSINGS = ["src/worker.ts", "src/app/config.ts"];
 CROSSINGS.push("src/client/main.ts"); /* feature:showcase */
+CROSSINGS.push("src/client/main.ts"); /* feature:contact */
 const OPT_INS: Pick<CloudflareWorkerStepOptions, "importBoundary" | "features" | "db"> = {};
 if (existsSync(resolve(ROOT, "config/features.ts"))) {
   OPT_INS.features = {};

@@ -28,7 +28,7 @@
     "verify": "forge verify"
   },
   "dependencies": {
-    "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.3.3/y-core-forge-0.3.3.tgz"
+    "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.3.12/y-core-forge-0.3.12.tgz"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

@@ -142,16 +142,20 @@ describe("ChromeNavbarSection", () => {
     const body = await bodyOf("chrome-navbar");
     expect(slotTags(body, "navbar-group")).toHaveLength(3 * 2 * 4 + 3);
     expect(slotTags(body, "navbar-megamenu")).toHaveLength(4);
-    expect(slotTags(body, "navbar-megamenu-list")).toHaveLength(5);
+  });
+
+  // Sections, its nested More, and Catalog: each branch's collapsed twin, in every bar and the rail.
+  it("renders every menu and megamenu's disclosure twin in each of the five bars", async () => {
+    expect(slotTags(await bodyOf("chrome-navbar"), "navbar-disclosure")).toHaveLength(3 * 5);
   });
 
   it("starts the filtered Admin link hidden and leaves the unfiltered links untouched", async () => {
     const links = slotTags(await bodyOf("chrome-navbar"), "navbar-link");
     const unfiltered = (n: number) => Array.from({ length: n }, () => [null, false]);
-    // Overview, the megamenu's five links in the popover and again in the list twin, then Admin;
-    // the rail renders the list form only.
-    const bar = [...unfiltered(1 + 5 + 5), ["admin", true]];
-    const rail = [...unfiltered(1 + 5), ["admin", true]];
+    // Overview, the Sections menu's four links in its disclosure, the megamenu's five in the popover
+    // and again in its disclosure, then Admin; the rail renders the disclosures only.
+    const bar = [...unfiltered(1 + 4 + 5 + 5), ["admin", true]];
+    const rail = [...unfiltered(1 + 4 + 5), ["admin", true]];
     expect(links.map((tag) => [attrOf(tag, "data-filter"), hasFlag(tag, "hidden")])).toEqual([...bar, ...rail, ...bar, ...bar, ...bar]);
   });
 
@@ -167,11 +171,11 @@ describe("ChromeNavbarSection", () => {
     expect(body.includes("status")).toBe(false);
   });
 
+  // The rail renders its menus as disclosures at every width, so it has no submenu popup to name.
   it("namespaces the submenu popup id per bar, so the two copies of one definition never collide", async () => {
     const triggers = slotTags(await bodyOf("chrome-navbar"), "menu-submenu-trigger");
     expect(triggers.map((tag) => attrOf(tag, "commandfor"))).toEqual([
       "navbar-menu-show-navbar-top-1",
-      "navbar-menu-show-navbar-rail-1",
       "navbar-menu-show-navbar-drawer-1",
       "navbar-menu-show-navbar-bottom-1",
       "navbar-menu-show-navbar-right-1",

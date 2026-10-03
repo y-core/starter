@@ -12,6 +12,14 @@ const USER_EMAIL = "ada@example.com";
 
 const MOCK_ASSETS = { fetch: async () => new Response("Not Found", { status: 404 }) } as unknown as Fetcher;
 
+/** The bar without the collapsed disclosure twins, innermost first, so each entry is read once in its desktop order. */
+function withoutDisclosures(nav: string): string {
+  const innermost = /<details[^>]*data-slot="navbar-disclosure"[^>]*>(?:(?!<details)[\s\S])*?<\/details>/g;
+  let rest = nav;
+  while (innermost.test(rest)) rest = rest.replace(innermost, "");
+  return rest;
+}
+
 function navEnv(admin = false) {
   const kv = fakeKV();
   const db = fakeAuthD1([{ id: USER_ID, email: USER_EMAIL, isAdmin: admin, sessionsInvalidBefore: null, factors: [] }]);
@@ -115,7 +123,7 @@ describe("the navbar an identity decides", () => {
   });
 
   it("closes the bar with the Account menu, which follows every other entry", async () => {
-    const nav = elementOf(await homeFor(), "nav", 'aria-label="Primary"');
+    const nav = withoutDisclosures(elementOf(await homeFor(), "nav", 'aria-label="Primary"'));
     const entries = [...nav.matchAll(/data-slot="(menu-trigger|navbar-link)"[^>]*>\s*(?:<span>)?([^<]*)/g)].map(([, slot, label]) => ({
       slot,
       label,

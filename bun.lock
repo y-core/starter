@@ -5,7 +5,7 @@
     "": {
       "name": "forge-starter",
       "dependencies": {
-        "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.3.3/y-core-forge-0.3.3.tgz",
+        "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.3.12/y-core-forge-0.3.12.tgz",
       },
       "devDependencies": {
         "@playwright/test": "^1.63.0",
@@ -369,7 +369,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "@y-core/forge": ["@y-core/forge@https://pkg-forge.ysite.workers.dev/v0.3.3/y-core-forge-0.3.3.tgz", { "dependencies": { "@remix-run/fetch-router": "^0.22.0", "@remix-run/headers": "^0.21.1", "@remix-run/route-pattern": "^0.24.0", "@remix-run/session": "^0.4.2", "htmx.org": "^2.0.10", "valibot": "^1.5.0" }, "peerDependencies": { "esbuild": ">=0.20.0", "harfbuzzjs": ">=1.6.0", "sharp": ">=0.33.0", "tailwindcss": ">=4.0.0", "wrangler": ">=4.0.0" }, "optionalPeers": ["esbuild", "harfbuzzjs", "sharp", "tailwindcss", "wrangler"], "bin": { "forge": "./src/tooling/root/bin.ts", "warden": "./warden/src/bin.ts" } }, "sha512-9VChMOnxUfMyoXeNtDCaq9RAIHrz7Yljr7Rwli9yW+uv2KTacz0LN0dFjKoqLICzMkEAsqd/cHlkP6gLkZ4LxA=="],
+    "@y-core/forge": ["@y-core/forge@https://pkg-forge.ysite.workers.dev/v0.3.12/y-core-forge-0.3.12.tgz", { "dependencies": { "@remix-run/fetch-router": "^0.22.0", "@remix-run/headers": "^0.21.1", "@remix-run/route-pattern": "^0.24.0", "@remix-run/session": "^0.4.2", "htmx.org": "^4.0.0", "valibot": "^1.5.0" }, "peerDependencies": { "esbuild": ">=0.20.0", "harfbuzzjs": ">=1.6.0", "sharp": ">=0.33.0", "tailwindcss": ">=4.0.0", "wrangler": ">=4.0.0" }, "optionalPeers": ["esbuild", "harfbuzzjs", "sharp", "tailwindcss", "wrangler"], "bin": { "forge": "./src/tooling/root/bin.ts", "warden": "./warden/src/bin.ts" } }, "sha512-LcKsOYxOtDP1KwO03tT5MB+rdmsGZaipxOM1vaymsaOLZ1nfyXskHssnEi0ncdd68Zo47T29Ixcx35E5CwBh2g=="],
 
     "blake3-wasm": ["blake3-wasm@2.1.5", "", {}, "sha512-F1+K8EbfOZE49dtoPtmxUQrpXaBIl3ICvasLh+nJta0xkz+9kF/7uet9fLnwKqhDrmj6g+6K3Tw9yQPUg2ka5g=="],
 
@@ -391,7 +391,7 @@
 
     "graceful-fs": ["graceful-fs@4.2.11", "", {}, "sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ=="],
 
-    "htmx.org": ["htmx.org@2.0.10", "", {}, "sha512-kdeJe7ZVwaS6QMz/ebBIVtZdpwen6L0OQ5GOhPV9MKBb196TCZeZu4yA7ZIQsaLKv7EpXz+So7KSXNuHXhj7Cw=="],
+    "htmx.org": ["htmx.org@4.0.0", "", { "bin": { "upgrade-check": "dist/scripts/upgrade-check.js" } }, "sha512-T/171FUY93Kdfp8t+DnHdk45QvKRiBhVhhrwSzrXgUi4pHKvhp77dUA/qg8FAjsFWPIHNbmUuIdCrcVHuiZWng=="],
 
     "is-extglob": ["is-extglob@2.1.1", "", {}, "sha512-SbKbANkN603Vi4jEZv49LeVJMn4yGwsbzZworEoyEiutsN3nJYdbO36zfhGJ6QEDpOZIFkDtnq5JRxmvl3jsoQ=="],
 
