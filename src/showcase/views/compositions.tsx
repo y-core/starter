@@ -1,8 +1,8 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
 import { CoreIcon } from "@assets";
-import type { FC } from "@y-core/forge/jsx";
+import type { FC } from "@y-core/forge/render/jsx";
 import { Alert, Badge, Button, Card, Field, Form, FormField, Select, Skeleton, Slider, Spinner, Switch, Toast } from "@y-core/forge/ui/core";
 
 import { CatalogStack } from "./components";

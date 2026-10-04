@@ -1,11 +1,11 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
 import { CoreIcon } from "@assets";
 import type { TurnstileFailure } from "@y-core/forge/form";
 import { TURNSTILE_FIELD_DEFAULT } from "@y-core/forge/form";
-import { formSubmit, SWAP } from "@y-core/forge/html/htmx";
-import type { FC } from "@y-core/forge/jsx";
+import { formSubmit, SWAP } from "@y-core/forge/render/htmx";
+import type { FC } from "@y-core/forge/render/jsx";
 import { Alert, Button, Form, FormField, Input, Select, Turnstile } from "@y-core/forge/ui/core";
 
 import { CHALLENGES, LANGUAGES, LOADS, SIZES, TURNSTILE_APPEARANCES, TURNSTILE_PASS_KEY, TURNSTILE_TEST_KEYS } from "../model/turnstile";

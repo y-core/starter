@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 import { Button, EmptyState } from "@y-core/forge/ui/core";
 
 import { routes } from "../routes";

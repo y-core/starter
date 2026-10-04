@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
-import type { JSXNode } from "@y-core/forge/jsx";
+import type { JSXNode } from "@y-core/forge/render/jsx";
 
 import type { AppConfig, AppEnv } from "../../app/types";
 import { mintContactCsrf } from "../app/middleware";

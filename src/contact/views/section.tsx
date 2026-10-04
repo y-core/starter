@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
 import { CoreIcon } from "@assets";
 import { Button, Card, Form, FormField, Input, Spinner, Textarea, Turnstile } from "@y-core/forge/ui/core";

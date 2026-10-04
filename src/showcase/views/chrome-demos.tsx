@@ -1,8 +1,8 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
 import { CoreIcon } from "@assets";
-import type { FC } from "@y-core/forge/jsx";
+import type { FC } from "@y-core/forge/render/jsx";
 import type { DockItem, NavDefinition, ToolbarDefinition, ToolbarItem } from "@y-core/forge/ui/chrome";
 import { Dock, Navbar, Toolbar } from "@y-core/forge/ui/chrome";
 import { Badge, Button, Switch } from "@y-core/forge/ui/core";

@@ -1,6 +1,6 @@
 import { getAppContext, type Middleware } from "@y-core/forge/context";
 import { csrfMinter, csrfProtection } from "@y-core/forge/form";
-import { isHxRequest } from "@y-core/forge/html/htmx";
+import { isHxRequest } from "@y-core/forge/render/htmx";
 import { originProtection } from "@y-core/forge/security";
 
 import { originPolicy, resolveCsrfKey } from "../../app/config";

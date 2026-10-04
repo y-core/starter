@@ -1,4 +1,4 @@
-import { escapeHtml } from "@y-core/forge/http";
+import { escapeHtml } from "@y-core/forge/html";
 import type { Logger } from "@y-core/forge/logging";
 
 import { type EmailConfig, type EmailResult, sendEmail } from "../../email/mod";

@@ -1,8 +1,8 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
 import { CoreIcon } from "@assets";
-import type { FC } from "@y-core/forge/jsx";
+import type { FC } from "@y-core/forge/render/jsx";
 import { bindAttrAttr, bindTextAttr } from "@y-core/forge/ui/contracts";
 import {
   CheckboxGroup,

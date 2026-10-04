@@ -1,11 +1,11 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
 import { assets, CoreIcon, ICON_LINKS } from "@assets";
 import type { PageMeta } from "@y-core/forge/app";
 import { mergeMeta, metaTags } from "@y-core/forge/app";
-import { rawHtml } from "@y-core/forge/http";
-import type { JSXNode } from "@y-core/forge/jsx";
+import { rawHtml } from "@y-core/forge/html";
+import type { JSXNode } from "@y-core/forge/render/jsx";
 import { FOUC_SCRIPT, Navbar, ThemeToggle } from "@y-core/forge/ui/chrome";
 import { Announcer, Separator } from "@y-core/forge/ui/core";
 

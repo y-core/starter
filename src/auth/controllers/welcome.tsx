@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 import { definePage, renderShell } from "@y-core/forge/app";
 import type { AuthViewResolved } from "@y-core/forge/auth/web";
 import { resolveAuthView, SigninView } from "@y-core/forge/auth/web";

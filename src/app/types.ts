@@ -1,5 +1,5 @@
 import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
-import type { JSXNode } from "@y-core/forge/jsx";
+import type { JSXNode } from "@y-core/forge/render/jsx";
 import type { v } from "@y-core/forge/validation";
 
 import type { AppConfigSchema } from "./config";

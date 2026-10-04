@@ -1,9 +1,9 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 import { type ActionTurnstileOptions, defineAction } from "@y-core/forge/app";
 import { TURNSTILE_FIELD_DEFAULT } from "@y-core/forge/form";
 import { fragmentResponse } from "@y-core/forge/http";
-import { renderToString } from "@y-core/forge/jsx";
+import { renderToString } from "@y-core/forge/render/jsx";
 import { createMiddleware } from "@y-core/forge/router";
 import { crossOriginProtection, requireFormContentType } from "@y-core/forge/security";
 import { v } from "@y-core/forge/validation";

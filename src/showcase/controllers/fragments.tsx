@@ -1,8 +1,8 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 import { definePage } from "@y-core/forge/app";
 import { fragmentResponse } from "@y-core/forge/http";
-import { renderToString } from "@y-core/forge/jsx";
+import { renderToString } from "@y-core/forge/render/jsx";
 
 import type { AppConfig, AppEnv } from "../../app/types";
 import type { DependentData, PaginateData, PreviewData, SearchData, ToastData, ValidateData } from "../model/types";

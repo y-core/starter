@@ -1,8 +1,8 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
 import { CoreIcon } from "@assets";
-import type { FC } from "@y-core/forge/jsx";
+import type { FC } from "@y-core/forge/render/jsx";
 import type { NavDefinition } from "@y-core/forge/ui/chrome";
 import { Navbar, ThemeToggle } from "@y-core/forge/ui/chrome";
 import type { Appearance, Tone } from "@y-core/forge/ui/contracts";

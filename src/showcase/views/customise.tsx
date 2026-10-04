@@ -1,11 +1,11 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
 // forge ships `style-src 'self'` with no style nonce and `render-to-string.ts` drops inline-style
 // attributes, so the swatches are painted through CSSOM by the eager `customise` scope.
 
 import { CoreIcon } from "@assets";
-import type { FC, JSXNode } from "@y-core/forge/jsx";
+import type { FC, JSXNode } from "@y-core/forge/render/jsx";
 import {
   buildTheme,
   COPY_ACTION,

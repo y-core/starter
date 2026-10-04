@@ -1,8 +1,8 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
 import { AuthFactorsTrigger, AuthSignout } from "@y-core/forge/auth/web";
-import type { FC } from "@y-core/forge/jsx";
+import type { FC } from "@y-core/forge/render/jsx";
 import { Badge, Button, Card, Separator } from "@y-core/forge/ui/core";
 
 /** What the signed-in landing page renders. */

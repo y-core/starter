@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
 import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
 import type { NavDefinition, NavLink, NavSectionItem } from "@y-core/forge/ui/chrome";

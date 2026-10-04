@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
-import type { JSXNode } from "@y-core/forge/jsx";
+import type { JSXNode } from "@y-core/forge/render/jsx";
 import { Button } from "@y-core/forge/ui/core";
 
 import type { HeroCta, HomeContent } from "../model/types";

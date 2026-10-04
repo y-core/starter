@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 import type { Forge } from "@y-core/forge/app";
 import { createController } from "@y-core/forge/router";
 

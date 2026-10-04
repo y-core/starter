@@ -1,7 +1,8 @@
 import { defineAction } from "@y-core/forge/app";
 import type { DevAllowance } from "@y-core/forge/dev";
-import { fragmentResponse, renderError, renderSuccess } from "@y-core/forge/http";
+import { fragmentResponse } from "@y-core/forge/http";
 import { requestLog } from "@y-core/forge/logging";
+import { renderError, renderSuccess } from "@y-core/forge/render/htmx";
 import { createMiddleware } from "@y-core/forge/router";
 import { rateLimit, requireFormContentType } from "@y-core/forge/security";
 

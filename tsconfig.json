@@ -22,7 +22,7 @@
     "skipLibCheck": true,
     "types": [],
     "jsx": "react-jsx",
-    "jsxImportSource": "@y-core/forge/jsx",
+    "jsxImportSource": "@y-core/forge/render/jsx",
     "paths": {
       "@assets": ["./.forge/assets.ts"]
     }

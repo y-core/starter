@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
-import { jsx } from "@y-core/forge/jsx/jsx-runtime";
+import { jsx } from "@y-core/forge/render/jsx/jsx-runtime";
 import { attrOf, attrsOf, elementOf, fakeD1, fakeKV, innerOf, mintTestCsrfToken, render } from "@y-core/forge/testing";
 import { Button } from "@y-core/forge/ui/core";
 

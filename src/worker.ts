@@ -1,4 +1,4 @@
-import "@y-core/forge/jsx/register";
+import "@y-core/forge/render/jsx/register";
 import { applyAssets, createApp } from "@y-core/forge/app";
 import type { DevAllowance } from "@y-core/forge/dev";
 import type { SecurityHeadersOptions } from "@y-core/forge/security";

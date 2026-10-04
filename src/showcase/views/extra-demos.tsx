@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
-import type { FC } from "@y-core/forge/jsx";
+import type { FC } from "@y-core/forge/render/jsx";
 import { Button } from "@y-core/forge/ui/core";
 import type { FlashMessage } from "@y-core/forge/ui/server";
 import { Flash, FlashOob, Resumable } from "@y-core/forge/ui/server";

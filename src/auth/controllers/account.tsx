@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 import { definePage, renderShell } from "@y-core/forge/app";
 import { authCtx } from "@y-core/forge/auth/web";
 import { mintCsrf } from "@y-core/forge/form";

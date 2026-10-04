@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 import { definePage, renderShell } from "@y-core/forge/app";
 import { AuthStoreError } from "@y-core/forge/auth";
 import { requestLog } from "@y-core/forge/logging";

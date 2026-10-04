@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 import { CoreIcon } from "@assets";
 import { definePage } from "@y-core/forge/app";
 import { kvLogChannel } from "@y-core/forge/logging";

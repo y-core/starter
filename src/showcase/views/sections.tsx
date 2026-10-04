@@ -1,9 +1,9 @@
 /** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/jsx */
+/** @jsxImportSource @y-core/forge/render/jsx */
 
 import { CoreIcon } from "@assets";
-import { dependentSelect, inlineValidation, liveSearch, paginatedTableLink } from "@y-core/forge/html/htmx";
-import type { FC } from "@y-core/forge/jsx";
+import { dependentSelect, inlineValidation, liveSearch, paginatedTableLink } from "@y-core/forge/render/htmx";
+import type { FC } from "@y-core/forge/render/jsx";
 import type { Appearance, Size, Tone } from "@y-core/forge/ui/contracts";
 import { APPEARANCES, TONES } from "@y-core/forge/ui/contracts";
 import { Button, FormField, Input, Select } from "@y-core/forge/ui/core";
@@ -269,7 +269,7 @@ export const ValidateSection: FC = () => (
       <ValidateFragment data={{ email: "" }} />
     </div>
     <CatalogNote>
-      Uses <code>inlineValidation()</code> from <code>@y-core/forge/html/htmx</code>.
+      Uses <code>inlineValidation()</code> from <code>@y-core/forge/render/htmx</code>.
     </CatalogNote>
   </CatalogPanel>
 );
