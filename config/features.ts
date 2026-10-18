@@ -20,13 +20,22 @@ export default defineFeatures({
   // feature:email:begin
   email: {
     directories: ["src/email/", "tests/unit/email/"],
-    seams: ["src/app/config.ts", "wrangler.jsonc", ".dev.vars.example", "tests/env.ts", "CLAUDE.md"],
+    seams: ["src/app/config.ts", "config/steps.ts", "wrangler.jsonc", ".dev.vars.example", "tests/env.ts", "CLAUDE.md"],
   },
   // feature:email:end
   // feature:turnstile:begin
   turnstile: {
     directories: ["src/turnstile/", "tests/seam/turnstile/"],
-    seams: ["src/app/config.ts", "src/worker.dev.ts", "wrangler.jsonc", ".dev.vars.example", "tests/env.ts", "README.md", "CLAUDE.md"],
+    seams: [
+      "src/app/config.ts",
+      "src/worker.dev.ts",
+      "config/steps.ts",
+      "wrangler.jsonc",
+      ".dev.vars.example",
+      "tests/env.ts",
+      "README.md",
+      "CLAUDE.md",
+    ],
   },
   // feature:turnstile:end
   // feature:auth:begin
@@ -37,9 +46,12 @@ export default defineFeatures({
       "src/app/config.ts",
       "src/client/main.ts",
       "config/db.ts",
+      "config/steps.ts",
       "wrangler.jsonc",
       ".dev.vars.example",
       "tests/env.ts",
+      "tests/seam/bindings.ts",
+      "README.md",
       "CLAUDE.md",
     ],
     requires: ["db", "rate-limit"],
@@ -50,14 +62,14 @@ export default defineFeatures({
     directories: ["src/db/", "config/db/", "tests/seam/db/"],
     files: ["config/db.ts"],
     scripts: ["db:backup", "db:compose", "db:lint", "db:migrate", "db:migrate:remote", "db:reset", "db:restore", "db:schema:check", "db:status"],
-    seams: ["src/worker.ts", "config/steps.ts", "wrangler.jsonc", "tests/env.ts", "CLAUDE.md"],
+    seams: ["src/worker.ts", "config/steps.ts", "wrangler.jsonc", "tests/seam/bindings.ts", "README.md", "CLAUDE.md"],
     regenerate: { remove: ["config/db/migrations/", "config/db/schema.snapshot.json"], run: ["forge", "db", "migrate", "compose"] },
   },
   // feature:db:end
   // feature:rate-limit:begin
   "rate-limit": {
     directories: ["src/rate-limit/", "tests/seam/rate-limit/"],
-    seams: ["src/worker.ts", "src/worker.dev.ts", "wrangler.jsonc", "CLAUDE.md"],
+    seams: ["src/worker.ts", "src/worker.dev.ts", "config/steps.ts", "wrangler.jsonc", "CLAUDE.md"],
   },
   // feature:rate-limit:end
 });

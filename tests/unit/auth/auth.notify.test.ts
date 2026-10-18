@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 async function written(message: AuthMessage, reveal: boolean): Promise<string> {
-  await createConsoleNotifier(reveal).send(message);
+  await createConsoleNotifier(reveal).send(message, new AbortController().signal);
   return captured.join("\n");
 }
 
@@ -54,7 +54,7 @@ describe("createConsoleNotifier — the production entry, which mints no allowan
   });
 
   it("reports success, so a suppressed credential is not read as a delivery failure", async () => {
-    const result = await createConsoleNotifier(false).send(OTP);
+    const result = await createConsoleNotifier(false).send(OTP, new AbortController().signal);
 
     expect(result.ok).toBe(true);
   });

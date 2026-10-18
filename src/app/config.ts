@@ -1,6 +1,6 @@
 import { createConfig, env } from "@y-core/forge/config";
-import { getAppContext } from "@y-core/forge/context";
-import { CsrfConfigSchema, type CsrfSecretResolver, importCsrfKey } from "@y-core/forge/form";
+import { importKeyRing, type KeyRingResolver, parseKeyRingSecrets } from "@y-core/forge/crypto/keyring";
+import { CsrfConfigSchema } from "@y-core/forge/form";
 import type { OriginProtectionOptions, SecurityHeadersOptions } from "@y-core/forge/security";
 import { BaseUrlConfigSchema, NONCE } from "@y-core/forge/security";
 import { TURNSTILE_CSP } from "@y-core/forge/security"; /* feature:turnstile */
@@ -9,7 +9,7 @@ import { v } from "@y-core/forge/validation";
 import { AuthConfigEntries, authConfig } from "../auth/app/config"; /* feature:auth */
 import { EmailConfigEntries, emailConfig } from "../email/app/config"; /* feature:email */
 import { TurnstileConfigEntries, turnstileConfig } from "../turnstile/app/config"; /* feature:turnstile */
-import type { AppConfig, AppEnv } from "./types";
+import type { AppEnv } from "./types";
 
 /** The canonical production origin, and the fallback when the environment's `SITE_ORIGIN` is unset. */
 export const SITE_ORIGIN = "https://forge-starter.workers.dev";
@@ -54,6 +54,5 @@ export const configStore = createConfig(appConfig, AppConfigSchema);
 /** The one origin allowlist — every origin guard and auth guard group check against it. */
 export const originPolicy: OriginProtectionOptions<Env> = { allowedOrigins: (c) => configStore.get(c.env).site.url.allowedOrigins };
 
-/** The CSRF signing key every guard and minter here verifies and signs with. */
-export const resolveCsrfKey: CsrfSecretResolver = (context) =>
-  importCsrfKey(configStore.get(getAppContext<AppEnv, Record<string, string>, AppConfig>(context).env).security.csrf.secret);
+/** The CSRF key ring every guard and minter here verifies and signs with. */
+export const resolveCsrfRing: KeyRingResolver<AppEnv> = (c) => importKeyRing(parseKeyRingSecrets(configStore.get(c.env).security.csrf.secret));

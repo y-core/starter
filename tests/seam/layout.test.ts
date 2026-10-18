@@ -5,7 +5,8 @@ import { attrOf, attrsOf, classesOf, elementOf, fakeKV, innerOf, tagOf } from "@
 
 import { app } from "../../src/worker";
 import { devApp } from "../../src/worker.dev";
-import { CONFIG_ENV, createTestBindings } from "../env";
+import { CONFIG_ENV } from "../env";
+import { createTestBindings } from "./bindings";
 
 const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) } as unknown as Fetcher;
 

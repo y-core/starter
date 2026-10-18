@@ -1,7 +1,10 @@
 import { defineAssetsConfig } from "@y-core/forge/tooling/assets";
 import { forgeUiSpriteSources } from "@y-core/forge/ui/assets/build";
 
+import { securityHeaders } from "../src/app/config";
+
 export default defineAssetsConfig({
+  securityHeaders,
   paths: { publicDir: "public/assets", publicPrefix: "/assets" },
   css: [{ tool: "tailwindcss", input: "src/assets/tailwind.css", output: "css/main.css" }],
   js: { bundles: [{ entry: "src/client/main.ts", outdir: "js", splitting: true, format: "esm" }] },

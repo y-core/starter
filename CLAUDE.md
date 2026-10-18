@@ -93,8 +93,8 @@ never the body itself (`AGENT_GUIDE.md` §10).
 - **Tests live in `tests/`, not co-located with source** — the placement decision `TESTING.md` §2a
   requires be stated once, stated here because this repository keeps no `docs/`. **One directory per
   question a set answers, each its own gate row:** `tests/unit/` a module in isolation, `tests/seam/`
-  driven through the composition root, `tests/workerd/` under a real wrangler process,
-  `tests/browser/` under a real browser. A new spec goes in the one whose question it answers, and
+  driven through the composition root, `tests/workerd/` under wrangler's test harness, run by
+  Playwright's `workerd` project, `tests/browser/` under a real browser. A new spec goes in the one whose question it answers, and
   its filename matches the source file it covers; `tests/setup.ts` is shared by every directory and
   stays at the root
 
@@ -306,7 +306,10 @@ second copy drifts silently, and this repository has already paid that cost once
 
 - **`src/auth/`**: sign-in, the account and admin pages, and forge's auth groups; it contributes its
   `AUTH_KV` binding, the session and its guard groups to the global chain, the Account menu to the
-  navbar, and its config entries to `src/app/config.ts` by an `Object.assign` statement. Its purge
+  navbar, and its config entries to `src/app/config.ts` by an `Object.assign` statement. The
+  first-admin claim sits behind one administrator approval, built once per worker by
+  `createAuthApproval` and handed to both its guard groups and the prompt `registerAuth` mounts; its
+  code is the `ADMIN_APPROVAL_CODE` secret, which the config schema requires. Its purge
   runs on the worker module's `scheduled` member — a second entry point, which has nowhere else to
   live.
 
@@ -315,7 +318,8 @@ second copy drifts silently, and this repository has already paid that cost once
 
 - **`src/db/`**: the `DB` binding and schema monitor it contributes to the global chain, and the
   schema check it contributes to the health route; `config/db/` holds its migrations, seeds and
-  snapshot, which a curated copy composes afresh. It adds the `db:schema` row to `full`.
+  snapshot, which a curated copy composes afresh. It adds `db:schema:digests` to `quality`, and
+  `db:lint` and `db:schema` to `full`.
 
 <!-- feature:db:end -->
 <!-- feature:rate-limit:begin -->
@@ -413,10 +417,10 @@ developed.
 
 - `.types/bun-sqlite.d.ts` and `.types/node.d.ts`, for the sets that need them.
 - **`tsconfig.json` carries no `exclude`, and the whole of `tests/` is in the program.**
-  `tests/workerd/` needs node globals `"types": []` withholds — its fixture spawns the wrangler CLI —
-  and gets them from one `/// <reference types="@y-core/forge/testing/node" />` at the top of the
-  spec. The directive is file-scoped, so the Worker half of the program is unmoved by it; a
-  node-globals stub or a second tsconfig would have widened the whole program instead.
+  `tests/workerd/` needs no node globals: its specs reach node only through
+  `@y-core/forge/testing/harness`, whose `node:fs` imports the module stub in `.types/node.d.ts`
+  covers. A module declaration leaves global scope alone, so the Worker half of the program is
+  unmoved by it; a node-globals stub or a second tsconfig would have widened the whole program.
 - **A `file:../forge` directory dependency is not the alternative to `dev:forge` that it looks
   like.** Bun materialises it as ~5000 per-file symlinks whose targets are container-absolute
   (`/src/forge/...`), so an editor running outside the container finds every one dangling and reports

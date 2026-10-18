@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { assets } from "@assets";
 import { AUTH_SESSION_MAX_MS, createEmailChangeFlow, createNonceStore, createUserStore, importAuthKeyRing } from "@y-core/forge/auth";
 import { AUTH_PENDING_SIGNIN_SESSION_KEY, AUTH_SESSION_KEY, AUTH_SIGNED_IN_SESSION_KEY, AUTH_STEP_UP_SESSION_KEY } from "@y-core/forge/auth/web";
+import { importKeyRing } from "@y-core/forge/crypto/keyring";
 import { devAllowance } from "@y-core/forge/dev";
 import { ok } from "@y-core/forge/result";
 import { createKVSessionStorage, createSignedCookie } from "@y-core/forge/session";
@@ -13,7 +14,7 @@ import { securityHeaders } from "../../../src/app/config";
 import type { StepUpFactor } from "../../../src/auth/app/types";
 import { authPageRouteMap } from "../../../src/auth/routes";
 import { app, createWorker } from "../../../src/worker";
-import { ADMIN_BOOTSTRAP_SECRET, AUTH_KEY_RING, CONFIG_ENV, CSRF_SECRET, SESSION_SECRET } from "../../env";
+import { ADMIN_APPROVAL_CODE, AUTH_KEY_RING, CONFIG_ENV, CSRF_SECRET, SESSION_SECRET } from "../../env";
 import { sqliteD1 } from "./sqlite-d1";
 
 const USER_ID = "01890a5d-ac96-774b-bcce-b302099a8057";
@@ -144,7 +145,7 @@ async function session(kv: ReturnType<typeof fakeKV>, values: Record<string, unk
   for (const [key, value] of Object.entries(values)) opened.set(key, value);
   const saved = await storage.save(opened);
   if (saved === null) throw new Error("session fixture: pass at least one value, or the session is never dirty and no cookie is issued.");
-  const signed = createSignedCookie("__Host-session", { secrets: [SESSION_SECRET], sameSite: "Lax" });
+  const signed = createSignedCookie("__Host-session", { ring: await importKeyRing([SESSION_SECRET]), sameSite: "Lax" });
   return { cookie: (await signed.serialize(saved)).split(";")[0] as string, id: opened.id };
 }
 
@@ -427,42 +428,140 @@ describe("requireAdmin on /admin", () => {
     expect(res.status).toBe(200);
     expect(headingOf(await res.text())).toBe('<h1 class="text-xl font-semibold text-foreground">Users</h1>');
   });
+});
 
-  // The claim is deliberately not admin-gated — it is how the first admin exists at all. The
-  // configured secret is the whole gate, so both directions of it are what has to be covered.
-  it("admits a non-admin to the elevation bootstrap, which the secret gates rather than the role", async () => {
+describe("the administrator approval on the first-admin claim", () => {
+  const APPROVAL_PATH = "/auth/approve";
+  const ELEVATE_PATH = "/admin/elevate";
+  const PROMPT_FOR_ELEVATE = `${APPROVAL_PATH}?next=${encodeURIComponent(ELEVATE_PATH)}`;
+
+  async function approve(env: Env, cookie: string, id: string, code: string, query = ""): Promise<Response> {
+    const token = await mintTestCsrfToken(CSRF_SECRET, APPROVAL_PATH, { subject: id });
+    return post(`${APPROVAL_PATH}${query}`, env, cookie, token, new URLSearchParams({ code }));
+  }
+
+  /** The session cookie the approval rotated to, since presenting the code regenerates the session id. */
+  function rotated(res: Response): string {
+    return (res.headers.get("set-cookie") ?? "").split(";")[0] as string;
+  }
+
+  async function approvedClaim() {
+    const claim = await claimEnv();
+    const { cookie, id } = await signedIn(claim.kv, true);
+    const approved = await approve(claim.env, cookie, id, ADMIN_APPROVAL_CODE, `?next=${encodeURIComponent(ELEVATE_PATH)}`);
+    return { ...claim, approved, before: cookie, after: rotated(approved) };
+  }
+
+  it("sends a settled non-admin asking for the claim to the prompt, carrying the claim as the return path", async () => {
     const { env, kv } = authEnv({ factors: SETTLED });
     const { cookie } = await signedIn(kv, true);
-    const res = await app.request("/admin/elevate", { headers: { cookie } }, env);
-    expect(res.status).toBe(200);
-    expect(headingOf(await res.text())).toBe('<h1 class="text-xl">Claim the administrator role</h1>');
+    const res = await app.request(ELEVATE_PATH, { headers: { cookie } }, env);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(PROMPT_FOR_ELEVATE);
   });
 
-  it("refuses a claim presenting the wrong secret, and writes no role", async () => {
+  it("refuses a confirmed claim from a session that never presented the code, granting nothing", async () => {
     const { env, kv, db } = await claimEnv();
     const { cookie, id } = await signedIn(kv, true);
-    const token = await mintTestCsrfToken(CSRF_SECRET, "/admin/elevate", { subject: id });
-    const body = new URLSearchParams({ confirm: "yes", secret: `${ADMIN_BOOTSTRAP_SECRET}x` });
-
-    const res = await post("/admin/elevate", env, cookie, token, body);
-
-    expect(res.status).toBe(422);
+    const token = await mintTestCsrfToken(CSRF_SECRET, ELEVATE_PATH, { subject: id });
+    const res = await post(ELEVATE_PATH, env, cookie, token, new URLSearchParams({ confirm: "yes" }));
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(APPROVAL_PATH);
     expect(isAdmin(db)).toBe(false);
     db.close();
   });
 
-  it("grants the administrator role to a claim presenting the configured secret", async () => {
-    const { env, kv, db } = await claimEnv();
+  it("refuses a wrong code with 422 and a field error, and the claim stays behind the prompt", async () => {
+    const { env, kv } = authEnv({ factors: SETTLED });
     const { cookie, id } = await signedIn(kv, true);
-    const token = await mintTestCsrfToken(CSRF_SECRET, "/admin/elevate", { subject: id });
-    const body = new URLSearchParams({ confirm: "yes", secret: ADMIN_BOOTSTRAP_SECRET });
+    const res = await approve(env, cookie, id, `${ADMIN_APPROVAL_CODE}x`);
+    expect(res.status).toBe(422);
+    expect(elementOf(await res.text(), "p", 'data-slot="field-error"')).toBe(
+      '<p data-slot="field-error" class="text-sm font-normal text-destructive-text" id="field-code-error">That is not a valid administrator code.</p>',
+    );
+    const after = await app.request(ELEVATE_PATH, { headers: { cookie } }, env);
+    expect(after.status).toBe(302);
+    expect(after.headers.get("location")).toBe(PROMPT_FOR_ELEVATE);
+  });
 
-    const res = await post("/admin/elevate", env, cookie, token, body);
+  it("sends the right code back to the page the visitor was stopped on", async () => {
+    const { approved, db } = await approvedClaim();
+    expect(approved.status).toBe(303);
+    expect(approved.headers.get("location")).toBe(ELEVATE_PATH);
+    db.close();
+  });
 
+  it("retires the pre-approval session id, so the old cookie is signed out rather than approved", async () => {
+    const { env, before, db } = await approvedClaim();
+    const res = await app.request(ELEVATE_PATH, { headers: { cookie: before } }, env);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(`/auth/signin?next=${encodeURIComponent(ELEVATE_PATH)}`);
+    db.close();
+  });
+
+  it("admits the rotated session to the claim page", async () => {
+    const { env, after, db } = await approvedClaim();
+    const res = await app.request(ELEVATE_PATH, { headers: { cookie: after } }, env);
+    expect(res.status).toBe(200);
+    expect(headingOf(await res.text())).toBe('<h1 class="text-xl">Claim the administrator role</h1>');
+    db.close();
+  });
+
+  it("grants the administrator role to an approved session that submits the claim form", async () => {
+    const { env, after, db } = await approvedClaim();
+    const page = await app.request(ELEVATE_PATH, { headers: { cookie: after } }, env);
+    const form = elementOf(await page.text(), "form", `action="${ELEVATE_PATH}"`);
+    const res = await app.request(ELEVATE_PATH, { method: "POST", headers: { ...BROWSER_POST, cookie: after }, body: formBody(form) }, env);
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/admin/users");
     expect(isAdmin(db)).toBe(true);
     db.close();
+  });
+
+  it("refuses a code submitted with no CSRF token", async () => {
+    const { env, kv } = authEnv({ factors: SETTLED });
+    const { cookie } = await signedIn(kv, true);
+    const res = await app.request(
+      APPROVAL_PATH,
+      { method: "POST", headers: { ...BROWSER_POST, cookie }, body: new URLSearchParams({ code: ADMIN_APPROVAL_CODE }) },
+      env,
+    );
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe("Forbidden");
+  });
+
+  it("refuses a code posted from another origin", async () => {
+    const { env, kv } = authEnv({ factors: SETTLED });
+    const { cookie, id } = await signedIn(kv, true);
+    const token = await mintTestCsrfToken(CSRF_SECRET, APPROVAL_PATH, { subject: id });
+    const res = await app.request(
+      APPROVAL_PATH,
+      {
+        method: "POST",
+        headers: { ...BROWSER_POST, Origin: "https://attacker.example", "Sec-Fetch-Site": "cross-site", cookie, "X-CSRF-Token": token },
+        body: new URLSearchParams({ code: ADMIN_APPROVAL_CODE }),
+      },
+      env,
+    );
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe("Forbidden");
+  });
+
+  it("refuses a code the limiter has run out of budget for", async () => {
+    const { env, kv } = authEnv({ factors: SETTLED });
+    const limited = { ...env, RATE_LIMITER: { limit: async () => ({ success: false }) } } as unknown as Env;
+    const { cookie, id } = await signedIn(kv, true);
+    const res = await approve(limited, cookie, id, ADMIN_APPROVAL_CODE);
+    expect(res.status).toBe(429);
+    expect(await res.text()).toBe("Too many requests. Please try again later.");
+  });
+
+  it("serves the prompt to a signed-in non-admin", async () => {
+    const { env, kv } = authEnv({ factors: SETTLED });
+    const { cookie } = await signedIn(kv, true);
+    const res = await app.request(APPROVAL_PATH, { headers: { ...CALLER, cookie } }, env);
+    expect(res.status).toBe(200);
+    expect(headingOf(await res.text())).toBe('<h1 class="text-xl">Administrator approval</h1>');
   });
 });
 
@@ -676,6 +775,18 @@ describe("a first-time visitor with no session at all", () => {
 
     const token = attrOf(html, "value", 'data-slot="form-csrf"');
     const res = await post(SIGNUP_PATH, env, cookie, token, formBody(html, { email: UNKNOWN_EMAIL }));
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/auth/verify");
+  });
+
+  it("accepts the sign-up when the next request arrives under a fresh env with the same secrets", async () => {
+    const { env } = authEnv();
+    const page = await app.request(SIGNUP_PATH, { headers: CALLER }, env);
+    const html = await page.text();
+    const cookie = (page.headers.get("set-cookie") ?? "").split(";")[0] as string;
+    const token = attrOf(html, "value", 'data-slot="form-csrf"');
+    const res = await post(SIGNUP_PATH, { ...env } as Env, cookie, token, formBody(html, { email: UNKNOWN_EMAIL }));
 
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/auth/verify");

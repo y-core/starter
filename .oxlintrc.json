@@ -139,6 +139,7 @@
           }
         ]
       }
-    }
+    },
+    { "files": ["src/**/*.ts"], "rules": { "forge/sql-delete-authorised": "error" } }
   ]
 }

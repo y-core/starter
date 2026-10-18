@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
-import { configStore, SITE_ORIGIN } from "../../src/app/config";
+import { assetSecurityHeaders } from "@y-core/forge/security";
+
+import { configStore, securityHeaders, SITE_ORIGIN } from "../../src/app/config";
 import { CONFIG_ENV } from "../env";
 
 const COMPLETE_ENV: Record<string, string> = { SITE_ORIGIN: "https://example.com", ...CONFIG_ENV };
@@ -57,5 +59,21 @@ describe("configStore — SITE_ORIGIN from the environment", () => {
   it("accepts the proxy-less loopback origin", () => {
     const config = configStore.get({ ...COMPLETE_ENV, SITE_ORIGIN: "https://localhost:8787" });
     expect(config.site.url.origin).toBe("https://localhost:8787");
+  });
+});
+
+describe("securityHeaders — the request-independent set every _headers rule carries", () => {
+  const headers = new Map(assetSecurityHeaders(securityHeaders));
+
+  it("pins HSTS for two years across subdomains, preload-eligible", () => {
+    expect(headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
+  });
+
+  it("forbids MIME sniffing", () => {
+    expect(headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("keeps every asset same-origin for cross-origin embedding", () => {
+    expect(headers.get("cross-origin-resource-policy")).toBe("same-origin");
   });
 });

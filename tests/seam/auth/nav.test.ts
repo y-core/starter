@@ -1,11 +1,13 @@
 import { describe, expect, it } from "bun:test";
 
 import { AUTH_PENDING_SIGNIN_SESSION_KEY, AUTH_SESSION_KEY, AUTH_SIGNED_IN_SESSION_KEY } from "@y-core/forge/auth/web";
+import { importKeyRing } from "@y-core/forge/crypto/keyring";
 import { createKVSessionStorage, createSignedCookie } from "@y-core/forge/session";
 import { attrOf, attrsOf, elementOf, fakeAuthD1, fakeKV, tagOf } from "@y-core/forge/testing";
 
 import { app } from "../../../src/worker";
-import { CONFIG_ENV, createTestBindings, SESSION_SECRET } from "../../env";
+import { CONFIG_ENV, SESSION_SECRET } from "../../env";
+import { createTestBindings } from "../bindings";
 
 const USER_ID = "01890a5d-ac96-774b-bcce-b302099a8057";
 const USER_EMAIL = "ada@example.com";
@@ -40,7 +42,7 @@ async function session(kv: ReturnType<typeof fakeKV>, values: Record<string, unk
   for (const [key, value] of Object.entries(values)) opened.set(key, value);
   const saved = await storage.save(opened);
   if (saved === null) throw new Error("session fixture: pass at least one value, or the session is never dirty and no cookie is issued.");
-  const signed = createSignedCookie("__Host-session", { secrets: [SESSION_SECRET], sameSite: "Lax" });
+  const signed = createSignedCookie("__Host-session", { ring: await importKeyRing([SESSION_SECRET]), sameSite: "Lax" });
   return (await signed.serialize(saved)).split(";")[0] as string;
 }
 

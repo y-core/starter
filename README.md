@@ -30,7 +30,7 @@ Registration is auto-detected from the `dev` block in `wrangler.jsonc` — alrea
 
 ```sh
 bun install
-cp .dev.vars.example .dev.vars   # then edit CSRF_SECRET
+cp .dev.vars.example .dev.vars   # then set each secret, as Secrets below says
 bun run dev
 ```
 
@@ -70,7 +70,7 @@ and a copy that keeps no feature arrives without `config/features.ts` too.
 
 ```sh
 bun run verify          # the gate — every step must pass
-bun run verify --full   # the release gate — adds the workerd, browser and (with db) schema rows
+bun run verify --full   # the release gate — adds the workerd, browser and (with db) database rows
 bun run verify --list   # print the steps of the selected mode, run none
 bun run fix             # auto-fix what the gate can fix, then re-run it
 bun run test            # the unit and seam suites, which need nothing started
@@ -95,7 +95,7 @@ hand, `bun run dev:browser` starts that server with the same port, bind address 
 | `src/client/` | HTMX wiring and mounted scopes — the only code that runs in the browser |
 | `tests/unit/` | a module in isolation |
 | `tests/seam/` | driven through the composition root |
-| `tests/workerd/` | under a real wrangler process |
+| `tests/workerd/` | under wrangler's test harness, run by Playwright's `workerd` project |
 | `tests/browser/` | under a real browser |
 | `config/` | build-time config: the gate's step table, the asset pipeline, the database, the retrieval set |
 
@@ -113,11 +113,67 @@ CSRF secret:
 openssl rand -hex 32
 ```
 
+<!-- feature:auth:begin -->
+Do the same for `AUTH_KEY_RING`, `SESSION_SECRET` and `ADMIN_APPROVAL_CODE`. The approval code is the one an account presents to claim the
+administrator role; the config schema rejects a missing one and one shorter than 32 characters. Production needs its own, never the dev value:
+
+```sh
+openssl rand -hex 32 | wrangler secret put ADMIN_APPROVAL_CODE
+```
+
+Changing the code ends every approval granted under the old one.
+<!-- feature:auth:end -->
+
 <!-- feature:turnstile:begin -->
 The Turnstile `1x…` values in the template are Cloudflare's official test keys: the site key always
 renders the widget and the secret key always passes verification. They are safe to commit and must
 never reach production.
 <!-- feature:turnstile:end -->
+
+<!-- feature:auth:begin -->
+
+## Claiming the first administrator
+
+A fresh deployment has no administrator, and the first one claims the role from the browser:
+
+1. Sign up and sign in, finishing any second-factor enrolment you are asked for.
+2. Open `/admin/elevate`. You are sent to the approval prompt first; enter the `ADMIN_APPROVAL_CODE` of the environment you are on.
+3. Back on the claim page, confirm. The account is now an administrator.
+
+The claim is offered only while no administrator exists; every later one is promoted from the Users page. Signing in or out clears an approval, so
+present the code after signing in, not before. The flow is forge's: its `AUTH_FLOWS.md` §6.
+<!-- feature:auth:end -->
+<!-- feature:db:begin -->
+
+## Deploying
+
+**Create the database before the first deploy.** `forge cf sync` holds the account to `wrangler.jsonc`:
+
+```sh
+bun run cf:status   # report what differs from the account, change nothing
+bun run cf:sync     # create a missing database by name and write its id into wrangler.jsonc
+```
+
+A database that needs a jurisdiction or a location hint is created first, under the name the sync would give it, and `cf:sync` then adopts it by
+name:
+
+```sh
+wrangler d1 create <PREFIX>_DB --jurisdiction eu
+```
+
+A preview database is created with `wrangler d1 create` and its id set as `preview_database_id` by hand; read replication is turned on in the
+Cloudflare dashboard. The rest is forge's `src/tooling/cf/README.md`, section "Setting up a D1 database".
+
+**Set the Workers Builds deploy command to:**
+
+```sh
+forge db migrate --target remote --yes && wrangler deploy
+```
+
+The migrate applies pending migrations to the deployed database, and the `&&` means a refused or failed migration ships nothing, so the previous
+Worker keeps serving. `--yes` is required because a build has no terminal to confirm at, and the build's API token needs `Account → D1 → Edit`
+(forge's `DATABASE_MANAGEMENT.md` §9a).
+<!-- feature:db:end -->
 
 ## Gotchas
 

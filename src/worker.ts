@@ -7,7 +7,7 @@ import { configStore, securityHeaders } from "./app/config";
 import { type MiddlewareContribution, registerMiddleware } from "./app/middleware";
 import { createAppShell } from "./app/shell";
 import type { AppEnv } from "./app/types";
-import { createAuthMiddleware, purgeAuthStores, registerAuth } from "./auth/mod"; /* feature:auth */
+import { createAuthApproval, createAuthMiddleware, purgeAuthStores, registerAuth } from "./auth/mod"; /* feature:auth */
 import { registerContact } from "./contact/mod"; /* feature:contact */
 import { createHealthSlots } from "./controllers/health";
 import { createHomeSlots } from "./controllers/home";
@@ -31,16 +31,17 @@ export function createWorker(security: SecurityHeadersOptions, dev?: DevAllowanc
     // detail on by setting a variable — the production bundle holds nothing that could mint one.
     ...(dev === undefined ? {} : { dev }),
   });
+  const approval = createAuthApproval(dev); /* feature:auth */
   const middleware: MiddlewareContribution[] = [];
   middleware.push(createDatabaseMiddleware()); /* feature:db */
   middleware.push(createRateLimitMiddleware()); /* feature:rate-limit */
-  middleware.push(createAuthMiddleware(dev)); /* feature:auth */
+  middleware.push(createAuthMiddleware(approval, dev)); /* feature:auth */
   registerMiddleware(app, security, middleware, dev);
   registerRoutes(app, home, health);
   registerDatabase(health); /* feature:db */
   registerShowcase(app, primaryNav); /* feature:showcase */
   registerContact(app, primaryNav, home, dev); /* feature:contact */
-  registerAuth(app, primaryNav); /* feature:auth */
+  registerAuth(app, primaryNav, approval); /* feature:auth */
   applyAssets(app);
   return app;
 }

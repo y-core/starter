@@ -1,10 +1,10 @@
 {
   "version": 6,
   "desired": {
-    "node_modules/@y-core/forge/src/auth/schema.sql": "eea78ecb4f3122680ad985bcb9ecfd127ce735438584786478769f8a518d378a"
+    "@y-core/forge/auth/schema.sql": "59f79650c56f6be801073b7f8290799db8cea6c5592474bb845511db6984c978"
   },
   "declared": {
-    "node_modules/@y-core/forge/src/auth/schema.sql": [
+    "@y-core/forge/auth/schema.sql": [
       "auth_access_tokens",
       "auth_access_tokens_token_hash",
       "auth_access_tokens_user_id",
@@ -29,5 +29,5 @@
       "auth_users_webauthn_id"
     ]
   },
-  "migrationsDigest": "c9a1ef47c556e9603c219541a79b265b6a3368cad2174f704edef407d0d2d9f0"
+  "migrationsDigest": "02322143620debe5db09d0d96466726c2f8c5342d3615f82c00eac434cc57eff"
 }

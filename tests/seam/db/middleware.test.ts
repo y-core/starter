@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import { app } from "../../../src/worker";
-import { CONFIG_ENV, createTestBindings } from "../../env";
+import { CONFIG_ENV } from "../../env";
+import { createTestBindings } from "../bindings";
 
 const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) };
 

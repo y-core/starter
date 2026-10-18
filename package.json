@@ -10,7 +10,7 @@
     "cf:sync": "forge cf sync --commit",
     "db:backup": "forge db backup",
     "db:compose": "forge db migrate compose",
-    "db:lint": "forge db lint --strict",
+    "db:lint": "forge db lint",
     "db:migrate": "forge db migrate",
     "db:migrate:remote": "forge db migrate --target remote",
     "db:reset": "forge db reset",
@@ -23,12 +23,13 @@
     "fix": "forge verify --fix",
     "lint": "forge verify --only lint",
     "test": "bun test tests/unit/ tests/seam/",
-    "test:browser": "playwright test",
+    "test:browser": "playwright test --project=chromium",
+    "test:workerd": "playwright test --project=workerd",
     "types:assets": "forge verify --only types:assets",
     "verify": "forge verify"
   },
   "dependencies": {
-    "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.4.1/y-core-forge-0.4.1.tgz"
+    "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.5.10/y-core-forge-0.5.10.tgz"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

@@ -1,7 +1,5 @@
-// Minimal node: module stubs for build-time config files (e.g. src/assets/config.ts)
-// that import from @y-core/forge/assets, which uses node: APIs internally.
-// These declarations are not visible in the Worker runtime — module declarations
-// don't pollute global scope.
+// Module stubs rather than @types/node, so "types": [] keeps node globals out of the Worker program.
+// Read by tests/seam/auth/sqlite-d1.ts, and by tests/workerd/ through @y-core/forge/testing/harness.
 
 declare module "node:path" {
   export function resolve(...paths: string[]): string;
@@ -15,4 +13,6 @@ declare module "node:path" {
 
 declare module "node:fs" {
   export function readFileSync(path: string | URL, encoding: "utf-8"): string;
+  export function writeFileSync(path: string, data: string): void;
+  export function rmSync(path: string, options?: { force?: boolean; recursive?: boolean }): void;
 }

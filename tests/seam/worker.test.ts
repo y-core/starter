@@ -4,7 +4,8 @@ import { attrOf, elementOf, mockExecutionContext, tagOf } from "@y-core/forge/te
 
 import { routes } from "../../src/routes";
 import worker, { app } from "../../src/worker";
-import { CONFIG_ENV, createTestBindings } from "../env";
+import { CONFIG_ENV } from "../env";
+import { createTestBindings } from "./bindings";
 
 const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) } as unknown as Fetcher;
 const MOCK_ASSETS_404 = { fetch: async () => new Response("Not Found", { status: 404 }) } as unknown as Fetcher;

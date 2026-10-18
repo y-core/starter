@@ -5,7 +5,7 @@ import { createController, createMiddleware, post, route } from "@y-core/forge/r
 import { originProtection, requireFormContentType } from "@y-core/forge/security";
 import { formText, v } from "@y-core/forge/validation";
 
-import { originPolicy, resolveCsrfKey } from "../../src/app/config";
+import { originPolicy, resolveCsrfRing } from "../../src/app/config";
 import type { AppEnv } from "../../src/app/types";
 import { createWorkerModule } from "../../src/worker";
 import { devApp } from "../../src/worker.dev";
@@ -20,7 +20,7 @@ devApp.map(
         middleware: createMiddleware(
           requireFormContentType(),
           originProtection<AppEnv>(originPolicy),
-          csrfProtection({ secret: resolveCsrfKey, subject: false }),
+          csrfProtection({ ring: resolveCsrfRing, subject: false }),
         ),
         handler: defineAction({ schema: v.strictObject({ message: formText() }), handle: () => new Response("ok") }),
       },

@@ -1931,6 +1931,7 @@ const SHAPE_TOKENS: { token: string; sample: string }[] = [
   { token: "--control-h-md", sample: "h-control-md w-32 rounded-field border-field border-border bg-muted" },
   { token: "--control-h-lg", sample: "h-control-lg w-32 rounded-field border-field border-border bg-muted" },
   { token: "--border-width", sample: "size-12 rounded-field border-field border-border bg-muted" },
+  { token: "--elevation", sample: "size-12 rounded-box border-field border-border bg-muted shadow-lg" },
 ];
 
 const TokensSection: FC = () => (
@@ -1947,7 +1948,7 @@ const TokensSection: FC = () => (
         ))}
       </dl>
       <p class='text-sm text-muted-foreground'>
-        <code>shape-compact.css</code> re-declares these eight tokens and nothing else, which is the whole of re-shaping.
+        <code>shape-compact.css</code> re-declares these nine tokens and nothing else, which is the whole of re-shaping.
       </p>
     </div>
   </CatalogSection>

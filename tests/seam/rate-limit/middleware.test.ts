@@ -8,7 +8,8 @@ import { securityHeaders } from "../../../src/app/config";
 import type { AppEnv } from "../../../src/app/types";
 import { rateLimitPolicy } from "../../../src/rate-limit/mod";
 import { createWorker } from "../../../src/worker";
-import { CONFIG_ENV, createTestBindings } from "../../env";
+import { CONFIG_ENV } from "../../env";
+import { createTestBindings } from "../bindings";
 
 const probeRouteMap = route({ probe: get("/fixture/rate-limit") });
 

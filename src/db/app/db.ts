@@ -1,9 +1,12 @@
-import { schemaHealthCheck } from "@y-core/forge/storage/db";
+import { defineD1Binding } from "@y-core/forge/storage/db";
 
 import type { AppEnv } from "../../app/types";
 import type { HealthSlots } from "../../controllers/health";
 
-/** Contributes the D1 schema-fingerprint probe to the health route. */
+/** The `DB` D1 binding, declared once for the boot check, the schema monitor and the health route. */
+export const database = defineD1Binding<AppEnv>({ name: "DB" });
+
+/** Contributes the `DB` binding and schema checks to the health route. */
 export function registerDatabase(health: HealthSlots): void {
-  health.contribute({ schema: schemaHealthCheck<AppEnv>((c) => c.env.DB) });
+  health.contribute(database.health);
 }

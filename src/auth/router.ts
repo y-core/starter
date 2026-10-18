@@ -1,15 +1,17 @@
 import type { Forge } from "@y-core/forge/app";
 import {
+  type Approval,
   AUTH_NAV_FILTERS,
   AUTH_NAV_SIGNOUT_SLOT,
   authNav,
   registerAccount,
   registerAdmin,
+  registerApproval,
   registerAuth as registerAuthGroup,
 } from "@y-core/forge/auth/web";
 import { createController } from "@y-core/forge/router";
 
-import { resolveCsrfKey } from "../app/config";
+import { resolveCsrfRing } from "../app/config";
 import type { AppEnv } from "../app/types";
 import type { PrimaryNav } from "../views/nav";
 import { authWebOptions, authWebPaths } from "./app/auth";
@@ -18,8 +20,8 @@ import { emailChangeConfirmController } from "./controllers/actions/email-change
 import { welcomeController } from "./controllers/welcome";
 import { accountRouteMap, adminRouteMap, authPageRouteMap, authRouteMap } from "./routes";
 
-/** Mounts the auth slice's own pages and forge's auth, account and admin groups, and contributes the Account menu to the navbar. */
-export function registerAuth(app: Forge<AppEnv>, primaryNav: PrimaryNav): void {
+/** Mounts the auth slice's own pages, forge's auth, account and admin groups and the approval prompt, and contributes the Account menu to the navbar. */
+export function registerAuth(app: Forge<AppEnv>, primaryNav: PrimaryNav, approval: Approval<AppEnv>): void {
   app.map(
     authPageRouteMap,
     createController(authPageRouteMap, {
@@ -29,6 +31,7 @@ export function registerAuth(app: Forge<AppEnv>, primaryNav: PrimaryNav): void {
   registerAuthGroup(app, authRouteMap, authWebOptions);
   registerAccount(app, accountRouteMap, authWebOptions);
   registerAdmin(app, adminRouteMap, authWebOptions);
+  registerApproval(app, approval);
   primaryNav.contribute({
     items: [
       {
@@ -54,6 +57,6 @@ export function registerAuth(app: Forge<AppEnv>, primaryNav: PrimaryNav): void {
     },
     // `authCsrfGuard` covers only the auth prefixes, so the sign-out token every page carries is minted
     // here — making each page identity-dependent with no `Vary`: add `Vary: Cookie` with any cache.
-    state: authNav({ signoutPath: authWebPaths.auth.signout(), secret: resolveCsrfKey }),
+    state: authNav({ signoutPath: authWebPaths.auth.signout(), ring: resolveCsrfRing }),
   });
 }

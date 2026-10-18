@@ -1,13 +1,5 @@
 import { CoreIcon } from "@assets";
-import type {
-  AuthDeferral,
-  AuthFactorOffer,
-  AuthFactorRegistry,
-  AuthFactorService,
-  AuthKeyRing,
-  AuthNotifier,
-  UserStore,
-} from "@y-core/forge/auth";
+import type { AuthDeferral, AuthFactorOffer, AuthFactorRegistry, AuthFactorService, AuthNotifier, UserStore } from "@y-core/forge/auth";
 import {
   createAdminUserStore,
   createChallengeStore,
@@ -29,16 +21,27 @@ import {
   importAuthKeyRing,
   purgeAuthEphemera,
 } from "@y-core/forge/auth";
-import type { AuthEnrolmentGuardOptions, AuthGuardOptions, AuthRequestServices, AuthWebOptions, AuthWebPaths } from "@y-core/forge/auth/web";
-import { authEnrolmentPaths, authPaths } from "@y-core/forge/auth/web";
+import type {
+  Approval,
+  AuthEnrolmentGuardOptions,
+  AuthGuardOptions,
+  AuthRequestServices,
+  AuthWebOptions,
+  AuthWebPaths,
+} from "@y-core/forge/auth/web";
+import { authEnrolmentPaths, authPaths, defineApproval } from "@y-core/forge/auth/web";
 import type { AppContext as ForgeAppContext, Middleware } from "@y-core/forge/context";
 import { contextVar, getAppContext } from "@y-core/forge/context";
+import { createKeyRingResolver, importKeyRing, type KeyRing } from "@y-core/forge/crypto/keyring";
+import type { DevAllowance } from "@y-core/forge/dev";
+import { requestLog } from "@y-core/forge/logging";
 import { createSignedCookie, createKVSessionStorage, sessionCtx, sessionMiddleware } from "@y-core/forge/session";
 import { createD1Client } from "@y-core/forge/storage/db";
 
-import { configStore } from "../../app/config";
+import { configStore, originPolicy, resolveCsrfRing } from "../../app/config";
 import { devAllowanceCtx } from "../../app/dev";
 import type { AppConfig, AppEnv } from "../../app/types";
+import { rateLimitPolicy } from "../../rate-limit/mod";
 import { accountRouteMap, adminRouteMap, authPageRouteMap, authRouteMap } from "../routes";
 import { createConsoleNotifier } from "../services/auth.notify";
 import { AUTH_SECOND_FACTORS } from "./config";
@@ -55,6 +58,11 @@ const NONCE_PREFIX = "nonce";
 
 const authServicesCtx = contextVar<Promise<AuthRequestServices>>("authRequestServices");
 
+/** The ring the session cookie is signed under, imported once per env. */
+export const resolveSessionRing = createKeyRingResolver<AppEnv>((c) => importKeyRing(configStore.get(c.env).auth.sessionSecret));
+/** The ring every auth factor and flow signs and seals under, imported once per env. */
+export const resolveAuthRing = createKeyRingResolver<AppEnv>((c) => importAuthKeyRing(configStore.get(c.env).auth.keyRing));
+
 /** Href builders for the three mounted auth route groups, so no path literal is written twice. */
 export const authWebPaths: AuthWebPaths = { auth: authPaths(authRouteMap), account: authPaths(accountRouteMap), admin: authPaths(adminRouteMap) };
 
@@ -66,17 +74,24 @@ export const authWebOptions: AuthWebOptions<AppEnv> = {
   // Where a completed sign-in lands. Forge defaults it to the passkey list, which a deployment that
   // switched passkeys off must not send anyone to.
   settledPath: authPageRouteMap.account.href(),
-  // The whole gate on the first-admin claim: forge grants the role to whoever presents this, and
-  // answers 404 where no deployment configured one.
-  bootstrapSecret: (c) => configStore.get(c.env).auth.bootstrapSecret,
 };
 
+/** The one administrator approval the elevate group and its prompt share, built per worker because its limit reads the dev allowance. */
+export function createAuthApproval(dev?: DevAllowance): Approval<AppEnv> {
+  return defineApproval<AppEnv>({
+    path: "/auth/approve",
+    code: (c) => configStore.get(c.env).auth.approvalCode,
+    origin: originPolicy,
+    rateLimit: rateLimitPolicy(dev),
+    ring: resolveCsrfRing,
+  });
+}
+
 /** The signed session every auth guard and action reads, built per request because its storage is a binding. */
-export const authSessionGuard: Middleware = (context, next) => {
+export const authSessionGuard: Middleware = async (context, next) => {
   const c = getAppContext<AppEnv, Record<string, string>, AppConfig>(context);
-  const config = configStore.get(c.env);
   const storage = createKVSessionStorage(c.env.AUTH_KV, { prefix: SESSION_PREFIX });
-  const cookie = createSignedCookie("__Host-session", { secrets: [config.auth.sessionSecret], sameSite: "Lax" });
+  const cookie = createSignedCookie("__Host-session", { ring: await resolveSessionRing(c), sameSite: "Lax" });
   return sessionMiddleware(storage, cookie)(context, next);
 };
 
@@ -141,7 +156,7 @@ interface AuthFactorOptions {
   readonly notifier: AuthNotifier;
 }
 
-function authFactors(stores: AuthStores, keys: AuthKeyRing, options: AuthFactorOptions): AuthFactorRegistry {
+function authFactors(stores: AuthStores, keys: KeyRing, options: AuthFactorOptions): AuthFactorRegistry {
   const emailOtp = createEmailOtpFactor({
     keys,
     state: stores.otpState,
@@ -205,7 +220,7 @@ export function resolveAuthRequestServices(c: ForgeAppContext<AppEnv>): Promise<
 
 async function buildAuthRequestServices(c: ForgeAppContext<AppEnv>): Promise<AuthRequestServices> {
   const config = configStore.get(c.env);
-  const keys = await importAuthKeyRing(config.auth.keyRing as [string, ...string[]]);
+  const keys = await resolveAuthRing(c);
   const stores = authStores(c.env);
   // The same gate `logsController` uses: a token only `worker.dev.ts` mints, where an env var
   // would be a value a production deployment could set.
@@ -218,20 +233,22 @@ async function buildAuthRequestServices(c: ForgeAppContext<AppEnv>): Promise<Aut
     notifier,
   });
   const defer: AuthDeferral = (work) => c.executionCtx.waitUntil(work);
+  const logger = requestLog.get(c);
 
   return {
     users: stores.users,
     credentials: stores.credentials,
     factors,
     enrolments: stores.enrolments,
-    signin: createSigninFlow({ keys, users: stores.users, factors, state: stores.otpState, nonces: stores.nonces, defer }),
-    signup: createSignupFlow({ users: stores.users, factors, defer }),
+    signin: createSigninFlow({ keys, users: stores.users, factors, state: stores.otpState, nonces: stores.nonces, defer, logger }),
+    signup: createSignupFlow({ users: stores.users, factors, defer, logger }),
     emailChange: createEmailChangeFlow({
       keys,
       users: stores.users,
       nonces: stores.nonces,
       notifier,
       defer,
+      logger,
       confirmUrl: (token) => `${config.site.url.origin}${authPageRouteMap.authEmailConfirm.href()}?token=${encodeURIComponent(token)}`,
     }),
     admin: stores.adminUsers,

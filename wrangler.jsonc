@@ -44,7 +44,7 @@
       "TURNSTILE_SITE_KEY", // feature:turnstile
       "AUTH_KEY_RING", // feature:auth
       "SESSION_SECRET", // feature:auth
-      "ADMIN_BOOTSTRAP_SECRET", // feature:auth
+      "ADMIN_APPROVAL_CODE", // feature:auth
       "SITE_ORIGIN",
       "LOG_LEVEL",
       "CSRF_SECRET"
@@ -67,7 +67,8 @@
       "database_id": "db_local",
       // Stated rather than defaulted, as the KV `preview_id` below is: without it a preview run
       // binds the same database a deployment does.
-      "preview_database_id": "db_local"
+      "preview_database_id": "db_local",
+      "migrations_dir": "config/db/migrations"
     }
   ],
   // feature:db:end

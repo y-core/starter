@@ -3,7 +3,8 @@ import { describe, expect, it } from "bun:test";
 import { mockExecutionContext } from "@y-core/forge/testing";
 
 import worker, { app } from "../../../src/worker";
-import { CONFIG_ENV, createTestBindings } from "../../env";
+import { CONFIG_ENV } from "../../env";
+import { createTestBindings } from "../bindings";
 import { sqliteD1 } from "./sqlite-d1";
 
 const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) } as unknown as Fetcher;

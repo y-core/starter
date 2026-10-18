@@ -4,7 +4,8 @@ import { attrsOf, elementOf, fakeKV } from "@y-core/forge/testing";
 
 import { app } from "../../src/worker";
 import { devApp } from "../../src/worker.dev";
-import { CONFIG_ENV, createTestBindings } from "../env";
+import { CONFIG_ENV } from "../env";
+import { createTestBindings } from "./bindings";
 
 const SITE_ORIGIN = "https://example.com";
 

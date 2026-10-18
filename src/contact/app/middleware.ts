@@ -3,7 +3,7 @@ import { csrfMinter, csrfProtection } from "@y-core/forge/form";
 import { isHxRequest } from "@y-core/forge/render/htmx";
 import { originProtection } from "@y-core/forge/security";
 
-import { originPolicy, resolveCsrfKey } from "../../app/config";
+import { originPolicy, resolveCsrfRing } from "../../app/config";
 import type { AppConfig, AppEnv } from "../../app/types";
 
 /** Refuses a mutation that did not come from htmx, whose fragment responses are unusable to any other client. */
@@ -16,11 +16,11 @@ export const htmxOnlyGuard: Middleware = (context, next) => {
 export const originGuard: Middleware = originProtection<AppEnv>(originPolicy);
 
 export const csrfVerifyGuard: Middleware = csrfProtection({
-  secret: resolveCsrfKey,
+  ring: resolveCsrfRing,
   // Nothing on these paths is posted by a session holder, so there is no subject to bind to. `false`
   // is the greppable opt-out: omitting it is a compile error, not a silent path-only default.
   subject: false,
 });
 
 /** Mints the token `csrfVerifyGuard` accepts, for a form rendered on a page that route does not serve. */
-export const mintContactCsrf = csrfMinter({ secret: resolveCsrfKey, subject: false });
+export const mintContactCsrf = csrfMinter({ ring: resolveCsrfRing, subject: false });

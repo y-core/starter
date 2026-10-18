@@ -35,6 +35,14 @@ const FORGE_THEME_FILES = [`${FORGE_CSS}/theme-neutral.css`, `${FORGE_CSS}/theme
 const CLIENT_DIRS: string[] = ["src/client"];
 CLIENT_DIRS.push("src/showcase/client"); /* feature:showcase */
 CLIENT_DIRS.push("src/contact/client"); /* feature:contact */
+const SERVER_DIRS: string[] = ["src/app", "src/controllers", "src/views"];
+SERVER_DIRS.push("src/db"); /* feature:db */
+SERVER_DIRS.push("src/rate-limit"); /* feature:rate-limit */
+SERVER_DIRS.push("src/showcase/controllers", "src/showcase/views"); /* feature:showcase */
+SERVER_DIRS.push("src/contact/app", "src/contact/controllers", "src/contact/services", "src/contact/views"); /* feature:contact */
+SERVER_DIRS.push("src/email/app", "src/email/services"); /* feature:email */
+SERVER_DIRS.push("src/turnstile/app"); /* feature:turnstile */
+SERVER_DIRS.push("src/auth/app", "src/auth/controllers", "src/auth/services", "src/auth/views"); /* feature:auth */
 const CROSSINGS = ["src/worker.ts", "src/app/config.ts"];
 CROSSINGS.push("src/client/main.ts"); /* feature:showcase */
 CROSSINGS.push("src/client/main.ts"); /* feature:contact */
@@ -66,7 +74,7 @@ export const STEPS: readonly Step[] = [
     exposure: { require: "unroutable" },
     // `main.ts` is the esbuild entry and so the only basename the Worker's tree may name inside a
     // client directory; everything else there is bundled for the browser and has no server build.
-    ssrBoundary: { clientDirs: CLIENT_DIRS, sources: ["src"], entryPoints: ["main.ts"] },
+    ssrBoundary: { clientDirs: CLIENT_DIRS, serverDirs: SERVER_DIRS, sources: ["src"], entryPoints: ["main.ts"] },
     ...OPT_INS,
     // `custom.css` re-declares the ramps every forge semantic token resolves through, so the pairs
     // and floors are forge's but the colours audited against them are only ever this app's.

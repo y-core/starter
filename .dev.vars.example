@@ -27,6 +27,7 @@ LOG_LEVEL=DEBUG
 # Production: Cloudflare dashboard (Settings → Variables and Secrets, encrypted).
 ################################################################################
 # CSRF protection — generate with: openssl rand -hex 32
+# forge:ring
 CSRF_SECRET=your-64-char-hex-csrf-secret
 
 # feature:email:begin
@@ -44,15 +45,19 @@ TURNSTILE_SITE_KEY=1x00000000000000000000AA
 
 # feature:turnstile:end
 # feature:auth:begin
-# Auth key ring — comma-separated hex root secrets, newest first, each >= 64 hex chars.
-# Rotation is prepending a secret. Generate with: openssl rand -hex 32
+# Auth key ring — comma-joined lowercase hex root secrets, newest first, each of even length and
+# >= 64 chars. Rotation is prepending a secret. Generate with: openssl rand -hex 32
+# forge:ring
 AUTH_KEY_RING=your-64-char-hex-auth-root-secret
 
-# Session cookie signing secret — at least 32 characters; createSignedCookie throws below that.
+# Session cookie key ring — comma-joined lowercase hex root secrets, newest first, each of even length
+# and >= 64 chars. Rotation is prepending a secret. Generate with: openssl rand -hex 32
+# forge:ring
 SESSION_SECRET=your-64-char-hex-session-secret
 
-# First-admin claim — what `/admin/elevate` demands before granting the administrator role. It is
-# the only path by which any account acquires that role, so an unset value leaves `/admin/*` mounted
-# and unreachable. Rotate it once the first admin exists. Generate with: openssl rand -hex 32
-ADMIN_BOOTSTRAP_SECRET=your-64-char-hex-admin-bootstrap-secret
+# Administrator approval code — what `/auth/approve` asks for before the first-admin claim at
+# `/admin/elevate` is offered, the only path by which any account acquires that role. An unset value
+# leaves `/admin/*` mounted and unreachable. Changing it ends every approval granted under the old one.
+# Generate with: openssl rand -hex 32
+ADMIN_APPROVAL_CODE=your-64-char-hex-admin-approval-code
 # feature:auth:end
