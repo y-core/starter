@@ -28,7 +28,7 @@ export function createTurnstileVerifyController(secretKey?: ActionTurnstileOptio
     middleware: createMiddleware(requireFormContentType(), crossOriginProtection()),
     handler: defineAction<typeof TURNSTILE_VERIFY_SCHEMA, AppEnv, AppConfig>({
       schema: TURNSTILE_VERIFY_SCHEMA,
-      ...(secretKey === undefined ? {} : { turnstile: { secretKey, verify: (c) => ({ expectedHostname: c.url.hostname }) } }),
+      ...(secretKey === undefined ? {} : { turnstile: { secretKey } }),
       // The one place a showcase departs from a real route: an app answers every guard the same way,
       // so a bot cannot read off which one spoke. Naming it is the whole point of this page.
       onBotDetected: (rejection) => renderTurnstileVerdict({ kind: "rejected", guard: "turnstile", reason: rejection.reason }),

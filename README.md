@@ -99,8 +99,9 @@ hand, `bun run dev:browser` starts that server with the same port, bind address 
 | `tests/browser/` | under a real browser |
 | `config/` | build-time config: the gate's step table, the asset pipeline, the database, the retrieval set |
 
-`src/worker.ts` is the composition root and the production entry. `src/worker.dev.ts` layers the
-Wrangler live-reload script hash onto that CSP, so the reload hash cannot reach production by
+`src/worker.ts` is the composition root and the one Worker entry. What development adds — the
+Wrangler live-reload script hash, the log viewer — comes through the `#app/dev-wiring` package
+alias, whose dev target only `forge cf dev` resolves, so none of it can reach production by
 construction.
 
 ## Secrets
@@ -126,8 +127,10 @@ Changing the code ends every approval granted under the old one.
 
 <!-- feature:turnstile:begin -->
 The Turnstile `1x…` values in the template are Cloudflare's official test keys: the site key always
-renders the widget and the secret key always passes verification. They are safe to commit and must
-never reach production.
+renders the widget and the secret key always passes verification. They pass only under
+`forge cf dev`, which lets a check skip the hostname and action comparisons those keys cannot
+satisfy; a deployed Worker refuses every submission made with them. They are safe to commit and must never
+reach production.
 <!-- feature:turnstile:end -->
 
 <!-- feature:auth:begin -->
@@ -164,24 +167,36 @@ wrangler d1 create <PREFIX>_DB --jurisdiction eu
 A preview database is created with `wrangler d1 create` and its id set as `preview_database_id` by hand; read replication is turned on in the
 Cloudflare dashboard. The rest is forge's `src/tooling/cf/README.md`, section "Setting up a D1 database".
 
-**Set the Workers Builds deploy command to:**
+**Set the Workers Builds commands to:**
+
+| Field | Value |
+| --- | --- |
+| Build command | `bun run build:assets` |
+| Deploy command | `bunx forge db migrate status --check --target remote && bunx wrangler deploy` |
+
+**A deploy never applies a migration; it refuses to ship code ahead of one.** The check exits non-zero while any migration is pending on the
+deployed database, so the previous Worker keeps serving. Apply each migration by hand before pushing the code that needs it:
 
 ```sh
-forge db migrate --target remote --yes && wrangler deploy
+bun run db:migrate:remote   # then push
 ```
 
-The migrate applies pending migrations to the deployed database, and the `&&` means a refused or failed migration ships nothing, so the previous
-Worker keeps serving. `--yes` is required because a build has no terminal to confirm at, and the build's API token needs `Account → D1 → Edit`
-(forge's `DATABASE_MANAGEMENT.md` §9a).
+Keeping the apply a human step means a preview branch or two overlapping builds can never write the deployed schema. The build's API token
+needs `Account → D1 → Read` (forge's `DATABASE_MANAGEMENT.md` §9a). `public/` is generated and gitignored, so never force a deploy past a failed
+asset build.
 <!-- feature:db:end -->
 
 ## Gotchas
 
 **`allowedOrigins` is derived from `SITE_ORIGIN` alone**, so an origin the browser uses but
 `SITE_ORIGIN` does not name makes every form POST fail the origin check with a 403. Swapping
-`SITE_ORIGIN` is the posture rather than a workaround (`WORKERS_PLATFORM.md` §4e); `extraOrigins`
-allows a second origin at once, which no case here needs. `rg SITE_ORIGIN` finds every place it is
+`SITE_ORIGIN` is the posture rather than a workaround (`WORKERS_PLATFORM.md` §4e); under
+`forge cf dev`, `FORGE_DEV_ORIGINS` in `.dev.vars` admits a second origin at once, which no case
+here needs. `rg SITE_ORIGIN` finds every place it is
 set — `wrangler.jsonc` is deliberately none of them.
+
+**`SITE_ORIGIN` and `LOG_LEVEL` are required only by `env.dev`, which `bun run dev` selects** — production declares neither, so it
+falls through to the literal in `src/app/config.ts` with debug off.
 
 **Nothing installs the browser.** The workspace image bakes Chromium and sets `CHROME_PATH`, which
 is what the gate's prerequisite probe resolves and what `playwright.config.ts` points

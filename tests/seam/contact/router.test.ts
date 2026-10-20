@@ -33,7 +33,7 @@ beforeAll(() => {
   savedFetch = globalThis.fetch;
   globalThis.fetch = async (url, ...args) => {
     if (url.toString() === EMAIL_API_URL) return new Response(null, { status: 202 });
-    if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "example.com" }));
+    if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost" }));
     return savedFetch(url, ...args);
   };
 });
@@ -94,15 +94,6 @@ describe("the contact slice's links", () => {
     const bar = anchors(await homeHtml()).filter((link) => link.attrs["data-slot"] === "navbar-link" && link.attrs.href === "/#contact");
 
     expect(bar.map((link) => link.label)).toEqual(["Contact"]);
-  });
-
-  it("places the Contact link directly after the Logs link", async () => {
-    const nav = elementOf(await homeHtml(), "nav", 'aria-label="Primary"');
-    const labels = [...nav.matchAll(/data-slot="(?:menu-trigger|navbar-link)"[^>]*>\s*(?:<span>)?([^<]*)/g)].map(([, label = ""]) => label);
-    const logs = labels.indexOf("Logs");
-
-    expect(logs).toBeGreaterThan(-1);
-    expect(labels.slice(logs, logs + 2)).toEqual(["Logs", "Contact"]);
   });
 
   it("gives the footer nav exactly one link, Contact to /#contact", async () => {

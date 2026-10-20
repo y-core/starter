@@ -64,6 +64,5 @@ export function registerShowcase(app: Forge<AppEnv>, primaryNav: PrimaryNav): vo
       },
     ],
     hrefs: { showcase: showcaseRouteMap.index.href(), showcaseTheme: showcaseRouteMap.theme.href() },
-    before: "logs",
   });
 }

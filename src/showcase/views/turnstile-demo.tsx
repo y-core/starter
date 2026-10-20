@@ -285,7 +285,7 @@ const VerifySection: FC = () => (
     title='The server half'
     description='The playground form above posts here. The route is an ordinary defineAction behind its guards, and the snippet shows what declaring Turnstile looks like. Its onBotDetected reports the reason instead of hiding it.'>
     <pre class='overflow-x-auto rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground'>
-      <code>{`defineAction({\n  schema,\n  turnstile: {\n    secretKey: (_c, config) => config.turnstile.secretKey,\n    verify: (c) => ({ expectedHostname: c.url.hostname }),\n  },\n  onBotDetected: (rejection) => refuse(rejection),\n  handle,\n})`}</code>
+      <code>{`defineAction({\n  schema,\n  turnstile: {},\n  onBotDetected: (rejection) => refuse(rejection),\n  handle,\n})`}</code>
     </pre>
     <p class='mt-3 text-sm text-muted-foreground'>
       A real route answers every refusal the same way, so a bot cannot read the guard off the response. This one names it, because the point of the

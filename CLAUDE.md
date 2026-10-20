@@ -231,10 +231,12 @@ defaulted:
 ## Architecture
 
 **TypeScript everywhere, one composition root.** `src/worker.ts` exports
-`createWorker(security: SecurityHeadersOptions, dev?: DevAllowance)`, which calls `createApp`,
-`registerMiddleware`, `registerRoutes` and `applyAssets` in that fixed order
-(`APP_ARCHITECTURE.md` §1b). The dev entry is a second file rather than a flag, so an allowance
-minted for development cannot reach production by construction (`APP_ARCHITECTURE.md` §1c).
+`createWorker(security: SecurityHeadersOptions)`, which calls `createApp`, `registerMiddleware`,
+`registerRoutes` and `applyAssets` in that fixed order (`APP_ARCHITECTURE.md` §1b). There is one
+entry: what development adds is a module the build selects, so a deploy bundles none of it
+(`APP_ARCHITECTURE.md` §1c). `createWorker` reads it through the `#app/dev-wiring` package alias,
+whose `forge-dev` target only `forge cf dev` resolves, and forge's own relaxations travel the same
+way.
 
 | Layer | Role | Location | Runtime |
 | --- | --- | --- | --- |
@@ -259,8 +261,16 @@ second copy drifts silently, and this repository has already paid that cost once
 
 - `src/worker.ts` also exports the app by name, so a test reaches `app.request` without the module
   wrapper, and its default export is a module object rather than the app.
-- `src/worker.dev.ts` layers the Wrangler live-reload script hash onto that CSP, so the reload hash
+- `src/dev-wiring.dev.ts`, the alias's `forge-dev` target, layers the Wrangler live-reload script
+  hash onto that CSP; `src/dev-wiring.strict.ts`, its `default`, adds nothing, so the reload hash
   cannot leak into production by construction.
+- **A `*.dev.ts` module is what only the alias's dev target mounts**, beside the concern it serves:
+  the log viewer at `/logs` and its bar link (`src/controllers/logs.dev.tsx`) and the console
+  notifier that prints sign-in codes (`src/auth/services/auth.notify.dev.ts`). It hands them to
+  `createWorker` as a `DevWiring`, whose `mount` runs before the asset catch-all. The suffix is the
+  whole declaration: `validate-dev-boundary` fails a production import of one, and
+  `validate-dev-bundle` fails if one reaches `worker.ts`'s bundle. A deployed Worker serves no
+  `/logs`, links to none, and logs only each message's kind.
 
 - **Optional features are vertical slices, and `config/features.ts` is their one list while it
   exists.** Each owns its `src/<feature>/`, which mirrors the layer names inside itself, and its specs
@@ -298,8 +308,11 @@ second copy drifts silently, and this repository has already paid that cost once
 <!-- feature:email:end -->
 <!-- feature:turnstile:begin -->
 
-- **`src/turnstile/`**: the `TURNSTILE_*` configuration, joined into `src/app/config.ts` by an
-  `Object.assign` statement; the widget origins in the production CSP are its lines in that file.
+- **turnstile** has no directory: forge owns the verify wiring. A guarded form states
+  `turnstile: {}`, and forge reads `TURNSTILE_SECRET_KEY` and `TURNSTILE_SITE_KEY` per request
+  as `readTurnstileKey` does, pins the token to the request's hostname and accepts Cloudflare's
+  testing secrets only under `forge cf dev`. The slice's lines are the widget origins in the
+  production CSP and its two secrets in `wrangler.jsonc`.
 
 <!-- feature:turnstile:end -->
 <!-- feature:auth:begin -->
@@ -311,7 +324,7 @@ second copy drifts silently, and this repository has already paid that cost once
   `createAuthApproval` and handed to both its guard groups and the prompt `registerAuth` mounts; its
   code is the `ADMIN_APPROVAL_CODE` secret, which the config schema requires. Its purge
   runs on the worker module's `scheduled` member — a second entry point, which has nowhere else to
-  live.
+  live. It requires the turnstile slice; its forms and the approval prompt carry the challenge.
 
 <!-- feature:auth:end -->
 <!-- feature:db:begin -->
@@ -325,8 +338,8 @@ second copy drifts silently, and this repository has already paid that cost once
 <!-- feature:rate-limit:begin -->
 
 - **`src/rate-limit/`**: the one `rateLimitPolicy` every limited route shares, and the optional
-  `RATE_LIMITER` binding it contributes to the global chain; only the dev entry's allowance lets
-  that binding be absent.
+  `RATE_LIMITER` binding it contributes to the global chain; only `forge cf dev` lets that binding
+  be absent.
 
 <!-- feature:rate-limit:end -->
 ---
@@ -340,6 +353,7 @@ goes is read off the file that already holds one of its kind** — open the neig
 | Adding… | Goes to | Recipe |
 | --- | --- | --- |
 | a page or a form endpoint | a route in `src/routes.ts`, bound to a controller in `src/controllers/` | `APP_ARCHITECTURE.md` §5a |
+| a route or helper only development may serve | a `*.dev.ts` beside its concern, reached through `#app/dev-wiring` | — |
 | a guard on a route | that route's middleware list — never inline in a controller | `BOUNDARIES.md` §2b |
 | global middleware | `src/app/middleware.ts`, in the order the boundaries doc sets | `BOUNDARIES.md` §2a |
 | a call to an external API | a module in `src/services/`, taking typed domain shapes | `APP_ARCHITECTURE.md` §2a |
@@ -440,8 +454,7 @@ developed.
 - **Constants**: SCREAMING_SNAKE_CASE at module level
 - **Private fields**: `_`-prefixed
 - **Barrels**: `mod.ts`, never `index.ts` — re-exports only, no logic
-- **Named exports only** — no default exports except the Worker entries (`worker.ts`,
-  `worker.dev.ts`)
+- **Named exports only** — no default exports except the Worker entry (`worker.ts`)
 - **A test file's name matches the source file it covers**, wherever the set puts it
   (`TESTING.md` §2a); a browser spec is `*.browser.ts` (`TESTING.md` §2b)
 

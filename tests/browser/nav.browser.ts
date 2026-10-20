@@ -25,6 +25,7 @@ test("reaches a page from inside the open drawer, which is the whole reason it o
   await page.locator("[data-slot='navbar-link'][href='/logs']").click();
 
   await expect(page).toHaveURL(/\/logs$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Request Log");
 });
 
 test("cycles the theme preference and keeps it across a reload", async ({ page }) => {

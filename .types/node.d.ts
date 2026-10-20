@@ -11,6 +11,11 @@ declare module "node:path" {
   export function isAbsolute(path: string): boolean;
 }
 
+declare module "node:process" {
+  const process: { env: Record<string, string | undefined> };
+  export default process;
+}
+
 declare module "node:fs" {
   export function readFileSync(path: string | URL, encoding: "utf-8"): string;
   export function writeFileSync(path: string, data: string): void;

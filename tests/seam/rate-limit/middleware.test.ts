@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 
-import { devAllowance } from "@y-core/forge/dev";
 import { createController, createMiddleware, get, route } from "@y-core/forge/router";
 import { rateLimit } from "@y-core/forge/security";
 
@@ -14,12 +13,12 @@ import { createTestBindings } from "../bindings";
 const probeRouteMap = route({ probe: get("/fixture/rate-limit") });
 
 /** A fresh app carrying one fixture route behind the shared policy, so the limiter is judged apart from any slice that uses it. */
-function createProbeApp(dev?: ReturnType<typeof devAllowance>) {
-  const probed = createWorker(securityHeaders, dev);
+function createProbeApp() {
+  const probed = createWorker(securityHeaders);
   probed.map(
     probeRouteMap,
     createController(probeRouteMap, {
-      actions: { probe: { middleware: createMiddleware(rateLimit<AppEnv>(rateLimitPolicy(dev))), handler: () => new Response("ok") } },
+      actions: { probe: { middleware: createMiddleware(rateLimit<AppEnv>(rateLimitPolicy)), handler: () => new Response("ok") } },
     }),
   );
   return probed;
@@ -90,16 +89,5 @@ describe("the shared rate-limit policy on the production entry", () => {
     const res = await probe(app, limiterEnv({ check: async () => ({ success: true }) }));
 
     expect(res.status).toBe(500);
-  });
-});
-
-describe("the shared rate-limit policy on an entry whose allowance licenses the absent binding", () => {
-  const app = createProbeApp(devAllowance({ rateLimitOptional: true }));
-
-  it("admits the request with the RATE_LIMITER binding absent", async () => {
-    const res = await probe(app, limiterEnv());
-
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe("ok");
   });
 });

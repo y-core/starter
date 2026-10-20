@@ -35,7 +35,7 @@ export default defineConfig({
     : {
         webServer: {
           // Miniflare persists the rate limiter's window across restarts, so a reused state directory spends a spec's rate-limit budget.
-          command: `rm -rf ${BROWSER_STATE} && bun run build:assets && wrangler dev src/worker.dev.ts --port ${PORT} --ip 127.0.0.1 --var SITE_ORIGIN:${LOOPBACK} --persist-to ${BROWSER_STATE} --show-interactive-dev-session=false`,
+          command: `rm -rf ${BROWSER_STATE} && bun run build:assets && forge cf dev -- --env dev --port ${PORT} --ip 127.0.0.1 --var SITE_ORIGIN:${LOOPBACK} --persist-to ${BROWSER_STATE} --show-interactive-dev-session=false`,
           stdout: "pipe",
           // A TCP probe, not `url`: playwright's readiness fetch ignores `NO_PROXY` and would go to the egress proxy.
           port: PORT,

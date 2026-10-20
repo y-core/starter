@@ -5,7 +5,7 @@
     "": {
       "name": "forge-starter",
       "dependencies": {
-        "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.5.10/y-core-forge-0.5.10.tgz",
+        "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.5.14/y-core-forge-0.5.14.tgz",
       },
       "devDependencies": {
         "@playwright/test": "^1.63.0",
@@ -369,7 +369,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "@y-core/forge": ["@y-core/forge@https://pkg-forge.ysite.workers.dev/v0.5.10/y-core-forge-0.5.10.tgz", { "dependencies": { "@remix-run/fetch-router": "^1.0.0", "@remix-run/headers": "^1.0.0", "@remix-run/route-pattern": "^1.0.0", "@remix-run/session": "^1.0.0", "htmx.org": "^4.0.0", "valibot": "^1.5.0" }, "peerDependencies": { "@codemirror/commands": "^6.11.0", "@codemirror/lang-markdown": "^6.5.0", "@codemirror/language": "^6.12.0", "@codemirror/state": "^6.7.0", "@codemirror/view": "^6.43.0", "esbuild": ">=0.20.0", "harfbuzzjs": ">=1.6.0", "sharp": ">=0.33.0", "tailwindcss": ">=4.0.0", "wrangler": ">=4.99.0" }, "optionalPeers": ["@codemirror/commands", "@codemirror/lang-markdown", "@codemirror/language", "@codemirror/state", "@codemirror/view", "esbuild", "harfbuzzjs", "sharp", "tailwindcss", "wrangler"], "bin": { "forge": "./src/tooling/root/bin.ts", "warden": "./warden/src/bin.ts" } }, "sha512-R2rj5ESbCqlLjaieOZEcbi0cY2axaufCxP1FulDPbD2sKXrc2vDUFYF8f1R2JDPMNYWJSzekJrXMWdl9enxLlQ=="],
+    "@y-core/forge": ["@y-core/forge@https://pkg-forge.ysite.workers.dev/v0.5.14/y-core-forge-0.5.14.tgz", { "dependencies": { "@remix-run/fetch-router": "^1.0.0", "@remix-run/headers": "^1.0.0", "@remix-run/route-pattern": "^1.0.0", "@remix-run/session": "^1.0.0", "htmx.org": "^4.0.0", "valibot": "^1.5.0" }, "peerDependencies": { "@codemirror/commands": "^6.11.0", "@codemirror/lang-markdown": "^6.5.0", "@codemirror/language": "^6.12.0", "@codemirror/state": "^6.7.0", "@codemirror/view": "^6.43.0", "esbuild": ">=0.20.0", "harfbuzzjs": ">=1.6.0", "sharp": "^0.35.5", "tailwindcss": ">=4.0.0", "wrangler": ">=4.99.0" }, "optionalPeers": ["@codemirror/commands", "@codemirror/lang-markdown", "@codemirror/language", "@codemirror/state", "@codemirror/view", "esbuild", "harfbuzzjs", "sharp", "tailwindcss", "wrangler"], "bin": { "forge": "./src/tooling/root/bin.ts", "warden": "./warden/src/bin.ts" } }, "sha512-paZxFyVaFIep/P2iiz4GbW3JGeGzv1nu4j1pxH8lZjNv20VXVe37NJfKhP22Hkf68VhKunOi0Rz1sREY05eiyw=="],
 
     "blake3-wasm": ["blake3-wasm@2.1.5", "", {}, "sha512-F1+K8EbfOZE49dtoPtmxUQrpXaBIl3ICvasLh+nJta0xkz+9kF/7uet9fLnwKqhDrmj6g+6K3Tw9yQPUg2ka5g=="],
 

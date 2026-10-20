@@ -3,6 +3,12 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "imports": {
+    "#app/dev-wiring": {
+      "forge-dev": "./src/dev-wiring.dev.ts",
+      "default": "./src/dev-wiring.strict.ts"
+    }
+  },
   "packageManager": "bun@1.4.0",
   "scripts": {
     "build:assets": "forge assets build all --minify --root . --config config/assets.ts --out .forge/assets.ts",
@@ -12,13 +18,13 @@
     "db:compose": "forge db migrate compose",
     "db:lint": "forge db lint",
     "db:migrate": "forge db migrate",
-    "db:migrate:remote": "forge db migrate --target remote",
-    "db:reset": "forge db reset",
+    "db:migrate:remote": "forge db schema check && forge db migrate --target remote",
+    "db:reset": "forge db reset --expect forge-starter",
     "db:restore": "forge db restore",
     "db:schema:check": "forge db schema check",
     "db:status": "forge db migrate status",
-    "dev": "bun run build:assets && wrangler dev src/worker.dev.ts --live-reload",
-    "dev:browser": "bun run build:assets && wrangler dev src/worker.dev.ts --port 8788 --ip 127.0.0.1 --var SITE_ORIGIN:https://127.0.0.1:8788 --live-reload",
+    "dev": "bun run build:assets && forge cf dev -- --env dev --live-reload",
+    "dev:browser": "bun run build:assets && forge cf dev -- --env dev --port 8788 --ip 127.0.0.1 --var SITE_ORIGIN:https://127.0.0.1:8788 --live-reload",
     "dev:forge": "bun run ../forge/src/tooling/dev/sync.ts",
     "fix": "forge verify --fix",
     "lint": "forge verify --only lint",
@@ -29,7 +35,7 @@
     "verify": "forge verify"
   },
   "dependencies": {
-    "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.5.10/y-core-forge-0.5.10.tgz"
+    "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.5.14/y-core-forge-0.5.14.tgz"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

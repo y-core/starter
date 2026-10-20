@@ -26,6 +26,7 @@ import type {
   AuthEnrolmentGuardOptions,
   AuthGuardOptions,
   AuthRequestServices,
+  AuthTurnstileOptions,
   AuthWebOptions,
   AuthWebPaths,
 } from "@y-core/forge/auth/web";
@@ -33,17 +34,14 @@ import { authEnrolmentPaths, authPaths, defineApproval } from "@y-core/forge/aut
 import type { AppContext as ForgeAppContext, Middleware } from "@y-core/forge/context";
 import { contextVar, getAppContext } from "@y-core/forge/context";
 import { createKeyRingResolver, importKeyRing, type KeyRing } from "@y-core/forge/crypto/keyring";
-import type { DevAllowance } from "@y-core/forge/dev";
 import { requestLog } from "@y-core/forge/logging";
 import { createSignedCookie, createKVSessionStorage, sessionCtx, sessionMiddleware } from "@y-core/forge/session";
 import { createD1Client } from "@y-core/forge/storage/db";
 
 import { configStore, originPolicy, resolveCsrfRing } from "../../app/config";
-import { devAllowanceCtx } from "../../app/dev";
 import type { AppConfig, AppEnv } from "../../app/types";
 import { rateLimitPolicy } from "../../rate-limit/mod";
 import { accountRouteMap, adminRouteMap, authPageRouteMap, authRouteMap } from "../routes";
-import { createConsoleNotifier } from "../services/auth.notify";
 import { AUTH_SECOND_FACTORS } from "./config";
 import type { StepUpFactor } from "./types";
 
@@ -57,6 +55,15 @@ const CHALLENGE_PREFIX = "chal";
 const NONCE_PREFIX = "nonce";
 
 const authServicesCtx = contextVar<Promise<AuthRequestServices>>("authRequestServices");
+const authNotifierCtx = contextVar<AuthNotifier>("authNotifier");
+
+/** Publishes the notifier the calling entry chose to every request, where its auth services are built. */
+export function authNotifierGuard(notifier: AuthNotifier): Middleware {
+  return (context, next) => {
+    authNotifierCtx.set(getAppContext<AppEnv, Record<string, string>, AppConfig>(context), notifier);
+    return next();
+  };
+}
 
 /** The ring the session cookie is signed under, imported once per env. */
 export const resolveSessionRing = createKeyRingResolver<AppEnv>((c) => importKeyRing(configStore.get(c.env).auth.sessionSecret));
@@ -66,6 +73,9 @@ export const resolveAuthRing = createKeyRingResolver<AppEnv>((c) => importAuthKe
 /** Href builders for the three mounted auth route groups, so no path literal is written twice. */
 export const authWebPaths: AuthWebPaths = { auth: authPaths(authRouteMap), account: authPaths(accountRouteMap), admin: authPaths(adminRouteMap) };
 
+/** The challenge the anonymous auth forms and the approval prompt each render and verify. */
+const authTurnstileOptions: AuthTurnstileOptions<AppEnv> = {};
+
 /** What every forge auth loader, action and `register*` reads this deployment's seams off. */
 export const authWebOptions: AuthWebOptions<AppEnv> = {
   resolveServices: resolveAuthRequestServices,
@@ -74,16 +84,18 @@ export const authWebOptions: AuthWebOptions<AppEnv> = {
   // Where a completed sign-in lands. Forge defaults it to the passkey list, which a deployment that
   // switched passkeys off must not send anyone to.
   settledPath: authPageRouteMap.account.href(),
+  turnstile: authTurnstileOptions,
 };
 
-/** The one administrator approval the elevate group and its prompt share, built per worker because its limit reads the dev allowance. */
-export function createAuthApproval(dev?: DevAllowance): Approval<AppEnv> {
+/** The one administrator approval the elevate group and its prompt share, built per worker so each app holds its own. */
+export function createAuthApproval(): Approval<AppEnv> {
   return defineApproval<AppEnv>({
     path: "/auth/approve",
     code: (c) => configStore.get(c.env).auth.approvalCode,
     origin: originPolicy,
-    rateLimit: rateLimitPolicy(dev),
+    rateLimit: rateLimitPolicy,
     ring: resolveCsrfRing,
+    turnstile: authTurnstileOptions,
   });
 }
 
@@ -222,9 +234,7 @@ async function buildAuthRequestServices(c: ForgeAppContext<AppEnv>): Promise<Aut
   const config = configStore.get(c.env);
   const keys = await resolveAuthRing(c);
   const stores = authStores(c.env);
-  // The same gate `logsController` uses: a token only `worker.dev.ts` mints, where an env var
-  // would be a value a production deployment could set.
-  const notifier = createConsoleNotifier(devAllowanceCtx.getOptional(c) !== undefined);
+  const notifier = authNotifierCtx.get(c);
   const factors = authFactors(stores, keys, {
     rpId: config.site.url.hostname,
     rpName: config.auth.rpName,

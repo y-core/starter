@@ -3,11 +3,11 @@ import { expect, test } from "@playwright/test";
 import { CSRF_FIELD_DEFAULT, FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/testing/form";
 import { type ServedWorker, serveWorker } from "@y-core/forge/testing/harness";
 
-import { CONFIG_ENV } from "../../env";
-
-const ENTRY = "src/worker.dev.ts";
+import { TURNSTILE_TESTING_ENV } from "../../env";
 
 const SIGNIN_PATH = "/auth/signin";
+
+const TURNSTILE_FIELD = "cf-turnstile-response";
 
 let served: ServedWorker;
 
@@ -18,7 +18,7 @@ function caller(n: number): string {
 
 test.beforeAll(async () => {
   test.setTimeout(200_000);
-  served = await serveWorker({ config: "./wrangler.jsonc", entry: ENTRY, vars: CONFIG_ENV });
+  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, vars: TURNSTILE_TESTING_ENV });
 });
 
 test.afterAll(async () => {
@@ -54,10 +54,38 @@ test.describe("POST /auth/signin under workerd", () => {
   test("accepts a CSRF token sent only in the body field, answering 303 to /auth/verify", async () => {
     const { cookie, token } = await mint(caller(1));
 
-    const res = await signin(caller(1), cookie, new URLSearchParams({ email: "ada@example.com", [CSRF_FIELD_DEFAULT]: token }));
+    const res = await signin(
+      caller(1),
+      cookie,
+      new URLSearchParams({ email: "ada@example.com", [CSRF_FIELD_DEFAULT]: token, [TURNSTILE_FIELD]: "any-string" }),
+    );
 
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/auth/verify");
+  });
+
+  test("admits a sign-in whose Turnstile token the always-pass testing secret verifies, answering 303 to /auth/verify", async () => {
+    const { cookie, token } = await mint(caller(4));
+
+    const res = await signin(
+      caller(4),
+      cookie,
+      new URLSearchParams({ email: "ada@example.com", [CSRF_FIELD_DEFAULT]: token, [TURNSTILE_FIELD]: "a-solved-widget" }),
+    );
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/auth/verify");
+  });
+
+  test("refuses a sign-in carrying no Turnstile token with 422 and the challenge refusal", async () => {
+    const { cookie, token } = await mint(caller(5));
+
+    const res = await signin(caller(5), cookie, new URLSearchParams({ email: "ada@example.com", [CSRF_FIELD_DEFAULT]: token }));
+
+    expect(res.status).toBe(422);
+    expect(/<p data-slot="field-error"[^>]*>(?:<svg[\s\S]*?<\/svg>)?([^<]*)<\/p>/.exec(await res.text())?.[1]).toBe(
+      "Verification failed. Please try again.",
+    );
   });
 
   test("refuses a sign-in carrying no token anywhere with 403", async () => {

@@ -8,7 +8,6 @@ import { v } from "@y-core/forge/validation";
 
 import { AuthConfigEntries, authConfig } from "../auth/app/config"; /* feature:auth */
 import { EmailConfigEntries, emailConfig } from "../email/app/config"; /* feature:email */
-import { TurnstileConfigEntries, turnstileConfig } from "../turnstile/app/config"; /* feature:turnstile */
 import type { AppEnv } from "./types";
 
 /** The canonical production origin, and the fallback when the environment's `SITE_ORIGIN` is unset. */
@@ -19,7 +18,7 @@ WIDGET_ORIGINS.push(TURNSTILE_CSP); /* feature:turnstile */
 
 // Adding a key here is a regression rather than hardening: `styleSrc`, `fontSrc`, COOP, CORP and
 // HSTS are forge's defaults already, and naming a `permissionsPolicy` feature *enables* it.
-/** The production CSP, layered by `worker.dev.ts` alone and never widened here. */
+/** The production CSP, layered by `#app/dev-wiring` alone and never widened here. */
 export const securityHeaders: SecurityHeadersOptions = {
   scriptSrc: ["'self'", NONCE, ...WIDGET_ORIGINS],
   connectSrc: ["'self'", ...WIDGET_ORIGINS],
@@ -39,13 +38,11 @@ export const AppConfigSchema = v.object({
   security: v.object({ csrf: CsrfConfigSchema }),
   ...AuthConfigEntries, // feature:auth
   ...EmailConfigEntries, // feature:email
-  ...TurnstileConfigEntries, // feature:turnstile
 });
 
 export const appConfig = { site: { url: env("SITE_ORIGIN"), debug: env("LOG_LEVEL") }, security: { csrf: { secret: env("CSRF_SECRET") } } };
 Object.assign(appConfig, authConfig); /* feature:auth */
 Object.assign(appConfig, emailConfig); /* feature:email */
-Object.assign(appConfig, turnstileConfig); /* feature:turnstile */
 
 // `AppConfigSchema` stays on `v.object` rather than `strictObject`: it parses `env`, not untrusted
 // request input, and an extra binding is not an attack surface the way an extra form field is.

@@ -1,18 +1,19 @@
-/** A fixture route carrying forge's form pipeline on the dev entry, so its coverage survives every profile. */
+/** A fixture route carrying forge's form pipeline on the production app, so its coverage survives every profile. */
 import { defineAction } from "@y-core/forge/app";
 import { csrfProtection } from "@y-core/forge/form";
 import { createController, createMiddleware, post, route } from "@y-core/forge/router";
 import { originProtection, requireFormContentType } from "@y-core/forge/security";
 import { formText, v } from "@y-core/forge/validation";
 
-import { originPolicy, resolveCsrfRing } from "../../src/app/config";
+import { originPolicy, resolveCsrfRing, securityHeaders } from "../../src/app/config";
 import type { AppEnv } from "../../src/app/types";
-import { createWorkerModule } from "../../src/worker";
-import { devApp } from "../../src/worker.dev";
+import { createWorker, createWorkerModule } from "../../src/worker";
 
 const pipelineRouteMap = route({ submit: post("/fixture/pipeline") });
 
-devApp.map(
+const fixtureApp = createWorker(securityHeaders);
+
+fixtureApp.map(
   pipelineRouteMap,
   createController(pipelineRouteMap, {
     actions: {
@@ -28,4 +29,4 @@ devApp.map(
   }),
 );
 
-export default createWorkerModule(devApp);
+export default createWorkerModule(fixtureApp);

@@ -41,11 +41,11 @@ SERVER_DIRS.push("src/rate-limit"); /* feature:rate-limit */
 SERVER_DIRS.push("src/showcase/controllers", "src/showcase/views"); /* feature:showcase */
 SERVER_DIRS.push("src/contact/app", "src/contact/controllers", "src/contact/services", "src/contact/views"); /* feature:contact */
 SERVER_DIRS.push("src/email/app", "src/email/services"); /* feature:email */
-SERVER_DIRS.push("src/turnstile/app"); /* feature:turnstile */
 SERVER_DIRS.push("src/auth/app", "src/auth/controllers", "src/auth/services", "src/auth/views"); /* feature:auth */
 const CROSSINGS = ["src/worker.ts", "src/app/config.ts"];
 CROSSINGS.push("src/client/main.ts"); /* feature:showcase */
 CROSSINGS.push("src/client/main.ts"); /* feature:contact */
+CROSSINGS.push("src/dev-wiring.dev.ts"); /* feature:auth */
 const OPT_INS: Pick<CloudflareWorkerStepOptions, "importBoundary" | "features" | "db"> = {};
 if (existsSync(resolve(ROOT, "config/features.ts"))) {
   OPT_INS.features = {};

@@ -1,7 +1,7 @@
-import "@y-core/forge/render/jsx/register";
 import { applyAssets, createApp } from "@y-core/forge/app";
-import type { DevAllowance } from "@y-core/forge/dev";
-import type { SecurityHeadersOptions } from "@y-core/forge/security";
+import { mergeSecurityHeaders, type SecurityHeadersOptions } from "@y-core/forge/security";
+
+import { devWiring } from "#app/dev-wiring";
 
 import { configStore, securityHeaders } from "./app/config";
 import { type MiddlewareContribution, registerMiddleware } from "./app/middleware";
@@ -18,30 +18,24 @@ import { registerRoutes } from "./router";
 import { registerShowcase } from "./showcase/mod"; /* feature:showcase */
 import { createPrimaryNav } from "./views/nav";
 
-/** Builds the Forge app against the CSP and development allowance the calling entry point decides. */
-export function createWorker(security: SecurityHeadersOptions, dev?: DevAllowance) {
+/** Builds the Forge app against the given CSP, widened by whatever `#app/dev-wiring` resolves to. */
+export function createWorker(security: SecurityHeadersOptions) {
   const primaryNav = createPrimaryNav();
   const home = createHomeSlots();
   const health = createHealthSlots();
-  const app = createApp<AppEnv>({
-    config: configStore,
-    shell: createAppShell(primaryNav),
-    notFound: notFoundController,
-    // A token rather than an env check, so no production deployment can switch the error boundary's
-    // detail on by setting a variable — the production bundle holds nothing that could mint one.
-    ...(dev === undefined ? {} : { dev }),
-  });
-  const approval = createAuthApproval(dev); /* feature:auth */
+  const app = createApp<AppEnv>({ config: configStore, shell: createAppShell(primaryNav), notFound: notFoundController });
+  const approval = createAuthApproval(); /* feature:auth */
   const middleware: MiddlewareContribution[] = [];
   middleware.push(createDatabaseMiddleware()); /* feature:db */
   middleware.push(createRateLimitMiddleware()); /* feature:rate-limit */
-  middleware.push(createAuthMiddleware(approval, dev)); /* feature:auth */
-  registerMiddleware(app, security, middleware, dev);
+  middleware.push(createAuthMiddleware(approval, devWiring.notifier)); /* feature:auth */
+  registerMiddleware(app, mergeSecurityHeaders(security, devWiring.csp), middleware);
   registerRoutes(app, home, health);
   registerDatabase(health); /* feature:db */
   registerShowcase(app, primaryNav); /* feature:showcase */
-  registerContact(app, primaryNav, home, dev); /* feature:contact */
+  registerContact(app, primaryNav, home); /* feature:contact */
   registerAuth(app, primaryNav, approval); /* feature:auth */
+  devWiring.mount?.(app, primaryNav);
   applyAssets(app);
   return app;
 }
@@ -49,7 +43,7 @@ export function createWorker(security: SecurityHeadersOptions, dev?: DevAllowanc
 /** The production app, exported by name so tests can reach `app.request` without the module wrapper. */
 export const app = createWorker(securityHeaders);
 
-/** Wraps an app as the module a Wrangler entry point exports; both entries build theirs here. */
+/** Wraps an app as the module a Wrangler entry point exports. */
 export function createWorkerModule(forge: ReturnType<typeof createWorker>) {
   return {
     // A module object rather than the app itself: `fetch` is a method on the Forge instance, so it is

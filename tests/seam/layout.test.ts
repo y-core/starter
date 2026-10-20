@@ -1,10 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
 import { assets } from "@assets";
-import { attrOf, attrsOf, classesOf, elementOf, fakeKV, innerOf, tagOf } from "@y-core/forge/testing";
+import { attrOf, attrsOf, classesOf, elementOf, tagOf } from "@y-core/forge/testing";
 
 import { app } from "../../src/worker";
-import { devApp } from "../../src/worker.dev";
 import { CONFIG_ENV } from "../env";
 import { createTestBindings } from "./bindings";
 
@@ -35,15 +34,6 @@ describe("Layout — page meta", () => {
     const text = await res.text();
     expect(res.status).toBe(404);
     expect(elementOf(text, "title")).toBe("<title>Page not found — Forge Studio</title>");
-    expect(elementOf(text, "meta", 'name="robots"')).toBe(NOINDEX);
-    expect(elementOf(text, "link", 'rel="canonical"')).toBe("");
-  });
-
-  // The mount writes the title and the `noindex`; this app never restates either.
-  it("renders a mounted page's own descriptor through the shell", async () => {
-    const res = await devApp.request("/logs", {}, { ...MINIMUM_ENV, LOGS_KV: fakeKV() } as unknown as Env);
-    const text = await res.text();
-    expect(elementOf(text, "title")).toBe("<title>Logs — Forge Studio</title>");
     expect(elementOf(text, "meta", 'name="robots"')).toBe(NOINDEX);
     expect(elementOf(text, "link", 'rel="canonical"')).toBe("");
   });
@@ -133,13 +123,6 @@ describe("Layout — sticky neutralisation on the navbar <details>", () => {
   });
 });
 
-/** The anchor pointing at `href`, as its slot, its role and the text it shows. */
-function linkAt(html: string, href: string): { slot: string; role: string; label: string } | null {
-  const element = elementOf(html, "a", `href="${href}"`);
-  if (element === "") return null;
-  return { slot: attrOf(element, "data-slot"), role: attrOf(element, "role"), label: innerOf(element) };
-}
-
 function barEntries(html: string): { slot: string; label: string }[] {
   const nav = elementOf(html, "nav", 'aria-label="Primary"');
   return [...nav.matchAll(/data-slot="(menu-trigger|navbar-link)"[^>]*>\s*(?:<span>)?([^<]*)/g)].map(([, slot = "", label = ""]) => ({
@@ -148,18 +131,15 @@ function barEntries(html: string): { slot: string; label: string }[] {
   }));
 }
 
-describe("Layout — nav content (the Logs bar link)", () => {
+describe("Layout — nav content", () => {
   it('labels the mobile toggle with the hard-coded aria-label="Menu"', async () => {
     expect(attrOf(await getHomeHtml(), "aria-label", 'data-slot="navbar-toggle"')).toBe("Menu");
   });
 
-  it("renders Logs as an unfiltered bar link on the production entry", async () => {
-    expect(linkAt(await getHomeHtml(), "/logs")).toEqual({ slot: "navbar-link", role: "", label: "Logs" });
-  });
-
-  it("renders Logs as a bar entry exactly once", async () => {
-    const labels = barEntries(await getHomeHtml()).map((entry) => entry.label);
-    expect(labels.filter((label) => label === "Logs")).toEqual(["Logs"]);
+  it("links no log viewer from the production bar, which serves none", async () => {
+    const text = await getHomeHtml();
+    expect(elementOf(text, "a", 'href="/logs"')).toBe("");
+    expect(barEntries(text).filter((entry) => entry.label === "Logs")).toEqual([]);
   });
 
   it("renders the theme toggle after the navbar", async () => {

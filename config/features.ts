@@ -25,17 +25,8 @@ export default defineFeatures({
   // feature:email:end
   // feature:turnstile:begin
   turnstile: {
-    directories: ["src/turnstile/", "tests/seam/turnstile/"],
-    seams: [
-      "src/app/config.ts",
-      "src/worker.dev.ts",
-      "config/steps.ts",
-      "wrangler.jsonc",
-      ".dev.vars.example",
-      "tests/env.ts",
-      "README.md",
-      "CLAUDE.md",
-    ],
+    directories: ["tests/seam/turnstile/"],
+    seams: ["src/app/config.ts", "wrangler.jsonc", ".dev.vars.example", "tests/env.ts", "README.md", "CLAUDE.md"],
   },
   // feature:turnstile:end
   // feature:auth:begin
@@ -43,7 +34,9 @@ export default defineFeatures({
     directories: ["src/auth/", "tests/unit/auth/", "tests/seam/auth/", "tests/workerd/auth/"],
     seams: [
       "src/worker.ts",
+      "src/dev-wiring.dev.ts",
       "src/app/config.ts",
+      "src/app/types.ts",
       "src/client/main.ts",
       "config/db.ts",
       "config/steps.ts",
@@ -51,10 +44,12 @@ export default defineFeatures({
       ".dev.vars.example",
       "tests/env.ts",
       "tests/seam/bindings.ts",
+      "tests/unit/dev-wiring.dev.test.ts",
+      "tests/workerd/dev.workerd.ts",
       "README.md",
       "CLAUDE.md",
     ],
-    requires: ["db", "rate-limit"],
+    requires: ["db", "rate-limit", "turnstile"],
   },
   // feature:auth:end
   // feature:db:begin
@@ -69,7 +64,7 @@ export default defineFeatures({
   // feature:rate-limit:begin
   "rate-limit": {
     directories: ["src/rate-limit/", "tests/seam/rate-limit/"],
-    seams: ["src/worker.ts", "src/worker.dev.ts", "config/steps.ts", "wrangler.jsonc", "CLAUDE.md"],
+    seams: ["src/worker.ts", "config/steps.ts", "wrangler.jsonc", "CLAUDE.md"],
   },
   // feature:rate-limit:end
 });

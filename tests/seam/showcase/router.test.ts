@@ -6,7 +6,6 @@ import { attrOf, elementOf, fakeD1, fakeKV, innerOf } from "@y-core/forge/testin
 
 import { showcaseRouteMap } from "../../../src/showcase/routes";
 import { app } from "../../../src/worker";
-import { devApp } from "../../../src/worker.dev";
 import { CONFIG_ENV } from "../../env";
 
 const MINIMUM_ENV = {
@@ -72,10 +71,11 @@ function barLabels(html: string): string[] {
 }
 
 describe("the showcase nav entry", () => {
-  it("leads the bar with the Forge Showcase menu, directly ahead of Logs", async () => {
+  it("leads the bar with the Forge Showcase menu, and the production bar carries no Logs entry", async () => {
     const labels = barLabels(await (await app.request("/", {}, MINIMUM_ENV)).text());
 
-    expect(labels.slice(0, labels.indexOf("Logs") + 1)).toEqual(["Forge Showcase", "Logs"]);
+    expect(labels[0]).toBe("Forge Showcase");
+    expect(labels.filter((label) => label === "Logs")).toEqual([]);
   });
 
   it("nests one UI submenu inside the Forge Showcase menu", async () => {
@@ -103,14 +103,5 @@ describe("the showcase nav entry", () => {
     // Once in the menu popup and once in its collapsed disclosure twin.
     expect(text.split('href="/showcase/ui"').length).toBe(3);
     expect(text.split('href="/showcase/ui/theme"').length).toBe(3);
-  });
-});
-
-describe("the showcase's retired paths", () => {
-  it("no longer serves the viewer at its retired /showcase/logs path, even on the dev entry", async () => {
-    const env = { ...MINIMUM_ENV, LOGS_KV: fakeKV(), ASSETS: { fetch: async () => new Response("Not Found", { status: 404 }) } } as unknown as Env;
-    const res = await devApp.request("/showcase/logs", {}, env);
-    expect(res.status).toBe(404);
-    expect(elementOf(await res.text(), "title")).toBe("<title>Page not found — Forge Studio</title>");
   });
 });

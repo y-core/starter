@@ -8,15 +8,14 @@ import type { AppConfig, AppEnv } from "../../../src/app/types";
 import { contactAction } from "../../../src/contact/controllers/submit";
 import { ContactSchema } from "../../../src/contact/model/schema";
 import { app } from "../../../src/worker";
-import { devApp } from "../../../src/worker.dev";
 import { CONFIG_ENV, CSRF_SECRET } from "../../env";
 
 const SITE_ORIGIN = "https://example.com";
 
-/** A hostname the site origin does not name, so a siteverify answer bearing it passes only through the dev entry's allowance. */
+/** A hostname the site origin does not name, which a production build refuses whatever secret verified it. */
 const DEV_HOSTNAME = "elsewhere.example";
 
-/** One of Cloudflare's three published testing secrets — the other half of the allowance's lock. */
+/** One of Cloudflare's three published testing secrets, whose siteverify answer names no hostname of this site. */
 const TESTING_SECRET = "1x0000000000000000000000000000000AA";
 
 const BASE_TEST_CONFIG: AppConfig = configStore.get({ SITE_ORIGIN, ...CONFIG_ENV });
@@ -73,7 +72,7 @@ beforeAll(async () => {
       return new Response(null, { status: 202 });
     }
     if (url.toString() === TURNSTILE_URL) {
-      return new Response(JSON.stringify({ success: true, hostname: "example.com" }));
+      return new Response(JSON.stringify({ success: true, hostname: "localhost" }));
     }
     return _savedFetch(url, ...args);
   };
@@ -468,7 +467,7 @@ describe("POST /api/contact — Turnstile verification", () => {
   // A tripped bot guard answers in the shape of a validation refusal so a bot cannot read which
   // guard it hit, which is why the status is asserted and never a guard-specific message.
   it("refuses with 422 when the cf-turnstile-response token is missing", async () => {
-    const c = createTestContext<AppEnv, AppConfig>(makeRequest(VALID_FORM), { env: {} as AppEnv, config: BASE_TEST_CONFIG });
+    const c = createTestContext<AppEnv, AppConfig>(makeRequest(VALID_FORM), { env: CONFIG_ENV as unknown as AppEnv, config: BASE_TEST_CONFIG });
     const response = await contactAction(c);
 
     expect(response.status).toBe(422);
@@ -482,7 +481,7 @@ describe("POST /api/contact — Turnstile verification", () => {
     body.set("cf-turnstile-response", "bad-token");
 
     try {
-      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: {} as AppEnv, config: BASE_TEST_CONFIG });
+      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: BASE_TEST_CONFIG });
       const response = await contactAction(c);
 
       expect(response.status).toBe(422);
@@ -492,7 +491,7 @@ describe("POST /api/contact — Turnstile verification", () => {
   });
 
   it("renders a guard refusal byte-identical to a validation refusal", async () => {
-    const c = createTestContext<AppEnv, AppConfig>(makeRequest(VALID_FORM), { env: {} as AppEnv, config: BASE_TEST_CONFIG });
+    const c = createTestContext<AppEnv, AppConfig>(makeRequest(VALID_FORM), { env: CONFIG_ENV as unknown as AppEnv, config: BASE_TEST_CONFIG });
     const response = await contactAction(c);
 
     // `name` is the schema's first declared field — the guard names it whatever actually failed.
@@ -512,7 +511,7 @@ describe("POST /api/contact — Turnstile verification", () => {
     body.set("cf-turnstile-response", "valid-token");
 
     try {
-      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: {} as AppEnv, config: BASE_TEST_CONFIG });
+      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: BASE_TEST_CONFIG });
       const response = await contactAction(c);
 
       expect(response.status).toBe(200);
@@ -523,9 +522,7 @@ describe("POST /api/contact — Turnstile verification", () => {
   });
 });
 
-// Every case below shares one siteverify answer, so what separates them is exactly the lock: the
-// dev-only allowance and a published testing secret, neither of which opens alone.
-describe("POST /api/contact — the Turnstile testing-secret allowance", () => {
+describe("POST /api/contact — Cloudflare's Turnstile testing secret", () => {
   const TESTING_ENV = { ...MINIMUM_ENV, TURNSTILE_SECRET_KEY: TESTING_SECRET } as unknown as Env;
 
   const siteverifyElsewhere = async (url: URL | RequestInfo) => {
@@ -533,33 +530,19 @@ describe("POST /api/contact — the Turnstile testing-secret allowance", () => {
     return new Response(null, { status: 202 });
   };
 
-  async function submit(entry: typeof app, env: Env): Promise<Response> {
+  async function submit(env: Env): Promise<Response> {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = siteverifyElsewhere as typeof globalThis.fetch;
 
     try {
-      return await entry.request("/api/contact", { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() }, env);
+      return await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() }, env);
     } finally {
       globalThis.fetch = originalFetch;
     }
   }
 
   it("refuses a token verified against another hostname on the production entry", async () => {
-    const response = await submit(app, TESTING_ENV);
-
-    expect(response.status).toBe(422);
-    expect(await response.text()).toBe(refusal("name"));
-  });
-
-  it("accepts the same token on the dev entry, which mints the allowance", async () => {
-    const response = await submit(devApp, TESTING_ENV);
-
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
-  });
-
-  it("refuses it on the dev entry too when the secret is not a published testing one", async () => {
-    const response = await submit(devApp, MINIMUM_ENV);
+    const response = await submit(TESTING_ENV);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("name"));
@@ -578,8 +561,6 @@ describe("POST /api/contact — rate limiting", () => {
     expect(await response.text()).toBe("Too many requests. Please try again later.");
   });
 
-  // An absent binding is a limiter that silently stopped limiting, so production fails closed and
-  // only the dev entry's allowance degrades it — these cases share every input but the entry point.
   it("returns 503 when the RATE_LIMITER binding is absent on the production entry", async () => {
     const { RATE_LIMITER: _limiter, ...env } = MINIMUM_ENV as unknown as Record<string, unknown>;
 
@@ -590,19 +571,6 @@ describe("POST /api/contact — rate limiting", () => {
     );
 
     expect(response.status).toBe(503);
-  });
-
-  it("skips rate limiting on the dev entry, which licenses the absent binding", async () => {
-    const { RATE_LIMITER: _limiter, ...env } = MINIMUM_ENV as unknown as Record<string, unknown>;
-
-    const response = await devApp.request(
-      "/api/contact",
-      { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
-      env as unknown as Env,
-    );
-
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
   });
 });
 
@@ -717,11 +685,15 @@ describe("POST /api/contact — email delivery failure", () => {
       if (url.toString() === EMAIL_API_URL) {
         return new Response("Service Unavailable", { status: 503 });
       }
+      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "example.com" }));
       return savedFetch(url);
     };
 
     try {
-      const c = createTestContext<AppEnv, AppConfig>(makeRequest(VALID_FORM_WITH_TOKEN), { env: {} as AppEnv, config: BASE_TEST_CONFIG });
+      const c = createTestContext<AppEnv, AppConfig>(makeRequest(VALID_FORM_WITH_TOKEN), {
+        env: CONFIG_ENV as unknown as AppEnv,
+        config: BASE_TEST_CONFIG,
+      });
       const response = await contactAction(c);
 
       expect(response.status).toBe(500);
@@ -742,7 +714,7 @@ describe("POST /api/contact — email delivery failure", () => {
     const logged: string[] = [];
     globalThis.fetch = async (url, ...args) => {
       if (url.toString() === EMAIL_API_URL) return provider();
-      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "example.com" }));
+      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost" }));
       return savedFetch(url, ...args);
     };
     console.log = (...args: unknown[]) => logged.push(args.map(String).join(" "));

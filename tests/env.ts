@@ -12,3 +12,12 @@ export const CONFIG_ENV: Record<string, string> = { CSRF_SECRET };
 Object.assign(CONFIG_ENV, { AUTH_KEY_RING, SESSION_SECRET, ADMIN_APPROVAL_CODE }); // feature:auth
 Object.assign(CONFIG_ENV, { EMAIL_API_KEY: "test-api-key", EMAIL_FROM: "from@example.com", EMAIL_TO: "to@example.com" }); // feature:email
 Object.assign(CONFIG_ENV, { TURNSTILE_SECRET_KEY: "test-ts-key", TURNSTILE_SITE_KEY: "test-site-key" }); // feature:turnstile
+// feature:turnstile:begin
+
+/** Cloudflare's published always-pass Turnstile keys over `CONFIG_ENV`, whose fixed siteverify hostname only a `forge cf dev` build accepts. */
+export const TURNSTILE_TESTING_ENV: Record<string, string> = {
+  ...CONFIG_ENV,
+  TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+  TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+};
+// feature:turnstile:end

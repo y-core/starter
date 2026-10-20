@@ -2,13 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { type ServedWorker, serveWorker } from "@y-core/forge/testing/harness";
 
-import { CONFIG_ENV } from "../../env";
-
-const ENTRY = "src/worker.dev.ts";
-
-// The testing keys, whose fixed siteverify hostname only the dev entry's allowance makes acceptable
-// — the one thing this suite overrides, because the seam fixtures never reach the real siteverify.
-const VARS = { ...CONFIG_ENV, TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA", TURNSTILE_SITE_KEY: "1x00000000000000000000AA" };
+import { TURNSTILE_TESTING_ENV } from "../../env";
 
 const VALID = {
   name: "Jane Example",
@@ -28,7 +22,7 @@ let served: ServedWorker;
 
 test.beforeAll(async () => {
   test.setTimeout(200_000);
-  served = await serveWorker({ config: "./wrangler.jsonc", entry: ENTRY, vars: VARS });
+  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, vars: TURNSTILE_TESTING_ENV });
 });
 
 test.afterAll(async () => {

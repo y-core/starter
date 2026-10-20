@@ -25,21 +25,21 @@ afterEach(() => {
   console.log = originalLog;
 });
 
-async function written(message: AuthMessage, reveal: boolean): Promise<string> {
-  await createConsoleNotifier(reveal).send(message, new AbortController().signal);
+async function written(message: AuthMessage): Promise<string> {
+  await createConsoleNotifier().send(message, new AbortController().signal);
   return captured.join("\n");
 }
 
-describe("createConsoleNotifier — the production entry, which mints no allowance", () => {
+describe("createConsoleNotifier — the notifier every entry gets unless the dev wiring replaces it", () => {
   it("writes neither the address nor the code for a sign-in code", async () => {
-    const line = await written(OTP, false);
+    const line = await written(OTP);
 
     expect(line).not.toContain("ada@example.com");
     expect(line).not.toContain("482913");
   });
 
   it("writes no address or token URL for an email change", async () => {
-    const line = await written(EMAIL_CHANGE, false);
+    const line = await written(EMAIL_CHANGE);
 
     expect(line).not.toContain("ada.lovelace@example.com");
     expect(line).not.toContain("SECRET-TOKEN");
@@ -47,30 +47,15 @@ describe("createConsoleNotifier — the production entry, which mints no allowan
   });
 
   it("still records that a message was sent, and of which kind", async () => {
-    const line = await written(OTP, false);
+    const line = await written(OTP);
 
     expect(line).toContain("auth.notify");
     expect(line).toContain("otp");
   });
 
   it("reports success, so a suppressed credential is not read as a delivery failure", async () => {
-    const result = await createConsoleNotifier(false).send(OTP, new AbortController().signal);
+    const result = await createConsoleNotifier().send(OTP, new AbortController().signal);
 
     expect(result.ok).toBe(true);
-  });
-});
-
-describe("createConsoleNotifier — the development entry, where the allowance is minted", () => {
-  it("prints the sign-in code, which is the whole point of the PoC notifier", async () => {
-    const line = await written(OTP, true);
-
-    expect(line).toContain("482913");
-    expect(line).toContain("ada@example.com");
-  });
-
-  it("prints the email-change confirmation URL", async () => {
-    const line = await written(EMAIL_CHANGE, true);
-
-    expect(line).toContain("SECRET-TOKEN");
   });
 });
