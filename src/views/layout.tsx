@@ -9,10 +9,10 @@ import type { JSXNode } from "@y-core/forge/render/jsx";
 import { FOUC_SCRIPT, Navbar, ThemeToggle } from "@y-core/forge/ui/chrome";
 import { Announcer, Separator } from "@y-core/forge/ui/core";
 
+import type { PrimaryNav } from "../app/nav";
 import type { RenderContext } from "../app/types";
 import { site, siteMeta } from "../model/site.content";
 import { routes } from "../routes";
-import type { PrimaryNav } from "./nav";
 
 interface LayoutProps {
   ctx: RenderContext;

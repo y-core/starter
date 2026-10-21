@@ -8,6 +8,8 @@ import {
   elementById,
   lazy,
   mountCarouselDots,
+  mountNavDrawer,
+  mountRovingFocus,
   mountScrollSpy,
   openPopoverAt,
   ownerDocument,
@@ -45,6 +47,14 @@ import {
 } from "@y-core/forge/ui/contracts/theme";
 
 import { CONTROLS_DEMO_SCOPE, controlsReadout } from "../model/controls-demo-contract";
+import {
+  NAV_DRAWER_CLOSE,
+  NAV_DRAWER_PANEL,
+  NAV_DRAWER_QUERY,
+  NAV_DRAWER_REF,
+  ROVING_GROUP_REF,
+  ROVING_ITEM_SELECTOR,
+} from "../model/focus-demo-contract";
 import {
   LAZY_DEMO_REF,
   LAZY_DEMO_SCOPE,
@@ -127,6 +137,32 @@ registerScope(SHOW_SCOPES.carousel, {
     const dots = root.querySelector("[data-slot~='carousel-dots']");
     if (!dots) return;
     return mountCarouselDots({ root: dots });
+  },
+});
+
+registerScope(SHOW_SCOPES.rovingFocus, {
+  eager: true,
+  setup: ({ root }) => {
+    const group = root.querySelector<HTMLElement>(`[data-ref='${ROVING_GROUP_REF}']`);
+    if (!group) return;
+    return mountRovingFocus(group, { items: ROVING_ITEM_SELECTOR, orientation: "vertical", typeahead: true });
+  },
+});
+
+const navDrawer = (root: HTMLElement) => root.querySelector<HTMLDetailsElement>(`[data-ref='${NAV_DRAWER_REF}']`);
+
+registerScope(SHOW_SCOPES.navDrawer, {
+  eager: true,
+  setup: ({ root }) => {
+    const drawer = navDrawer(root);
+    if (!drawer) return;
+    return mountNavDrawer({ element: drawer, query: NAV_DRAWER_QUERY, panelSelector: NAV_DRAWER_PANEL });
+  },
+  on: {
+    [NAV_DRAWER_CLOSE]: ({ root }) => {
+      const drawer = navDrawer(root);
+      if (drawer) drawer.open = false;
+    },
   },
 });
 

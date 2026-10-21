@@ -14,6 +14,8 @@
     "build:assets": "forge assets build all --minify --root . --config config/assets.ts --out .forge/assets.ts",
     "cf:status": "forge cf sync",
     "cf:sync": "forge cf sync --commit",
+    "cf:zone:status": "forge cf sync zone",
+    "cf:zone:sync": "forge cf sync zone --commit",
     "db:backup": "forge db backup",
     "db:compose": "forge db migrate compose",
     "db:lint": "forge db lint",
@@ -22,6 +24,7 @@
     "db:reset": "forge db reset --expect forge-starter",
     "db:restore": "forge db restore",
     "db:schema:check": "forge db schema check",
+    "db:seed": "forge db seed apply",
     "db:status": "forge db migrate status",
     "dev": "bun run build:assets && forge cf dev -- --env dev --live-reload",
     "dev:browser": "bun run build:assets && forge cf dev -- --env dev --port 8788 --ip 127.0.0.1 --var SITE_ORIGIN:https://127.0.0.1:8788 --live-reload",
@@ -32,7 +35,9 @@
     "test:browser": "playwright test --project=chromium",
     "test:workerd": "playwright test --project=workerd",
     "types:assets": "forge verify --only types:assets",
-    "verify": "forge verify"
+    "verify": "forge verify",
+    "verify:full": "forge verify --full",
+    "verify:quality": "forge verify --mode quality"
   },
   "dependencies": {
     "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.5.14/y-core-forge-0.5.14.tgz"
@@ -48,7 +53,6 @@
     "sharp": "^0.35.4",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "urlpattern-polyfill": "^10.1.0",
     "wrangler": "^4.136.0"
   },
   "overrides": {

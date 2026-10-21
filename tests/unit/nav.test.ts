@@ -2,8 +2,8 @@ import { describe, expect, it } from "bun:test";
 
 import type { NavSectionItem } from "@y-core/forge/ui/chrome";
 
+import { createPrimaryNav, type NavStateResolver, type PrimaryNav } from "../../src/app/nav";
 import type { NavState } from "../../src/app/types";
-import { createPrimaryNav, type NavStateResolver, type PrimaryNav } from "../../src/views/nav";
 
 function labelOf(item: NavSectionItem): string {
   if ("heading" in item) return item.heading;
@@ -97,6 +97,28 @@ describe("createPrimaryNav — contribute", () => {
     expect(() => nav.contribute({ items: [nested], hrefs: { menu: "/menu" } })).toThrow('nav: a nav entry may not be labelled "Menu".');
     expect(labels(nav)).toEqual([]);
     expect(nav.resolveHref("menu")).toBe("/");
+  });
+
+  it("refuses Menu on a link inside a section-level group", () => {
+    const nav = createPrimaryNav();
+    const grouped = { heading: "Links", group: [{ label: "Menu", href: "menu" }] };
+    expect(() => nav.contribute({ items: [grouped], hrefs: { menu: "/menu" } })).toThrow('nav: a nav entry may not be labelled "Menu".');
+    expect(labels(nav)).toEqual([]);
+    expect(nav.resolveHref("menu")).toBe("/");
+  });
+
+  it("refuses Menu on a link inside a megamenu column", () => {
+    const nav = createPrimaryNav();
+    const mega = { label: "Explore", groups: [{ heading: "Column", group: [{ label: "Menu", href: "menu" }] }] };
+    expect(() => nav.contribute({ items: [mega], hrefs: { menu: "/menu" } })).toThrow('nav: a nav entry may not be labelled "Menu".');
+    expect(labels(nav)).toEqual([]);
+    expect(nav.resolveHref("menu")).toBe("/");
+  });
+
+  it("accepts a group headed Menu, since the rule governs labels and a heading is not a control", () => {
+    const nav = createPrimaryNav();
+    nav.contribute({ items: [{ heading: "Menu", group: [{ label: "Alpha", href: "alpha" }] }], hrefs: { alpha: "/alpha" } });
+    expect(labels(nav)).toEqual(["Menu"]);
   });
 
   it("refuses an href key an earlier contribution already owns, and keeps the first", () => {

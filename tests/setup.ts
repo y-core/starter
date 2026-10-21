@@ -1,6 +1,3 @@
-// Polyfill URLPattern for Bun test environment (not built into Bun's runtime).
-import "urlpattern-polyfill";
-
 function suppressLogger(original: (...args: unknown[]) => void) {
   return (...args: unknown[]) => {
     const first = args[0];

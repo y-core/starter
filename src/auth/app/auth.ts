@@ -41,7 +41,7 @@ import { createD1Client } from "@y-core/forge/storage/db";
 import { configStore, originPolicy, resolveCsrfRing } from "../../app/config";
 import type { AppConfig, AppEnv } from "../../app/types";
 import { rateLimitPolicy } from "../../rate-limit/mod";
-import { accountRouteMap, adminRouteMap, authPageRouteMap, authRouteMap } from "../routes";
+import { accountRouteMap, adminRouteMap, AUTH_APPROVAL_PATH, authPageRouteMap, authRouteMap } from "../routes";
 import { AUTH_SECOND_FACTORS } from "./config";
 import type { StepUpFactor } from "./types";
 
@@ -90,7 +90,7 @@ export const authWebOptions: AuthWebOptions<AppEnv> = {
 /** The one administrator approval the elevate group and its prompt share, built per worker so each app holds its own. */
 export function createAuthApproval(): Approval<AppEnv> {
   return defineApproval<AppEnv>({
-    path: "/auth/approve",
+    path: AUTH_APPROVAL_PATH,
     code: (c) => configStore.get(c.env).auth.approvalCode,
     origin: originPolicy,
     rateLimit: rateLimitPolicy,

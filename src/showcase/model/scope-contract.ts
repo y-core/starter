@@ -6,4 +6,6 @@ export const SHOW_SCOPES = {
   toolbar: "show-toolbar",
   navbar: "show-navbar",
   filter: "show-filter",
+  rovingFocus: "show-roving-focus",
+  navDrawer: "show-nav-drawer",
 } as const;

@@ -1,0 +1,115 @@
+import { describe, expect, it } from "bun:test";
+
+import { v } from "@y-core/forge/validation";
+
+import { MarkdownPreviewSchema, renderShowcaseMarkdown } from "../../../src/showcase/model/markdown";
+
+const render = (source: string) => String(renderShowcaseMarkdown(source, { "theme customiser": "/t" }));
+
+describe("renderShowcaseMarkdown callouts", () => {
+  it("renders a titled NOTE as an aside whose title is not repeated in the body", () => {
+    expect(render("> [!NOTE] Heads up\n> Body text.")).toBe(
+      '<aside class="callout callout-note"><p class="callout-title">Heads up</p>\n<p>Body text.</p>\n</aside>',
+    );
+  });
+
+  it("renders a TIP callout with its own kind class", () => {
+    expect(render("> [!TIP] T\n> b")).toBe('<aside class="callout callout-tip"><p class="callout-title">T</p>\n<p>b</p>\n</aside>');
+  });
+
+  it("reads the kind case-insensitively and omits the title paragraph when none is given", () => {
+    expect(render("> [!note]\n> Untitled.")).toBe('<aside class="callout callout-note">\n<p>Untitled.</p>\n</aside>');
+  });
+
+  it("leaves a kind outside the dialect as a plain blockquote", () => {
+    expect(render("> [!danger] Nope\n> Stays a quote.")).toBe("<blockquote>\n<p>[!danger] Nope\nStays a quote.</p>\n</blockquote>");
+  });
+});
+
+describe("renderShowcaseMarkdown wiki links", () => {
+  it("links a known page under its alias and unwraps an unknown one to plain text", () => {
+    expect(render("See [[Theme customiser|the theme]] and [[Nowhere]].")).toBe(
+      '<p>See <a href="/t" class="wiki-link">the theme</a> and Nowhere.</p>',
+    );
+  });
+
+  it("resolves a target regardless of case and surrounding space, keeping the target as written for the label", () => {
+    expect(render("[[ THEME customiser ]]")).toBe('<p><a href="/t" class="wiki-link"> THEME customiser </a></p>');
+  });
+
+  it("leaves an embed as text", () => {
+    expect(render("![[x]]")).toBe("<p>![[x]]</p>");
+  });
+});
+
+describe("renderShowcaseMarkdown hostile input", () => {
+  it("keeps a raw script element as escaped text", () => {
+    expect(render("<script>alert(1)</script>")).toBe("<p>&#x3C;script>alert(1)&#x3C;/script></p>");
+  });
+
+  it("keeps a raw img with an onerror handler as escaped text", () => {
+    expect(render('<img src=x onerror="alert(1)">')).toBe('<p>&#x3C;img src=x onerror="alert(1)"></p>');
+  });
+
+  it("unwraps a link to a javascript: URL to its text", () => {
+    expect(render("[click](javascript:alert(1))")).toBe("<p>click</p>");
+  });
+
+  it("keeps an https image and drops an http one", () => {
+    expect(render("![alt](https://example.com/a.png) ![bad](http://example.com/a.png)")).toBe(
+      '<p><img src="https://example.com/a.png" alt="alt"> </p>',
+    );
+  });
+});
+
+describe("renderShowcaseMarkdown svg fences", () => {
+  it("renders a well-formed svg fence as sanitised inline svg, stripping script and handlers and prefixing ids", () => {
+    const fence =
+      '```svg\n<svg viewBox="0 0 10 10" onload="alert(1)"><script>alert(1)</script><circle id="dot" cx="5" cy="5" r="4" onerror="alert(1)"/><use href="#dot"/></svg>\n```';
+
+    expect(render(fence)).toBe('<svg viewBox="0 0 10 10"><circle id="gv-dot" cx="5" cy="5" r="4"></circle><use href="#gv-dot"></use></svg>');
+  });
+
+  it("falls back to an escaped code block when the svg does not parse", () => {
+    expect(render("```svg\n<svg><foo\n```")).toBe('<pre><code class="language-svg">&#x3C;svg>&#x3C;foo\n</code></pre>');
+  });
+});
+
+describe("renderShowcaseMarkdown CommonMark and GFM blocks", () => {
+  it("renders another fenced language as an escaped code block", () => {
+    expect(render("```js\nlet a = 1 < 2;\n```")).toBe('<pre><code class="language-js">let a = 1 &#x3C; 2;\n</code></pre>');
+  });
+
+  it("renders a task list with disabled checkboxes", () => {
+    expect(render("- [x] done\n- [ ] todo")).toBe(
+      '<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" checked disabled> done</li>\n<li class="task-list-item"><input type="checkbox" disabled> todo</li>\n</ul>',
+    );
+  });
+
+  it("renders a table carrying its column alignment", () => {
+    expect(render("| a | b |\n| :-: | - |\n| 1 | 2 |")).toBe(
+      '<table>\n<thead>\n<tr>\n<th align="center">a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align="center">1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table>',
+    );
+  });
+
+  it("renders a footnote reference and its definition section with a back reference", () => {
+    expect(render("x[^1]\n\n[^1]: note")).toBe(
+      '<p>x<sup><a href="#user-content-fn-1" id="user-content-fnref-1" data-footnote-ref aria-describedby="footnote-label">1</a></sup></p>\n<section data-footnotes class="footnotes"><h2 class="sr-only" id="footnote-label">Footnotes</h2>\n<ol>\n<li id="user-content-fn-1">\n<p>note <a href="#user-content-fnref-1" data-footnote-backref="" aria-label="Back to reference 1" class="data-footnote-backref">↩</a></p>\n</li>\n</ol>\n</section>',
+    );
+  });
+});
+
+describe("MarkdownPreviewSchema", () => {
+  it("accepts a source of exactly ten thousand characters", () => {
+    expect(v.safeParse(MarkdownPreviewSchema, { source: "a".repeat(10000) }).success).toBe(true);
+  });
+
+  it("refuses a source of ten thousand and one characters", () => {
+    expect(v.safeParse(MarkdownPreviewSchema, { source: "a".repeat(10001) }).success).toBe(false);
+  });
+
+  it("trims the source and normalises CRLF to LF", () => {
+    const result = v.safeParse(MarkdownPreviewSchema, { source: "  a\r\nb  " });
+    expect(result.success ? result.output : null).toEqual({ source: "a\nb" });
+  });
+});

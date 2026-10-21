@@ -1,11 +1,25 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 
+import { CoreIcon } from "@assets";
 import type { FC } from "@y-core/forge/render/jsx";
-import { Button } from "@y-core/forge/ui/core";
+import { ACTIVE_COMPOSITE_ITEM } from "@y-core/forge/ui/contracts";
+import { Button, Collapsible, Link } from "@y-core/forge/ui/core";
 import type { FlashMessage } from "@y-core/forge/ui/server";
 import { Flash, FlashOob, Resumable } from "@y-core/forge/ui/server";
 
+import {
+  NAV_DRAWER_CLOSE,
+  NAV_DRAWER_LABEL,
+  NAV_DRAWER_LINKS,
+  NAV_DRAWER_REF,
+  NAV_DRAWER_TRIGGER,
+  ROVING_GROUP_LABEL,
+  ROVING_GROUP_REF,
+  ROVING_ITEM_ATTR,
+  ROVING_ITEMS,
+  type RovingItem,
+} from "../model/focus-demo-contract";
 import {
   LAZY_DEMO_PENDING,
   LAZY_DEMO_REF,
@@ -16,8 +30,9 @@ import {
   LAZY_RETRY_REF,
   LAZY_RETRY_STATUS_REF,
 } from "../model/lazy-contract";
+import { SHOW_SCOPES } from "../model/scope-contract";
 import { showcaseRouteMap } from "../routes";
-import { CatalogGroup, CatalogNote, CatalogSection } from "./components";
+import { CatalogGroup, CatalogNote, CatalogPurpose, CatalogSection } from "./components";
 
 /** One message of each severity, so the section shows every variant `Flash` can emit. */
 const FLASH_SAMPLE: FlashMessage[] = [
@@ -83,6 +98,85 @@ export const LazySection: FC = () => (
           {LAZY_RETRY_PENDING}
         </p>
       </div>
+    </Resumable>
+  </CatalogSection>
+);
+
+/** The attributes that put one roving item in the ring state its `kind` names. */
+function rovingItemState(kind: RovingItem["kind"]): Record<string, string | boolean> {
+  if (kind === "initial") return { [ACTIVE_COMPOSITE_ITEM]: true };
+  if (kind === "disabled") return { disabled: true };
+  if (kind === "aria-disabled") return { "aria-disabled": "true" };
+  return {};
+}
+
+/** The `mountRovingFocus` demo — one Tab stop over a vertical rail of items. @internal */
+export const RovingFocusSection: FC = () => (
+  <CatalogSection id='roving-focus' title='Roving focus'>
+    <CatalogPurpose
+      id='roving-focus'
+      best='the composite is markup you render yourself, and no forge component draws it'
+      instead={[{ when: "the items are a toolbar's buttons", id: "toolbar" }]}
+    />
+    <Resumable name={SHOW_SCOPES.rovingFocus} class='w-full space-y-3'>
+      <CatalogNote>
+        The rail below is one Tab stop: the arrows, Home and End and first-letter typeahead move within it, Sent is disabled and leaves the ring,
+        and Archive is <code>aria-disabled</code> and stays in it.
+      </CatalogNote>
+      <div
+        role='toolbar'
+        aria-orientation='vertical'
+        aria-label={ROVING_GROUP_LABEL}
+        data-ref={ROVING_GROUP_REF}
+        class='flex w-56 flex-col gap-1 rounded-xl border border-border p-2'>
+        {ROVING_ITEMS.map((item) => (
+          <Button
+            tone='neutral'
+            appearance='ghost'
+            size='sm'
+            class='justify-start'
+            {...{ [ROVING_ITEM_ATTR]: true }}
+            {...rovingItemState(item.kind)}>
+            {item.label}
+          </Button>
+        ))}
+      </div>
+    </Resumable>
+  </CatalogSection>
+);
+
+/** The `mountNavDrawer` demo — a disclosure that acts modal while it is open. @internal */
+export const NavDrawerSection: FC = () => (
+  <CatalogSection id='nav-drawer' title='Nav drawer'>
+    <CatalogPurpose
+      id='nav-drawer'
+      best='an off-canvas panel is a disclosure that must act modal while it is open'
+      instead={[
+        { when: "the panel is a dialog a button opens", id: "drawer" },
+        { when: "the panel is a site's navigation bar", id: "chrome-navbar" },
+      ]}
+    />
+    <Resumable name={SHOW_SCOPES.navDrawer} class='w-full space-y-3'>
+      <CatalogNote>
+        Escape, the backdrop, Close or a link shuts the drawer; while it is open the page behind is inert and does not scroll, and Tab cycles inside
+        it — the chrome navbar uses this only below <code>md</code>.
+      </CatalogNote>
+      <Collapsible data-ref={NAV_DRAWER_REF} class='w-full max-w-xs details-content:transition-none'>
+        <Collapsible.Trigger icon={CoreIcon}>{NAV_DRAWER_TRIGGER}</Collapsible.Trigger>
+        <div aria-hidden='true' data-on-click={NAV_DRAWER_CLOSE} class='fixed inset-0 z-50 bg-foreground/40' />
+        <Collapsible.Content
+          aria-label={NAV_DRAWER_LABEL}
+          class='fixed inset-y-0 start-0 z-50 flex w-72 max-w-[85vw] flex-col gap-2 overflow-y-auto border-e border-border bg-background p-4 shadow-xl'>
+          <Button tone='neutral' appearance='outline' size='sm' data-on-click={NAV_DRAWER_CLOSE}>
+            Close
+          </Button>
+          {NAV_DRAWER_LINKS.map((link) => (
+            <Link href={link.href} data-on-click={NAV_DRAWER_CLOSE}>
+              {link.label}
+            </Link>
+          ))}
+        </Collapsible.Content>
+      </Collapsible>
     </Resumable>
   </CatalogSection>
 );

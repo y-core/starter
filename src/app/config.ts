@@ -8,6 +8,7 @@ import { v } from "@y-core/forge/validation";
 
 import { AuthConfigEntries, authConfig } from "../auth/app/config"; /* feature:auth */
 import { EmailConfigEntries, emailConfig } from "../email/app/config"; /* feature:email */
+import { UploadsConfigEntries, uploadsConfig } from "../uploads/app/config"; /* feature:uploads */
 import type { AppEnv } from "./types";
 
 /** The canonical production origin, and the fallback when the environment's `SITE_ORIGIN` is unset. */
@@ -34,15 +35,24 @@ export const AppConfigSchema = v.object({
       v.unknown(),
       v.transform((level): boolean => level === "DEBUG"),
     ),
+    indexable: v.pipe(
+      v.unknown(),
+      v.transform((flag): boolean => flag === "true"),
+    ),
   }),
   security: v.object({ csrf: CsrfConfigSchema }),
   ...AuthConfigEntries, // feature:auth
   ...EmailConfigEntries, // feature:email
+  ...UploadsConfigEntries, // feature:uploads
 });
 
-export const appConfig = { site: { url: env("SITE_ORIGIN"), debug: env("LOG_LEVEL") }, security: { csrf: { secret: env("CSRF_SECRET") } } };
+export const appConfig = {
+  site: { url: env("SITE_ORIGIN"), debug: env("LOG_LEVEL"), indexable: env("SITE_INDEXABLE") },
+  security: { csrf: { secret: env("CSRF_SECRET") } },
+};
 Object.assign(appConfig, authConfig); /* feature:auth */
 Object.assign(appConfig, emailConfig); /* feature:email */
+Object.assign(appConfig, uploadsConfig); /* feature:uploads */
 
 // `AppConfigSchema` stays on `v.object` rather than `strictObject`: it parses `env`, not untrusted
 // request input, and an extra binding is not an attack surface the way an extra form field is.

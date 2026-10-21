@@ -35,7 +35,7 @@ export const emailChangeConfirmController = definePage<AppEnv, AppConfig, EmailC
     if (!outcome.ok) {
       const code = outcome.error instanceof AuthStoreError ? outcome.error.code : outcome.error;
       if (code === "unavailable" || outcome.error instanceof AuthStoreError) {
-        requestLog.get(c).error("Email change confirmation could not reach the store", { code });
+        requestLog.get(c).error("Email change confirmation could not reach the store", { reason: code });
         return { outcome: "unavailable" };
       }
       requestLog.get(c).warn("Email change confirmation refused", { reason: code });

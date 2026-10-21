@@ -4,9 +4,9 @@
 import type { PageShell } from "@y-core/forge/app";
 
 import { Layout } from "../views/layout";
-import type { PrimaryNav } from "../views/nav";
 import { configStore } from "./config";
 import { renderContext } from "./context";
+import type { PrimaryNav } from "./nav";
 import type { AppEnv } from "./types";
 
 /** Creates the one document shell this app registers, wrapping every mount's content in the site chrome. */

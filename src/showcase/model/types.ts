@@ -1,4 +1,6 @@
 import type { TurnstileFailure } from "@y-core/forge/form";
+import type { SafeHtml } from "@y-core/forge/html";
+import type { PdfLetterhead } from "@y-core/forge/render/pdf";
 import type { DialValues } from "@y-core/forge/ui/contracts/theme";
 
 import type { CHALLENGES, LANGUAGES, LOADS, SIZES, TURNSTILE_APPEARANCES } from "./turnstile";
@@ -92,3 +94,34 @@ export interface TurnstileDemoOptions {
 
 /** How the verify round trip ended: the pipeline's own verdict, not the widget's. @public */
 export type TurnstileVerdict = { kind: "verified" } | { kind: "rejected"; guard: string; reason: TurnstileFailure } | { kind: "unconfigured" };
+
+/** Showcase page names a wiki link may resolve to, lowercased, mapped to their hrefs. @public */
+export type WikiPages = Readonly<Record<string, string>>;
+
+/** What the markdown page renders from: the editor's source and its server-rendered preview. @public */
+export interface MarkdownDemoData {
+  source: string;
+  preview: SafeHtml;
+}
+
+/** One billed item, priced in whole cents. @public */
+export interface InvoiceLine {
+  description: string;
+  quantity: number;
+  unitCents: number;
+}
+
+/** An invoice as issued, before any amount is computed from its lines. @public */
+export interface Invoice {
+  number: string;
+  issuedOn: string;
+  billedTo: string;
+  issuer: PdfLetterhead;
+  lines: readonly InvoiceLine[];
+}
+
+/** An invoice with each line's amount and the total due computed, which is what the PDF renders from. @public */
+export interface InvoiceSummary extends Omit<Invoice, "lines"> {
+  lines: readonly (InvoiceLine & { amountCents: number })[];
+  totalCents: number;
+}

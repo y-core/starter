@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 /** The showcase pages as a visitor loads them, driven through the scopes `src/client/main.ts` bundles. */
 
@@ -122,4 +122,172 @@ test("the retry panel reports each rejected load, then renders once an attempt r
     "Attempt 2 of 3 rejected — retrying.",
     "Loaded on attempt 3, after 2 rejections.",
   ]);
+});
+
+const ROVING_GROUP = "[data-ref='roving-demo']";
+const ROVING_LABELS = ["Inbox", "Drafts", "Sent", "Archive", "Spam", "Trash"];
+const DRAWER = "[data-ref='nav-drawer-demo']";
+const DRAWER_SUMMARY = `${DRAWER} > summary`;
+
+// Both scopes are eager and resume in one pass, so the roving controller's first tab stop is the signal that the drawer is mounted too.
+async function openRuntime(page: Page) {
+  await page.goto("/showcase/ui/runtime");
+  await expect(page.locator(`${ROVING_GROUP} [tabindex='0']`)).toHaveCount(1);
+}
+
+const rovingItem = (page: Page, name: string) => page.locator(ROVING_GROUP).getByRole("button", { name, exact: true });
+
+const tabStops = (page: Page) =>
+  page
+    .locator(`${ROVING_GROUP} button`)
+    .evaluateAll((items) => items.filter((item) => item.getAttribute("tabindex") === "0").map((item) => item.textContent));
+
+async function expectFocusOn(page: Page, name: string) {
+  await expect(rovingItem(page, name)).toBeFocused();
+  expect(await tabStops(page)).toEqual([name]);
+}
+
+const rootOverflow = (page: Page) => page.evaluate(() => document.documentElement.style.overflow);
+
+const isInert = (page: Page, selector: string) => page.locator(selector).evaluate((element) => (element as HTMLElement).inert);
+
+const closeButton = (page: Page) => page.locator(DRAWER).getByRole("button", { name: "Close", exact: true });
+
+async function openDrawer(page: Page) {
+  await page.locator(DRAWER_SUMMARY).click();
+  await expect(page.locator(DRAWER)).toHaveAttribute("open", "");
+  await expect(closeButton(page)).toBeFocused();
+}
+
+test("the roving group has exactly one tab stop on first load, on the item marked active", async ({ page }) => {
+  await openRuntime(page);
+  const tabindexes = await page
+    .locator(`${ROVING_GROUP} button`)
+    .evaluateAll((items) => items.map((item) => [item.textContent, item.getAttribute("tabindex")]));
+  expect(tabindexes).toEqual(ROVING_LABELS.map((label) => [label, label === "Drafts" ? "0" : "-1"]));
+});
+
+test("ArrowDown skips the disabled item, keeps the aria-disabled one, and both arrows wrap", async ({ page }) => {
+  await openRuntime(page);
+  await rovingItem(page, "Drafts").focus();
+
+  for (const [key, landing] of [
+    ["ArrowDown", "Archive"],
+    ["ArrowDown", "Spam"],
+    ["ArrowDown", "Trash"],
+    ["ArrowDown", "Inbox"],
+    ["ArrowUp", "Trash"],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expectFocusOn(page, landing);
+  }
+});
+
+test("Home and End jump to the first and last items", async ({ page }) => {
+  await openRuntime(page);
+  await rovingItem(page, "Spam").focus();
+
+  await page.keyboard.press("Home");
+  await expectFocusOn(page, "Inbox");
+  await page.keyboard.press("End");
+  await expectFocusOn(page, "Trash");
+});
+
+test("typing a first letter moves to the next enabled item it starts", async ({ page }) => {
+  await openRuntime(page);
+  await rovingItem(page, "Trash").focus();
+
+  await page.keyboard.press("s");
+
+  await expectFocusOn(page, "Spam");
+});
+
+test("a horizontal arrow does not move focus in a vertical group", async ({ page }) => {
+  await openRuntime(page);
+  await rovingItem(page, "Inbox").focus();
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(rovingItem(page, "Inbox")).toBeFocused();
+});
+
+test("Tab leaves the roving group in one press", async ({ page }) => {
+  await openRuntime(page);
+  await rovingItem(page, "Drafts").focus();
+
+  await page.keyboard.press("Tab");
+
+  expect(await page.locator(ROVING_GROUP).evaluate((group) => group.contains(document.activeElement))).toBe(false);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+});
+
+test("the drawer starts closed with the page scrollable", async ({ page }) => {
+  await openRuntime(page);
+
+  await expect(page.locator(DRAWER)).not.toHaveAttribute("open");
+  expect(await rootOverflow(page)).toBe("");
+});
+
+test("opening the drawer focuses its first control, locks scrolling and makes the page behind inert", async ({ page }) => {
+  await openRuntime(page);
+
+  await openDrawer(page);
+
+  await expect(closeButton(page)).toBeFocused();
+  expect(await rootOverflow(page)).toBe("hidden");
+  expect(await isInert(page, "#lazy")).toBe(true);
+});
+
+test("Escape closes the drawer, returns focus to its summary and releases the page", async ({ page }) => {
+  await openRuntime(page);
+  await openDrawer(page);
+  await expect(closeButton(page)).toBeFocused();
+
+  await page.keyboard.press("Escape");
+
+  await expect(page.locator(DRAWER)).not.toHaveAttribute("open");
+  await expect(page.locator(DRAWER_SUMMARY)).toBeFocused();
+  await expect.poll(() => rootOverflow(page)).toBe("");
+  await expect.poll(() => isInert(page, "#lazy")).toBe(false);
+});
+
+test("Tab cycles between the summary and the last link while the drawer is open", async ({ page }) => {
+  await openRuntime(page);
+  await openDrawer(page);
+  const lastLink = page.locator(DRAWER).getByRole("link", { name: "Lazy", exact: true });
+
+  await lastLink.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(DRAWER_SUMMARY)).toBeFocused();
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(lastLink).toBeFocused();
+});
+
+test("a click on the backdrop closes the drawer", async ({ page }) => {
+  await openRuntime(page);
+  await openDrawer(page);
+
+  await page.mouse.click(1000, 360);
+
+  await expect(page.locator(DRAWER)).not.toHaveAttribute("open");
+});
+
+test("the Close button closes the drawer", async ({ page }) => {
+  await openRuntime(page);
+  await openDrawer(page);
+
+  await closeButton(page).click();
+
+  await expect(page.locator(DRAWER)).not.toHaveAttribute("open");
+});
+
+test("following a drawer link closes the drawer and navigates to its fragment", async ({ page }) => {
+  await openRuntime(page);
+  await openDrawer(page);
+
+  await page.locator(DRAWER).getByRole("link", { name: "Lazy", exact: true }).click();
+
+  await expect(page.locator(DRAWER)).not.toHaveAttribute("open");
+  expect(new URL(page.url()).hash).toBe("#lazy");
 });

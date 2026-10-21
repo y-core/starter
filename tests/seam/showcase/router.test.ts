@@ -2,7 +2,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { routePaths } from "@y-core/forge/router";
-import { attrOf, elementOf, fakeD1, fakeKV, innerOf } from "@y-core/forge/testing";
+import { attrOf, elementOf, fakeD1, fakeKV, innerOf, tagOf } from "@y-core/forge/testing";
 
 import { showcaseRouteMap } from "../../../src/showcase/routes";
 import { app } from "../../../src/worker";
@@ -70,6 +70,25 @@ function barLabels(html: string): string[] {
   return [...nav.matchAll(/data-slot="(?:menu-trigger|navbar-link)"[^>]*>\s*(?:<span>)?([^<]*)/g)].map(([, label = ""]) => label);
 }
 
+/** The `<div>` whose open tag carries `selector`, through its matching close rather than the first nested one. */
+function divOf(html: string, selector: string): string {
+  const start = html.indexOf(tagOf(html, selector));
+  const tags = /<div[\s>]|<\/div>/g;
+  tags.lastIndex = start;
+  let depth = 0;
+  for (let match = tags.exec(html); match !== null; match = tags.exec(html)) {
+    depth += match[0] === "</div>" ? -1 : 1;
+    if (depth === 0) return html.slice(start, tags.lastIndex);
+  }
+  return "";
+}
+
+const SUBMENU_TRIGGER = /<button[^>]*data-slot="menu-submenu-trigger"[^>]*>[\s\S]*?<\/button>/g;
+
+function showcasePopup(html: string): string {
+  return divOf(html, `id="${attrOf(html, "commandfor", 'data-slot="menu-trigger"')}"`);
+}
+
 describe("the showcase nav entry", () => {
   it("leads the bar with the Forge Showcase menu, and the production bar carries no Logs entry", async () => {
     const labels = barLabels(await (await app.request("/", {}, MINIMUM_ENV)).text());
@@ -78,14 +97,11 @@ describe("the showcase nav entry", () => {
     expect(labels.filter((label) => label === "Logs")).toEqual([]);
   });
 
-  it("nests one UI submenu inside the Forge Showcase menu", async () => {
+  it("nests UI then Render submenus inside the Forge Showcase menu", async () => {
     const text = await (await app.request("/", {}, MINIMUM_ENV)).text();
-    const showcase = attrOf(text, "commandfor", 'data-slot="menu-trigger"');
-    const popup = elementOf(text, "div", `id="${showcase}"`);
-    const submenu = elementOf(popup, "button", 'data-slot="menu-submenu-trigger"');
+    const triggers = [...showcasePopup(text).matchAll(SUBMENU_TRIGGER)].map(([button]) => innerOf(elementOf(button, "span")));
 
-    expect(innerOf(elementOf(submenu, "span"))).toBe("UI");
-    expect(popup.split('data-slot="menu-submenu-trigger"').length).toBe(2);
+    expect(triggers).toEqual(["UI", "Render"]);
   });
 
   it("offers Components and Theme customiser under UI, resolving to the catalog and the customiser", async () => {
@@ -103,5 +119,22 @@ describe("the showcase nav entry", () => {
     // Once in the menu popup and once in its collapsed disclosure twin.
     expect(text.split('href="/showcase/ui"').length).toBe(3);
     expect(text.split('href="/showcase/ui/theme"').length).toBe(3);
+  });
+
+  it("offers Markdown then the PDF invoice under Render, resolving to /showcase/markdown and /showcase/pdf", async () => {
+    const text = await (await app.request("/", {}, MINIMUM_ENV)).text();
+    const render = [...showcasePopup(text).matchAll(SUBMENU_TRIGGER)].find(([button]) => innerOf(elementOf(button, "span")) === "Render");
+    const submenu = divOf(text, `id="${attrOf(render?.[0] ?? "", "commandfor")}"`);
+    const items = [...submenu.matchAll(/<a [^>]*data-slot="menu-link-item"[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map(([, href, label]) => ({
+      href,
+      label,
+    }));
+
+    expect(items).toEqual([
+      { href: "/showcase/markdown", label: "Markdown" },
+      { href: "/showcase/pdf", label: "PDF invoice" },
+    ]);
+    // Once in the menu popup and once in its collapsed disclosure twin.
+    expect(text.split('href="/showcase/markdown"').length).toBe(3);
   });
 });

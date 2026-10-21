@@ -1,11 +1,8 @@
-/** @jsxRuntime automatic */
-/** @jsxImportSource @y-core/forge/render/jsx */
-
 import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
 import type { NavDefinition, NavLink, NavSectionItem } from "@y-core/forge/ui/chrome";
 
-import type { AppEnv, NavState } from "../app/types";
 import { routes } from "../routes";
+import type { AppEnv, NavState } from "./types";
 
 /** Resolves what one contributor's entries show this request's viewer. @public */
 export type NavStateResolver = (c: ForgeAppContext<AppEnv>) => Promise<NavState>;
@@ -35,6 +32,8 @@ function refuseMenuLabel(items: readonly NavSectionItem[]): void {
       throw new Error(`nav: a nav entry may not be labelled "${item.label}".`);
     }
     if ("items" in item) refuseMenuLabel(item.items);
+    if ("group" in item) refuseMenuLabel(item.group);
+    if ("groups" in item) refuseMenuLabel(item.groups);
   }
 }
 

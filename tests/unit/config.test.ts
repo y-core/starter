@@ -62,6 +62,28 @@ describe("configStore — SITE_ORIGIN from the environment", () => {
   });
 });
 
+describe('configStore — site.indexable admits only the exact string "true"', () => {
+  it("is false when SITE_INDEXABLE is absent", () => {
+    expect(configStore.get({ ...COMPLETE_ENV }).site.indexable).toBe(false);
+  });
+
+  it('is true for "true"', () => {
+    expect(configStore.get({ ...COMPLETE_ENV, SITE_INDEXABLE: "true" }).site.indexable).toBe(true);
+  });
+
+  it('is false for "1"', () => {
+    expect(configStore.get({ ...COMPLETE_ENV, SITE_INDEXABLE: "1" }).site.indexable).toBe(false);
+  });
+
+  it('is false for "TRUE"', () => {
+    expect(configStore.get({ ...COMPLETE_ENV, SITE_INDEXABLE: "TRUE" }).site.indexable).toBe(false);
+  });
+
+  it('is false for "yes"', () => {
+    expect(configStore.get({ ...COMPLETE_ENV, SITE_INDEXABLE: "yes" }).site.indexable).toBe(false);
+  });
+});
+
 describe("securityHeaders — the request-independent set every _headers rule carries", () => {
   const headers = new Map(assetSecurityHeaders(securityHeaders));
 

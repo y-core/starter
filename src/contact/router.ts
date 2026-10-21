@@ -1,10 +1,10 @@
 import type { Forge } from "@y-core/forge/app";
 import { createController } from "@y-core/forge/router";
 
+import type { PrimaryNav } from "../app/nav";
 import type { AppEnv } from "../app/types";
 import type { HomeSlots } from "../controllers/home";
 import { routes } from "../routes";
-import type { PrimaryNav } from "../views/nav";
 import { renderContactSection } from "./controllers/section";
 import { createContactController } from "./controllers/submit";
 import { content } from "./model/contact.content";

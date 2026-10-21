@@ -12,8 +12,8 @@ import {
 import { createController } from "@y-core/forge/router";
 
 import { resolveCsrfRing } from "../app/config";
+import type { PrimaryNav } from "../app/nav";
 import type { AppEnv } from "../app/types";
-import type { PrimaryNav } from "../views/nav";
 import { authWebOptions, authWebPaths } from "./app/auth";
 import { accountController } from "./controllers/account";
 import { emailChangeConfirmController } from "./controllers/actions/email-change-confirm";

@@ -70,7 +70,7 @@ and a copy that keeps no feature arrives without `config/features.ts` too.
 
 ```sh
 bun run verify          # the gate — every step must pass
-bun run verify --full   # the release gate — adds the workerd, browser and (with db) database rows
+bun run verify:full     # the release gate — adds the workerd, browser and (with db) database rows
 bun run verify --list   # print the steps of the selected mode, run none
 bun run fix             # auto-fix what the gate can fix, then re-run it
 bun run test            # the unit and seam suites, which need nothing started
@@ -133,6 +133,25 @@ satisfy; a deployed Worker refuses every submission made with them. They are saf
 reach production.
 <!-- feature:turnstile:end -->
 
+<!-- feature:uploads:begin -->
+`SIGNED_URL_KEY_RING` signs the download links the uploads page hands out. Production needs its own:
+
+```sh
+openssl rand -hex 32 | wrangler secret put SIGNED_URL_KEY_RING
+```
+
+It is a key ring, newest first, so rotation is prepending a secret. A link lives 15 minutes: drop the old secret 15 minutes after the deploy
+that demoted it, and drop a leaked one at once.
+
+`bun run cf:sync` creates the `forge-starter-uploads` bucket by name. Nothing in the Worker deletes an upload, so give the bucket a lifecycle
+rule that expires `uploads/` after a day:
+
+```sh
+wrangler r2 bucket lifecycle add forge-starter-uploads expire-uploads uploads/ --expire-days 1
+```
+
+<!-- feature:uploads:end -->
+
 <!-- feature:auth:begin -->
 
 ## Claiming the first administrator
@@ -146,9 +165,25 @@ A fresh deployment has no administrator, and the first one claims the role from 
 The claim is offered only while no administrator exists; every later one is promoted from the Users page. Signing in or out clears an approval, so
 present the code after signing in, not before. The flow is forge's: its `AUTH_FLOWS.md` §6.
 <!-- feature:auth:end -->
-<!-- feature:db:begin -->
 
 ## Deploying
+
+**The zone allow-list applies once the Worker has a route on a zone**: `routes` in `wrangler.jsonc`, with `exposure: "unroutable"` relaxed in
+`config/steps.ts` in the same commit, and `SITE_ORIGIN` in `src/app/config.ts` set to that origin. Until then nothing runs it and nothing fails
+without it. `config/site.ts` derives the allowed paths from every route map, and the credentials go in the shell, never in `.dev.vars`:
+
+```sh
+export CLOUDFLARE_ZONE_ID=… CLOUDFLARE_API_TOKEN=…
+bun run cf:zone:status   # compare the zone's rules with config/site.ts, change nothing
+bun run cf:zone:sync     # write them
+```
+
+**Sync the zone, then push, then deploy.** Allowing a route early is harmless; deploying a route the zone does not allow challenges every real
+visitor. `--commit` replaces the phase's whole rule list, so a rule added in the dashboard does not survive it. The token needs
+`Zone → Zone WAF: Edit` and `Zone → Zone: Read`; if both phases fail with code 10000, the missing one is `Account → Account Rulesets: Edit`. The
+rest is forge's `src/tooling/cf/README.md`, section "Reconciling zone rules".
+
+<!-- feature:db:begin -->
 
 **Create the database before the first deploy.** `forge cf sync` holds the account to `wrangler.jsonc`:
 

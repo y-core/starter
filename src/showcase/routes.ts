@@ -8,6 +8,8 @@ export const showcaseRouteMap = route({
   htmx: get("/showcase/ui/htmx"),
   chrome: get("/showcase/ui/chrome"),
   theme: get("/showcase/ui/theme"),
+  markdown: get("/showcase/markdown"),
+  pdf: get("/showcase/pdf"),
   api: {
     preview: get("/showcase/ui/api/preview"),
     validate: get("/showcase/ui/api/validate"),
@@ -17,5 +19,6 @@ export const showcaseRouteMap = route({
     toast: get("/showcase/ui/api/toast"),
     avatar: get("/showcase/ui/api/avatar"),
     turnstileVerify: post("/showcase/ui/api/turnstile-verify"),
+    markdownPreview: post("/showcase/markdown/preview"),
   },
 });

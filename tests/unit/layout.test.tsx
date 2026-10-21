@@ -5,8 +5,8 @@ import { describe, expect, it } from "bun:test";
 
 import { elementOf, render } from "@y-core/forge/testing";
 
+import { createPrimaryNav, type PrimaryNav } from "../../src/app/nav";
 import { Layout } from "../../src/views/layout";
-import { createPrimaryNav, type PrimaryNav } from "../../src/views/nav";
 
 const CTX = { nonce: "n", nav: { activeFilters: [], slots: {} } };
 

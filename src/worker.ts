@@ -5,6 +5,7 @@ import { devWiring } from "#app/dev-wiring";
 
 import { configStore, securityHeaders } from "./app/config";
 import { type MiddlewareContribution, registerMiddleware } from "./app/middleware";
+import { createPrimaryNav } from "./app/nav";
 import { createAppShell } from "./app/shell";
 import type { AppEnv } from "./app/types";
 import { createAuthApproval, createAuthMiddleware, purgeAuthStores, registerAuth } from "./auth/mod"; /* feature:auth */
@@ -16,7 +17,7 @@ import { createDatabaseMiddleware, registerDatabase } from "./db/mod"; /* featur
 import { createRateLimitMiddleware } from "./rate-limit/mod"; /* feature:rate-limit */
 import { registerRoutes } from "./router";
 import { registerShowcase } from "./showcase/mod"; /* feature:showcase */
-import { createPrimaryNav } from "./views/nav";
+import { createUploadsMiddleware, registerUploads } from "./uploads/mod"; /* feature:uploads */
 
 /** Builds the Forge app against the given CSP, widened by whatever `#app/dev-wiring` resolves to. */
 export function createWorker(security: SecurityHeadersOptions) {
@@ -28,12 +29,14 @@ export function createWorker(security: SecurityHeadersOptions) {
   const middleware: MiddlewareContribution[] = [];
   middleware.push(createDatabaseMiddleware()); /* feature:db */
   middleware.push(createRateLimitMiddleware()); /* feature:rate-limit */
+  middleware.push(createUploadsMiddleware()); /* feature:uploads */
   middleware.push(createAuthMiddleware(approval, devWiring.notifier)); /* feature:auth */
   registerMiddleware(app, mergeSecurityHeaders(security, devWiring.csp), middleware);
   registerRoutes(app, home, health);
   registerDatabase(health); /* feature:db */
   registerShowcase(app, primaryNav); /* feature:showcase */
   registerContact(app, primaryNav, home); /* feature:contact */
+  registerUploads(app, primaryNav); /* feature:uploads */
   registerAuth(app, primaryNav, approval); /* feature:auth */
   devWiring.mount?.(app, primaryNav);
   applyAssets(app);

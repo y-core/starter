@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// Playwright logs its own refusal when a blocked page registers a worker, and the "nothing is reported" case counts console warnings.
+test.use({ serviceWorkers: "allow" });
+
 const LAZY_PANEL = "[data-ref='lazy-demo']";
 const LAZY_STATUS = "[data-ref='lazy-status']";
 

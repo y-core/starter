@@ -8,9 +8,10 @@ import { ok } from "@y-core/forge/result";
 import { createKVSessionStorage, createSignedCookie } from "@y-core/forge/session";
 import { createD1Client } from "@y-core/forge/storage/db";
 import { attrOf, attrsOf, collectExecutionContext, elementOf, fakeAuthD1, fakeKV, innerOf, mintTestCsrfToken } from "@y-core/forge/testing";
+import { totpCodes } from "@y-core/forge/testing/totp";
 
 import type { StepUpFactor } from "../../../src/auth/app/types";
-import { authPageRouteMap } from "../../../src/auth/routes";
+import { accountRouteMap, authPageRouteMap } from "../../../src/auth/routes";
 import { app } from "../../../src/worker";
 import { ADMIN_APPROVAL_CODE, AUTH_KEY_RING, CONFIG_ENV, CSRF_SECRET, SESSION_SECRET, TURNSTILE_TESTING_ENV } from "../../env";
 import { sqliteD1 } from "./sqlite-d1";
@@ -33,6 +34,7 @@ const MOVED = "Your email address has been changed. Sign in again to continue.";
 const FORWARDED = `Check ${NEW_EMAIL} for the last link, and open it to finish the change.`;
 const UNAVAILABLE = "Something went wrong on our side. Try the link again in a few minutes.";
 const REFUSED = "That confirmation link is no longer valid. Request the change again from your account.";
+const UNRECOGNISED = "That did not match. Ask for a new code and try again.";
 
 /** Every lowercase discriminant of `AuthSigninReason`, `AuthEmailChangeReason` and `AuthStoreError` a body must never echo. */
 const REASON_WORDS = [
@@ -160,15 +162,20 @@ function authEnv(state: AuthState = {}) {
 // `claimFirstAdmin` puts its whole guard inside the writing statement — `WHERE id = ? AND <no admin
 // yet>` — which `fakeAuthD1`, reporting nothing written, can only ever refuse.
 /** The env of a settled, non-admin account on a real SQLite database carrying this app's migration. */
-async function claimEnv(verified = true) {
+function claimEnv(verified = true) {
+  return sqliteEnv(SETTLED, verified);
+}
+
+/** The env of a non-admin account holding `factors`, confirmed, on a real SQLite database carrying this app's migration. */
+async function sqliteEnv(factors: readonly StepUpFactor[], verified = true, email = USER_EMAIL) {
   const db = sqliteD1();
   const hex = USER_ID.replaceAll("-", "");
   const now = Date.now();
   await db.exec(
     `INSERT INTO auth_users (id, email, email_key, email_verified_at, is_admin, created_at, updated_at)
-     VALUES (unhex('${hex}'), '${USER_EMAIL}', '${USER_EMAIL}', ${verified ? now : "NULL"}, 0, ${now}, ${now})`,
+     VALUES (unhex('${hex}'), '${email}', '${email}', ${verified ? now : "NULL"}, 0, ${now}, ${now})`,
   );
-  for (const [index, kind] of SETTLED.entries()) {
+  for (const [index, kind] of factors.entries()) {
     await db.exec(
       `INSERT INTO auth_factors (id, user_id, kind, confirmed_at, created_at, updated_at)
        VALUES (unhex('${index.toString(16).padStart(32, "0")}'), unhex('${hex}'), '${kind}', ${now}, ${now}, ${now})`,
@@ -412,6 +419,180 @@ describe("the second-factor configuration this app ships", () => {
     const res = await app.request("/auth/enrol/totp", { headers: { cookie } }, env);
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe(authPageRouteMap.account.href());
+  });
+});
+
+describe("the authenticator-app factor", () => {
+  const ENROL_PATH = "/auth/enrol/totp";
+  const VERIFY_PATH = "/auth/verify";
+  // `+` reaches the URI's label percent-encoded, and the label sits beside the `&` separators the page escapes.
+  const TOTP_EMAIL = "ada+totp@example.com";
+  const ENROL_REFUSAL = "That code did not match. Enter the code your app shows now.";
+  const STEP_UP_REFUSAL = `<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty opacity-90">${UNRECOGNISED}</div>`;
+
+  /** An account that has confirmed no second factor, and so owes the mandatory one, signed in without a step-up. */
+  async function owing() {
+    const fixture = await sqliteEnv([], true, TOTP_EMAIL);
+    return { ...fixture, ...(await signedIn(fixture.kv)) };
+  }
+
+  /** The text of escaped markup, as a browser shows it and an authenticator app reads it. */
+  function unescaped(html: string): string {
+    return html.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");
+  }
+
+  /** The enrolment form `cookie` is served, and the `otpauth://` URI the page shows beside it. */
+  async function enrolmentPage(env: Env, cookie: string): Promise<{ form: string; uri: string }> {
+    const html = await (await app.request(ENROL_PATH, { headers: { ...CALLER, cookie } }, env)).text();
+    return { form: elementOf(html, "form", `action="${ENROL_PATH}"`), uri: unescaped(innerOf(refOf(html, "code", "totp-uri"))) };
+  }
+
+  function enrol(env: Env, cookie: string, form: string, code: string): Promise<Response> {
+    return post(ENROL_PATH, env, cookie, attrOf(form, "value", 'data-slot="form-csrf"'), formBody(form, { code }));
+  }
+
+  async function stepUp(env: Env, cookie: string, id: string, code: string): Promise<Response> {
+    const token = await mintTestCsrfToken(CSRF_SECRET, VERIFY_PATH, { subject: id });
+    return post(VERIFY_PATH, env, cookie, token, challenged({ code }, solve(CHALLENGE.verify)));
+  }
+
+  /** `code` with its last digit moved on by one, so it is the right width and certainly not what the app shows. */
+  function mistyped(code: string): string {
+    return `${code.slice(0, -1)}${(Number(code.at(-1)) + 1) % 10}`;
+  }
+
+  /** Whether each authenticator-app row the account holds is confirmed. */
+  function confirmations(db: ReturnType<typeof sqliteD1>): boolean[] {
+    return db
+      .rows<{ confirmed_at: number | null }>("SELECT confirmed_at FROM auth_factors WHERE kind = 'totp-app'")
+      .map((row) => row.confirmed_at !== null);
+  }
+
+  function account(env: Env, cookie: string): Promise<Response> {
+    return app.request(authPageRouteMap.account.href(), { headers: { cookie } }, env);
+  }
+
+  /** An account that enrolled its app with the code one step back, and has not yet stepped up with it. */
+  async function enrolled() {
+    const fixture = await owing();
+    const { form, uri } = await enrolmentPage(fixture.env, fixture.cookie);
+    const codes = await totpCodes(uri, Date.now());
+    const res = await enrol(fixture.env, fixture.cookie, form, codes.previous);
+    expect(res.status).toBe(303);
+    return { ...fixture, uri, codes };
+  }
+
+  it("sends a signed-in visitor who has enrolled no app from the account page to the enrolment page", async () => {
+    const { env, cookie, db } = await owing();
+    const res = await account(env, cookie);
+    db.close();
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(ENROL_PATH);
+  });
+
+  it("shows a setup link naming the account, which an authenticator app can read once the page's escaping is undone", async () => {
+    const { env, cookie, db } = await owing();
+    const { uri } = await enrolmentPage(env, cookie);
+    db.close();
+    const parsed = new URL(uri);
+
+    expect(parsed.protocol).toBe("otpauth:");
+    expect(decodeURIComponent(parsed.pathname)).toBe(`/${parsed.searchParams.get("issuer")}:${TOTP_EMAIL}`);
+    expect(parsed.searchParams.get("secret")).toMatch(/^[A-Z2-7]+=*$/);
+  });
+
+  it("confirms the enrolment for the code the app showed one step back, and sends the visitor on to step up", async () => {
+    const { env, cookie, db } = await owing();
+    const { form, uri } = await enrolmentPage(env, cookie);
+    const res = await enrol(env, cookie, form, (await totpCodes(uri, Date.now())).previous);
+    const confirmed = confirmations(db);
+    db.close();
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(VERIFY_PATH);
+    expect(confirmed).toEqual([true]);
+  });
+
+  it("refuses a mistyped enrolment code with 422 and the field error, leaving the enrolment unconfirmed", async () => {
+    const { env, cookie, db } = await owing();
+    const { form, uri } = await enrolmentPage(env, cookie);
+    const res = await enrol(env, cookie, form, mistyped((await totpCodes(uri, Date.now())).current));
+    const html = await res.text();
+    const confirmed = confirmations(db);
+    db.close();
+
+    expect(res.status).toBe(422);
+    expect(elementOf(html, "p", 'data-slot="field-error"')).toBe(fieldRefusal(ENROL_REFUSAL, "code"));
+    expect(confirmed).toEqual([false]);
+  });
+
+  it("refuses an enrolment code three steps old with 422 and the field error, leaving the enrolment unconfirmed", async () => {
+    const { env, cookie, db } = await owing();
+    const { form, uri } = await enrolmentPage(env, cookie);
+    const res = await enrol(env, cookie, form, (await totpCodes(uri, Date.now() - 90_000)).current);
+    const html = await res.text();
+    const confirmed = confirmations(db);
+    db.close();
+
+    expect(res.status).toBe(422);
+    expect(elementOf(html, "p", 'data-slot="field-error"')).toBe(fieldRefusal(ENROL_REFUSAL, "code"));
+    expect(confirmed).toEqual([false]);
+  });
+
+  it("steps up for the code the app shows now, sending a visitor with no recovery codes to make some, and opens the account page", async () => {
+    const { env, cookie, id, db, codes } = await enrolled();
+    const before = await account(env, cookie);
+    const res = await stepUp(env, cookie, id, codes.current);
+    const after = await account(env, cookie);
+    const html = await after.text();
+    db.close();
+
+    expect(before.status).toBe(303);
+    expect(before.headers.get("location")).toBe(VERIFY_PATH);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(accountRouteMap.recoveryCodes.href());
+    expect(after.status).toBe(200);
+    expect(headingOf(html)).toBe('<h1 class="text-xl">Your account</h1>');
+  });
+
+  it("refuses a step-up replaying the code the enrolment spent, with 422 and the redacted alert, and the account page stays shut", async () => {
+    const { env, cookie, id, db, codes } = await enrolled();
+    const res = await stepUp(env, cookie, id, codes.previous);
+    const html = await res.text();
+    const after = await account(env, cookie);
+    db.close();
+
+    expect(res.status).toBe(422);
+    expect(alertDescriptionOf(html)).toBe(STEP_UP_REFUSAL);
+    expect(after.status).toBe(303);
+    expect(after.headers.get("location")).toBe(VERIFY_PATH);
+  });
+
+  it("refuses a mistyped step-up code with 422 and the redacted alert, and the account page stays shut", async () => {
+    const { env, cookie, id, db, codes } = await enrolled();
+    const res = await stepUp(env, cookie, id, mistyped(codes.current));
+    const html = await res.text();
+    const after = await account(env, cookie);
+    db.close();
+
+    expect(res.status).toBe(422);
+    expect(alertDescriptionOf(html)).toBe(STEP_UP_REFUSAL);
+    expect(after.status).toBe(303);
+    expect(after.headers.get("location")).toBe(VERIFY_PATH);
+  });
+
+  it("refuses a step-up code three steps old with 422 and the redacted alert, and the account page stays shut", async () => {
+    const { env, cookie, id, db, uri } = await enrolled();
+    const res = await stepUp(env, cookie, id, (await totpCodes(uri, Date.now() - 90_000)).current);
+    const html = await res.text();
+    const after = await account(env, cookie);
+    db.close();
+
+    expect(res.status).toBe(422);
+    expect(alertDescriptionOf(html)).toBe(STEP_UP_REFUSAL);
+    expect(after.status).toBe(303);
+    expect(after.headers.get("location")).toBe(VERIFY_PATH);
   });
 });
 
@@ -971,7 +1152,7 @@ describe("the Turnstile challenge on the anonymous auth forms and the approval p
 
     expect(res.status).toBe(422);
     expect(alertDescriptionOf(html)).toBe(
-      '<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty opacity-90">That did not match. Ask for a new code and try again.</div>',
+      `<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty opacity-90">${UNRECOGNISED}</div>`,
     );
   });
 

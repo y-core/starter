@@ -756,8 +756,6 @@ describe("POST /api/contact — email delivery failure", () => {
     expect(logged.some((line) => line.includes('"body":"[redacted]"'))).toBe(true);
   });
 
-  // Forge's default set covers neither `name` nor `message`, and this app adds no stem for them
-  // because it writes neither into a record — so absence is what holds the claim, not redaction.
   it("puts none of the submitted name, phone or message on either channel (BOUNDARIES §4a)", async () => {
     const refused = await rejectedDelivery();
     const accepted = await acceptedDelivery();

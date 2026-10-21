@@ -61,3 +61,12 @@ SESSION_SECRET=your-64-char-hex-session-secret
 # Generate with: openssl rand -hex 32
 ADMIN_APPROVAL_CODE=your-64-char-hex-admin-approval-code
 # feature:auth:end
+
+# feature:uploads:begin
+# Signed download links — the key ring that signs each `/uploads/file` link, comma-joined lowercase hex
+# secrets, newest first, each >= 64 chars. Rotation is prepending a secret; a link lives 15 minutes, so
+# drop the old one 15 minutes after the deploy that demoted it, or at once if it leaked.
+# Generate with: openssl rand -hex 32
+# forge:ring
+SIGNED_URL_KEY_RING=your-64-char-hex-signed-url-secret
+# feature:uploads:end

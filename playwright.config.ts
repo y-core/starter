@@ -10,6 +10,7 @@ const BROWSER_USE = {
   ...devices["Desktop Chrome"],
   baseURL: LOOPBACK,
   ignoreHTTPSErrors: true,
+  serviceWorkers: "block" as const,
   proxy: egressProxy(),
   // `--no-sandbox`: this container grants no user namespaces, and the pages are this repository's own on loopback.
   launchOptions: { executablePath: resolveChromiumPath(), args: ["--no-sandbox", "--ignore-certificate-errors"] },

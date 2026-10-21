@@ -1,6 +1,6 @@
 import { applyMiddlewareChain, type Forge, type MiddlewareGuardGroup } from "@y-core/forge/app";
 import { type BindingSpec, bindingSetSchema, getAppContext, type Middleware } from "@y-core/forge/context";
-import { consoleChannel, kvLogChannel } from "@y-core/forge/logging";
+import { consoleChannel, defineLogRedaction, kvLogChannel } from "@y-core/forge/logging";
 import { cors, requestIdCtx, type SecurityHeadersOptions } from "@y-core/forge/security";
 
 import { configStore } from "./config";
@@ -20,6 +20,10 @@ const corsGuard: Middleware = (context, next) => {
   return cors({ origins: configStore.get(c.env).site.url.allowedOrigins })(context, next);
 };
 
+const LOG_REDACTION = defineLogRedaction({
+  also: ["name", "phone", "message", "code", "sentto", "recipient", "ipaddress", "clientip", "connectingip", "forwardedfor"],
+});
+
 /** The one session the contributions supply, refusing at startup when two each supply one. */
 function contributedSession(contributions: readonly MiddlewareContribution[]): Middleware | undefined {
   const sessions = contributions.flatMap((contribution) => (contribution.session === undefined ? [] : [contribution.session]));
@@ -35,10 +39,9 @@ export function registerMiddleware(app: Forge<AppEnv>, security: SecurityHeaders
     // distrust because the same code behind a bare proxy would let a caller forge them.
     trustCfHeaders: true,
     logging: {
-      // No `redact`: no handler here writes a submitted field into a record, so forge's default set is
-      // the whole policy.
       channels: (c) => (c.env.LOGS_KV ? [consoleChannel(), kvLogChannel(c.env.LOGS_KV)] : [consoleChannel()]),
       bindings: (c) => ({ requestId: requestIdCtx.getOptional(c) }),
+      redact: LOG_REDACTION,
     },
     securityHeaders: security,
     // The refusal this schema raises throws, which is why the builder runs it after the headers

@@ -4,8 +4,8 @@ import { createTestContext } from "@y-core/forge/testing";
 
 import { configStore } from "../../src/app/config";
 import { renderContext } from "../../src/app/context";
+import { createPrimaryNav } from "../../src/app/nav";
 import type { AppEnv } from "../../src/app/types";
-import { createPrimaryNav } from "../../src/views/nav";
 import { CONFIG_ENV } from "../env";
 
 const SITE_ORIGIN = "https://example.com";

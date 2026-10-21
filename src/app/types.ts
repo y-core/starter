@@ -5,8 +5,8 @@ import type { JSXNode } from "@y-core/forge/render/jsx";
 import type { SecurityHeadersOptions } from "@y-core/forge/security";
 import type { v } from "@y-core/forge/validation";
 
-import type { PrimaryNav } from "../views/nav";
 import type { AppConfigSchema } from "./config";
+import type { PrimaryNav } from "./nav";
 
 /** This deployment's validated configuration, as every handler and guard reads it. @public */
 export type AppConfig = v.InferOutput<typeof AppConfigSchema>;

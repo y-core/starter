@@ -69,7 +69,7 @@ import type { ShowcaseData, TurnstileDemoOptions } from "../model/types";
 import { showcaseRouteMap } from "../routes";
 import { ChromeDemos } from "./chrome-demos";
 import { ControlsDemos } from "./controls-demos";
-import { FlashSection, LazySection } from "./extra-demos";
+import { FlashSection, LazySection, NavDrawerSection, RovingFocusSection } from "./extra-demos";
 import { DependentSection, PaginateSection, PreviewSection, SearchSection, ToastSection, ValidateSection } from "./sections";
 import { TurnstileDemos } from "./turnstile-demo";
 import type { CatalogAlternative, ShowcasePage } from "./types";
@@ -159,6 +159,8 @@ export const SECTIONS: { id: string; label: string; group: ShowcaseGroup; page: 
   { id: "chrome-toolbar", label: "Chrome Toolbar", group: "Chrome", page: "chrome" },
   { id: "flash", label: "Flash", group: "Feedback", page: "htmx" },
   { id: "lazy", label: "Lazy", group: "Behaviour", page: "runtime" },
+  { id: "roving-focus", label: "Roving focus", group: "Behaviour", page: "runtime" },
+  { id: "nav-drawer", label: "Nav drawer", group: "Behaviour", page: "runtime" },
 ];
 
 export const SHOWCASE_PAGES: Record<ShowcasePage, { label: string; needs: string }> = {
@@ -2028,6 +2030,8 @@ const RuntimeBody: FC<PageBodyProps> = () => (
     <ControlsDemos />
     <ResumableSection />
     <LazySection />
+    <RovingFocusSection />
+    <NavDrawerSection />
   </div>
 );
 

@@ -342,6 +342,16 @@ second copy drifts silently, and this repository has already paid that cost once
   be absent.
 
 <!-- feature:rate-limit:end -->
+<!-- feature:uploads:begin -->
+
+- **`src/uploads/`**: the upload page, its form endpoint and the signed download over the `UPLOADS`
+  bucket; it contributes a bar link, the bucket check on its two bucket routes, and its config entry
+  to `src/app/config.ts` by an `Object.assign` statement. Every object key is server-generated, and an
+  object is served only as an attachment through an expiring signed link. `src/uploads/client`, which
+  announces the upload's outcome, is in `ssrBoundary.clientDirs` beside `src/client`. It requires the
+  rate-limit and turnstile slices.
+
+<!-- feature:uploads:end -->
 ---
 
 ## Growth Rules

@@ -859,4 +859,18 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     where: "LazySection",
     axes: [{ axis: "anchor", value: "data-ref", marker: { kind: "pattern", source: 'data-scope="show-lazy"' } }],
   },
+  {
+    name: "RovingFocus",
+    barrel: "extra",
+    section: "roving-focus",
+    where: "RovingFocusSection",
+    axes: [{ axis: "scope", value: "roving", marker: { kind: "pattern", source: 'data-scope="show-roving-focus"' } }],
+  },
+  {
+    name: "NavDrawer",
+    barrel: "extra",
+    section: "nav-drawer",
+    where: "NavDrawerSection",
+    axes: [{ axis: "scope", value: "drawer", marker: { kind: "pattern", source: 'data-scope="show-nav-drawer"' } }],
+  },
 ];

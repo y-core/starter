@@ -1,7 +1,7 @@
 import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
 import { getNonce } from "@y-core/forge/security";
 
-import type { PrimaryNav } from "../views/nav";
+import type { PrimaryNav } from "./nav";
 import type { AppConfig, AppEnv, NavState, RenderContext } from "./types";
 
 /** Runs every contributed nav resolver for this request and merges what they show: filters concatenated, slots merged. */

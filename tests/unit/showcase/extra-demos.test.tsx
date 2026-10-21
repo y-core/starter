@@ -70,3 +70,104 @@ describe("LazySection", () => {
     expect([occurrences(body, LAZY_DEMO_PENDING), occurrences(body, LAZY_DEMO_LOADED)]).toEqual([1, 0]);
   });
 });
+
+const ROVING_LABELS = ["Inbox", "Drafts", "Sent", "Archive", "Spam", "Trash"];
+
+const buttonsOf = (html: string) =>
+  [...html.matchAll(/(<button[^>]*>)([^<]*)<\/button>/g)].map((match) => ({ tag: match[1] ?? "", label: match[2] ?? "" }));
+
+const hasBareAttr = (tag: string, name: string) => new RegExp(`\\s${name}(?=[\\s>])`).test(tag);
+
+const labelsWhere = (html: string, predicate: (tag: string) => boolean) =>
+  buttonsOf(html)
+    .filter((button) => predicate(button.tag))
+    .map((button) => button.label);
+
+describe("RovingFocusSection", () => {
+  it("stamps the roving-focus scope once, and nowhere else on the runtime page", async () => {
+    const out = await page("runtime");
+    const body = await bodyOf("runtime", "roving-focus");
+    expect([occurrences(body, 'data-scope="show-roving-focus"'), occurrences(out, 'data-scope="show-roving-focus"')]).toEqual([1, 1]);
+  });
+
+  it("names the group as a vertical toolbar, so arrow keys are announced along the axis that moves", async () => {
+    const body = await bodyOf("runtime", "roving-focus");
+    const group = body.match(/<div[^>]*role="toolbar"[^>]*>/)?.[0] ?? "";
+    expect([attrOf(group, "role"), attrOf(group, "aria-orientation"), attrOf(group, "aria-label")]).toEqual([
+      "toolbar",
+      "vertical",
+      "Mail folders",
+    ]);
+  });
+
+  it("renders every folder as a ring item, in order", async () => {
+    const body = await bodyOf("runtime", "roving-focus");
+    expect(buttonsOf(body).map((button) => button.label)).toEqual(ROVING_LABELS);
+    expect(labelsWhere(body, (tag) => hasBareAttr(tag, "data-roving-item"))).toEqual(ROVING_LABELS);
+  });
+
+  it("marks exactly one initial tab stop, on Drafts", async () => {
+    const body = await bodyOf("runtime", "roving-focus");
+    expect(occurrences(body, "data-composite-item-active")).toBe(1);
+    expect(labelsWhere(body, (tag) => hasBareAttr(tag, "data-composite-item-active"))).toEqual(["Drafts"]);
+  });
+
+  it("disables only Sent natively and only Archive through aria-disabled", async () => {
+    const body = await bodyOf("runtime", "roving-focus");
+    expect(labelsWhere(body, (tag) => hasBareAttr(tag, "disabled"))).toEqual(["Sent"]);
+    expect(labelsWhere(body, (tag) => attrOf(tag, "aria-disabled") !== null)).toEqual(["Archive"]);
+    expect(labelsWhere(body, (tag) => attrOf(tag, "aria-disabled") === "true")).toEqual(["Archive"]);
+  });
+
+  it("leaves tabindex to the controller rather than rendering one on any item", async () => {
+    const body = await bodyOf("runtime", "roving-focus");
+    expect(labelsWhere(body, (tag) => /\stabindex=/i.test(tag))).toEqual([]);
+  });
+});
+
+describe("NavDrawerSection", () => {
+  const drawerOf = async () => {
+    const body = await bodyOf("runtime", "nav-drawer");
+    const start = body.indexOf("<details");
+    return body.slice(start, body.indexOf("</details>", start) + "</details>".length);
+  };
+
+  it("renders one closed disclosure as the drawer anchor", async () => {
+    const body = await bodyOf("runtime", "nav-drawer");
+    const tags = [...body.matchAll(/<details[^>]*>/g)].map((match) => match[0]);
+    expect(tags.length).toBe(1);
+    expect(attrOf(tags[0] ?? "", "data-ref")).toBe("nav-drawer-demo");
+    expect(/\sopen(?=[\s>=])/.test(tags[0] ?? "")).toBe(false);
+  });
+
+  it("puts the summary first, then the backdrop, then the panel", async () => {
+    const drawer = await drawerOf();
+    const backdrop = drawer.match(/<div[^>]*data-on-click="closeDrawer"[^>]*>/)?.[0] ?? "";
+    const summaryAt = drawer.indexOf("<summary");
+    const backdropAt = drawer.indexOf(backdrop);
+    const panelAt = drawer.indexOf('data-slot="collapsible-content"');
+    expect([attrOf(backdrop, "aria-hidden"), attrOf(backdrop, "data-on-click")]).toEqual(["true", "closeDrawer"]);
+    expect([summaryAt > -1, backdropAt > summaryAt, panelAt > backdropAt]).toEqual([true, true, true]);
+  });
+
+  it("gives the panel a Close button wired to the close action", async () => {
+    const drawer = await drawerOf();
+    const panel = drawer.slice(drawer.indexOf('data-slot="collapsible-content"'));
+    expect(buttonsOf(panel).map((button) => [button.label, attrOf(button.tag, "data-on-click")])).toEqual([["Close", "closeDrawer"]]);
+  });
+
+  it("closes the drawer from every in-page link it holds", async () => {
+    const drawer = await drawerOf();
+    const panel = drawer.slice(drawer.indexOf('data-slot="collapsible-content"'));
+    const links = [...panel.matchAll(/<a[^>]*>/g)].map((match) => [attrOf(match[0], "href"), attrOf(match[0], "data-on-click")]);
+    expect(links).toEqual([
+      ["#roving-focus", "closeDrawer"],
+      ["#lazy", "closeDrawer"],
+    ]);
+  });
+
+  it("stamps the nav-drawer scope once on the runtime page and never on the interactive page", async () => {
+    const [runtime, interactive] = await Promise.all([page("runtime"), page("interactive")]);
+    expect([occurrences(runtime, 'data-scope="show-nav-drawer"'), occurrences(interactive, 'data-scope="show-nav-drawer"')]).toEqual([1, 0]);
+  });
+});

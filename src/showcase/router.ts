@@ -1,8 +1,8 @@
 import type { Forge } from "@y-core/forge/app";
 import { createController } from "@y-core/forge/router";
 
+import type { PrimaryNav } from "../app/nav";
 import type { AppEnv } from "../app/types";
-import type { PrimaryNav } from "../views/nav";
 import { avatarController } from "./controllers/avatar";
 import { createCatalogController } from "./controllers/catalog";
 import {
@@ -13,6 +13,8 @@ import {
   toastController,
   validateController,
 } from "./controllers/fragments";
+import { createMarkdownPreviewController, markdownController } from "./controllers/markdown";
+import { createInvoicePdfController } from "./controllers/pdf";
 import { themeController } from "./controllers/theme";
 import { createTurnstileVerifyController } from "./controllers/turnstile-verify";
 import { showcaseRouteMap } from "./routes";
@@ -30,6 +32,8 @@ export function registerShowcase(app: Forge<AppEnv>, primaryNav: PrimaryNav): vo
         turnstile: createCatalogController("turnstile"),
         chrome: createCatalogController("chrome"),
         theme: themeController,
+        markdown: markdownController,
+        pdf: createInvoicePdfController(),
       },
     }),
   );
@@ -45,6 +49,7 @@ export function registerShowcase(app: Forge<AppEnv>, primaryNav: PrimaryNav): vo
         toast: toastController,
         avatar: avatarController,
         turnstileVerify: createTurnstileVerifyController(),
+        markdownPreview: createMarkdownPreviewController(),
       },
     }),
   );
@@ -60,9 +65,21 @@ export function registerShowcase(app: Forge<AppEnv>, primaryNav: PrimaryNav): vo
               { label: "Theme customiser", href: "showcaseTheme" },
             ],
           },
+          {
+            label: "Render",
+            items: [
+              { label: "Markdown", href: "showcaseMarkdown" },
+              { label: "PDF invoice", href: "showcasePdf" },
+            ],
+          },
         ],
       },
     ],
-    hrefs: { showcase: showcaseRouteMap.index.href(), showcaseTheme: showcaseRouteMap.theme.href() },
+    hrefs: {
+      showcase: showcaseRouteMap.index.href(),
+      showcaseTheme: showcaseRouteMap.theme.href(),
+      showcaseMarkdown: showcaseRouteMap.markdown.href(),
+      showcasePdf: showcaseRouteMap.pdf.href(),
+    },
   });
 }

@@ -6,9 +6,9 @@ import { kvLogChannel } from "@y-core/forge/logging";
 import { loadLogViewer } from "@y-core/forge/logging/viewer";
 import { createController } from "@y-core/forge/router";
 
+import type { PrimaryNav } from "../app/nav";
 import type { AppConfig, AppEnv } from "../app/types";
 import { logsRoutes } from "../routes";
-import type { PrimaryNav } from "../views/nav";
 
 // Open to every request, because the route carries no auth guard and only `forge cf dev` builds mount it.
 /** The log viewer, whose loader returns a rendered `Response` for every path, so the view passes it straight through. */

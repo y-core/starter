@@ -35,6 +35,7 @@ const FORGE_THEME_FILES = [`${FORGE_CSS}/theme-neutral.css`, `${FORGE_CSS}/theme
 const CLIENT_DIRS: string[] = ["src/client"];
 CLIENT_DIRS.push("src/showcase/client"); /* feature:showcase */
 CLIENT_DIRS.push("src/contact/client"); /* feature:contact */
+CLIENT_DIRS.push("src/uploads/client"); /* feature:uploads */
 const SERVER_DIRS: string[] = ["src/app", "src/controllers", "src/views"];
 SERVER_DIRS.push("src/db"); /* feature:db */
 SERVER_DIRS.push("src/rate-limit"); /* feature:rate-limit */
@@ -42,9 +43,11 @@ SERVER_DIRS.push("src/showcase/controllers", "src/showcase/views"); /* feature:s
 SERVER_DIRS.push("src/contact/app", "src/contact/controllers", "src/contact/services", "src/contact/views"); /* feature:contact */
 SERVER_DIRS.push("src/email/app", "src/email/services"); /* feature:email */
 SERVER_DIRS.push("src/auth/app", "src/auth/controllers", "src/auth/services", "src/auth/views"); /* feature:auth */
+SERVER_DIRS.push("src/uploads/app", "src/uploads/controllers", "src/uploads/services", "src/uploads/views"); /* feature:uploads */
 const CROSSINGS = ["src/worker.ts", "src/app/config.ts"];
 CROSSINGS.push("src/client/main.ts"); /* feature:showcase */
 CROSSINGS.push("src/client/main.ts"); /* feature:contact */
+CROSSINGS.push("src/client/main.ts"); /* feature:uploads */
 CROSSINGS.push("src/dev-wiring.dev.ts"); /* feature:auth */
 const OPT_INS: Pick<CloudflareWorkerStepOptions, "importBoundary" | "features" | "db"> = {};
 if (existsSync(resolve(ROOT, "config/features.ts"))) {
