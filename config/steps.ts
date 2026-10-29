@@ -94,7 +94,7 @@ export const STEPS: readonly Step[] = [
       accepted: ACCEPTED,
     },
     warden: true,
-    browser: true,
+    browser: { engines: ["chromium", "firefox", "webkit"] },
     workerd: true,
     // `design.sources` stays defaulted to `["src/"]`: the top-level `sources` above names `tests/`,
     // whose specs hold deliberately self-conflicting class literals `validate-class-order` would fail.

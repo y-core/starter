@@ -1,20 +1,22 @@
 import { defineConfig, devices } from "@playwright/test";
-import { egressProxy, resolveChromiumPath } from "@y-core/forge/tooling/gate/chromium";
+
+if (!process.env.PW_TEST_CONNECT_WS_ENDPOINT) {
+  throw new Error("PW_TEST_CONNECT_WS_ENDPOINT is unset; set it to the Playwright container's ws:// URL");
+}
+const maxClients = Number(process.env.PLAYWRIGHT_SERVER_MAX_CLIENTS);
+if (!Number.isInteger(maxClients) || maxClients < 1) {
+  throw new Error("PLAYWRIGHT_SERVER_MAX_CLIENTS must be the Playwright container's --max-clients, a positive integer");
+}
 
 const PORT = 8788;
 const LOOPBACK = `https://127.0.0.1:${PORT}`;
 const BROWSER_STATE = ".wrangler/browser-state";
 const ORIGIN_SPEC = "origin.browser.ts";
 
-const BROWSER_USE = {
-  ...devices["Desktop Chrome"],
-  baseURL: LOOPBACK,
-  ignoreHTTPSErrors: true,
-  serviceWorkers: "block" as const,
-  proxy: egressProxy(),
-  // `--no-sandbox`: this container grants no user namespaces, and the pages are this repository's own on loopback.
-  launchOptions: { executablePath: resolveChromiumPath(), args: ["--no-sandbox", "--ignore-certificate-errors"] },
-};
+const SITE_USE = { baseURL: LOOPBACK, ignoreHTTPSErrors: true, serviceWorkers: "block" as const };
+
+// Never the default headless shell: a separate build that resolves no CSS anchor positioning, so a run against it tests a browser no reader has.
+const CHROMIUM_USE = { ...devices["Desktop Chrome"], channel: "chromium", ...SITE_USE };
 
 const SELECTED_PROJECTS = process.argv.filter((arg) => arg.startsWith("--project=")).map((arg) => arg.slice("--project=".length));
 const WORKERD_ONLY = SELECTED_PROJECTS.length > 0 && SELECTED_PROJECTS.every((name) => name === "workerd");
@@ -23,11 +25,14 @@ export default defineConfig({
   testDir: "./tests/browser",
   testMatch: "**/*.browser.ts",
   fullyParallel: true,
-  workers: 2,
+  // A worker past the server's client limit queues at connect rather than running.
+  workers: maxClients,
   reporter: "list",
   projects: [
-    { name: "origin", testMatch: ORIGIN_SPEC, use: BROWSER_USE },
-    { name: "chromium", testIgnore: ORIGIN_SPEC, dependencies: ["origin"], use: BROWSER_USE },
+    { name: "origin", testMatch: ORIGIN_SPEC, use: CHROMIUM_USE },
+    { name: "chromium", testIgnore: ORIGIN_SPEC, dependencies: ["origin"], use: CHROMIUM_USE },
+    { name: "firefox", testIgnore: ORIGIN_SPEC, dependencies: ["origin"], use: { ...devices["Desktop Firefox"], ...SITE_USE } },
+    { name: "webkit", testIgnore: ORIGIN_SPEC, dependencies: ["origin"], use: { ...devices["Desktop Safari"], ...SITE_USE } },
     { name: "workerd", testDir: "./tests/workerd", testMatch: "**/*.workerd.ts", fullyParallel: false },
   ],
   // Each workerd spec serves its own Worker through `serveWorker`, so a run of that project alone has no use for the shared dev server.

@@ -163,8 +163,22 @@ this fact" in place of the register.
 | `playwright` | Browser runner for the `browser` set |
 | `warden` | Governing-document index, agent sync, and the MCP server over both |
 
-A bare `bun run verify` is the `standard` tier, the run a task closes on. These flags are not
-findable from `package.json`:
+A bare `bun run verify` is the `standard` tier, the run a task closes on. Each moment of a task
+takes one run of it (`TESTING.md` §6e):
+
+| Loop | When | Command |
+| --- | --- | --- |
+| Write | each edit | `bun run verify:quality`, plus `bun test <file>` |
+| Task close | every task | `bun run verify` |
+| UI change | a task touching a UI path below | `bun run verify` and `bun run verify:full --only test:browser` |
+| Sign-off | a release or a merge to `main` | `bun run verify:full` |
+
+**The UI paths** are `src/**/views/`, `src/**/client/`, `src/**/controllers/`, `src/assets/`,
+`tests/browser/` and `playwright.config.ts`. A task touching any of them closes on `standard` plus
+the Chromium row, never on `standard` alone. While iterating on one spec,
+`playwright test --project=chromium <spec>` is the loop; it closes nothing.
+
+These flags are not findable from `package.json`:
 
 ```bash
 bun run verify --only lint     # one step, for the dev loop (any step label)
@@ -185,7 +199,8 @@ hand-written stub).
 
 `quality` is every static row, so it is the whole of the dev loop. `standard` adds what has to run
 something — `test:unit`, `test:seam`, `validate-comment-budget` and the `warden:*` rows — and `full`
-adds `test:browser` and `test:workerd`. `quality` also relaxes one tolerance:
+adds the browser set on each engine (`test:browser` for Chromium, `test:browser:firefox`,
+`test:browser:webkit`) and `test:workerd`. `quality` also relaxes one tolerance:
 `validate-asset-manifest` accepts a types-only `.forge/assets.ts` there and fails it under
 `standard` and `full`, because a manifest nothing has built is exactly what a run closing a task
 must catch.
