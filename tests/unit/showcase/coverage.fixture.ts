@@ -483,7 +483,7 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     section: "carousel",
     where: "CarouselSection",
     axes: [
-      { axis: "snap", value: "center", marker: { kind: "attr", name: "data-snap", value: "center" } },
+      { axis: "snap", value: "center", marker: { kind: "class", token: "snap-center" } },
       { axis: "child", value: "Dots", marker: { kind: "slot", token: "carousel-dots" } },
       {
         axis: "dots",
@@ -628,7 +628,11 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     axes: [
       { axis: "size", value: "sm", marker: { kind: "attr", name: "data-size", value: "sm" } },
       { axis: "size", value: "lg", marker: { kind: "attr", name: "data-size", value: "lg" } },
-      { axis: "zebra", value: "on", marker: { kind: "pattern", source: "\\[&amp;_tbody_tr:nth-child\\(even\\)\\]:bg-muted/40" } },
+      {
+        axis: "zebra",
+        value: "on",
+        marker: { kind: "pattern", source: "\\[&amp;_tbody_tr:nth-child\\(even\\):not\\(\\[data-selected\\],\\[data-tone\\]\\)\\]:bg-muted/40" },
+      },
       { axis: "pinRows", value: "on", marker: { kind: "pattern", source: "\\[&amp;_thead_th\\]:sticky" } },
       { axis: "row", value: "selected", marker: { kind: "attr", name: "data-selected", value: "" } },
       { axis: "caption", value: "present", marker: { kind: "slot", token: "table-caption" } },
@@ -782,11 +786,9 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     barrel: "chrome",
     section: "chrome-navbar",
     where: "ChromeNavbarSection",
-    // Navbar carries its placement in the pin classes rather than in a `data-` attribute, so the
-    // marker reads the one token unique to each placement.
     axes: [
-      { axis: "placement", value: "bottom", marker: { kind: "class", token: "md:bottom-0" } },
-      { axis: "placement", value: "right", marker: { kind: "class", token: "md:right-0" } },
+      { axis: "placement", value: "bottom", marker: { kind: "attr", name: "data-side", value: "bottom" } },
+      { axis: "placement", value: "right", marker: { kind: "attr", name: "data-side", value: "right" } },
       { axis: "item", value: "megamenu", marker: { kind: "slot", token: "navbar-megamenu" } },
       { axis: "item", value: "disclosure", marker: { kind: "slot", token: "navbar-disclosure" } },
     ],
@@ -807,10 +809,11 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     barrel: "chrome",
     section: "chrome-toolbar",
     where: "ChromeToolbarSection",
+    // A rail's flyout opens away from it, so its `data-side` names the edge opposite the placement.
     axes: [
-      { axis: "placement", value: "left", marker: { kind: "attr", name: "data-side", value: "left" } },
-      { axis: "placement", value: "right", marker: { kind: "attr", name: "data-side", value: "right" } },
-      { axis: "placement", value: "bottom", marker: { kind: "attr", name: "data-side", value: "bottom" } },
+      { axis: "placement", value: "left", marker: { kind: "attr", name: "data-side", value: "right" } },
+      { axis: "placement", value: "right", marker: { kind: "attr", name: "data-side", value: "left" } },
+      { axis: "placement", value: "bottom", marker: { kind: "attr", name: "data-side", value: "top" } },
       { axis: "flyout", value: "popover", marker: { kind: "slot", token: "toolbar-flyout" } },
     ],
   },

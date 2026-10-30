@@ -106,7 +106,7 @@ describe("the showcase nav entry", () => {
 
   it("offers Components and Theme customiser under UI, resolving to the catalog and the customiser", async () => {
     const text = await (await app.request("/", {}, MINIMUM_ENV)).text();
-    const ui = elementOf(text, "div", `id="${attrOf(text, "commandfor", 'data-slot="menu-submenu-trigger"')}"`);
+    const ui = elementOf(text, "span", `id="${attrOf(text, "commandfor", 'data-slot="menu-submenu-trigger"')}"`);
     const items = [...ui.matchAll(/<a [^>]*data-slot="menu-link-item"[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map(([, href, label]) => ({
       href,
       label,

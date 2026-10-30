@@ -53,7 +53,7 @@ export function ContactSection({ content, csrfToken, turnstileSiteKey }: Contact
               hx-indicator='#form-spinner'
               novalidate={true}
               csrfToken={csrfToken}>
-              <FormField name='name'>
+              <FormField>
                 <FormField.Label name='name'>
                   Name{" "}
                   <span class='text-primary' aria-hidden='true'>
@@ -63,7 +63,7 @@ export function ContactSection({ content, csrfToken, turnstileSiteKey }: Contact
                 <Input field={{ name: "name" }} type='text' autocomplete='name' placeholder='Jane Example' required={true} />
                 <FormField.Error />
               </FormField>
-              <FormField name='email'>
+              <FormField>
                 <FormField.Label name='email'>
                   Email{" "}
                   <span class='text-primary' aria-hidden='true'>
@@ -73,14 +73,14 @@ export function ContactSection({ content, csrfToken, turnstileSiteKey }: Contact
                 <Input field={{ name: "email" }} type='email' autocomplete='email' placeholder='jane@example.com' required={true} />
                 <FormField.Error />
               </FormField>
-              <FormField name='phone'>
+              <FormField>
                 <FormField.Label name='phone'>
                   Contact Number <span class='text-xs font-normal text-muted-foreground'>(optional)</span>
                 </FormField.Label>
                 <Input field={{ name: "phone" }} type='tel' autocomplete='tel' placeholder='+1 555 012 3456' />
                 <FormField.Error />
               </FormField>
-              <FormField name='message'>
+              <FormField>
                 <FormField.Label name='message'>
                   Message{" "}
                   <span class='text-primary' aria-hidden='true'>

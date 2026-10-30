@@ -30,7 +30,7 @@ export function UploadPage({ content, data }: UploadPageProps) {
           hx-swap='innerHTML'
           enctype='multipart/form-data'
           csrfToken={data.csrfToken}>
-          <FormField name='file'>
+          <FormField>
             <FormField.Label name='file'>File</FormField.Label>
             <FileInput field={{ name: "file" }} accept={UPLOAD_ACCEPT} required={true} />
             <FormField.Error />

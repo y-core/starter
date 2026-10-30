@@ -93,7 +93,9 @@ describe("CustomiseContent", () => {
 
   it("server-renders each dial's value into its label, beside the slider", async () => {
     const out = await page("?gh=256&gc=45&r=4");
-    expect(tagOf(out, 'data-readout="grayHue"')).toBe('<output data-readout="grayHue" class="text-xs text-muted-foreground tabular-nums">');
+    expect(tagOf(out, 'data-readout="grayHue"')).toBe(
+      '<output data-readout="grayHue" aria-live="off" class="text-xs text-muted-foreground tabular-nums">',
+    );
     expect(textOf(out, "output", 'data-readout="grayHue"')).toBe("256°");
     expect(textOf(out, "output", 'data-readout="radius"')).toBe("4px");
     expect(textOf(out, "output", 'data-readout="grayChroma"')).toBe("45");
@@ -136,7 +138,7 @@ describe("CustomiseContent", () => {
       grayHue: 120,
       grayChroma: 77,
       accentHue: 267,
-      accentChroma: 195,
+      accentChroma: 115,
       radius: 10,
       radiusField: 10,
       radiusBox: 16,
@@ -367,14 +369,15 @@ describe("CustomiseContent", () => {
     const emitted = textOf(await page("?gh=256&gc=45"), "pre", "data-scheme-output");
     // The waiver's apostrophes arrive as entities, which is what the renderer owes any text node.
     expect(emitted).toBe(`<code>${schemeCss(buildTheme(dials), dials).replaceAll("'", "&#39;")}</code>`);
-    expect(emitted.split(":root {").length - 1).toBe(2);
+    // Unmoved shape dials emit no shape block, so the scheme's own `:root` is the only one.
+    expect(emitted.split(":root {").length - 1).toBe(1);
     expect(emitted.split(".dark {").length - 1).toBe(0);
   });
 
   it("shows a share URL carrying every dial", async () => {
     const out = await page("?gh=256&gc=45");
     expect(elementsOf(out, "code", "data-share-url")).toEqual([
-      "<code data-share-url>/showcase/ui/theme?ah=267&amp;ac=195&amp;gh=256&amp;gc=45&amp;r=10&amp;rf=10&amp;rb=16&amp;ch=40</code>",
+      "<code data-share-url>/showcase/ui/theme?ah=267&amp;ac=115&amp;gh=256&amp;gc=45&amp;r=10&amp;rf=10&amp;rb=16&amp;ch=40</code>",
     ]);
   });
 
@@ -458,7 +461,8 @@ describe("schemeCss", () => {
         expect(css.split(`--${family}-${step}:`).length - 1).toBe(1);
       }
     }
-    expect(css.split(":root {").length - 1).toBe(2);
+    // The default shape emits no shape block, so the scheme's own `:root` is the only one.
+    expect(css.split(":root {").length - 1).toBe(1);
     expect(css).not.toContain(".dark {");
   });
 
@@ -468,19 +472,18 @@ describe("schemeCss", () => {
   });
 
   it("reproduces theme-neutral.css at the default dials", () => {
-    const dials = { grayHue: 0, grayChroma: 0, accentHue: 267, accentChroma: 195, radius: 10, radiusField: 10, radiusBox: 16, controlH: 40 };
+    const dials = { grayHue: 0, grayChroma: 0, accentHue: 267, accentChroma: 115, radius: 10, radiusField: 10, radiusBox: 16, controlH: 40 };
     const css = schemeCss(buildTheme(dials), dials);
     expect(css).toContain("--gray-1: light-dark(oklch(98.21% 0 0), oklch(17.76% 0 0));");
     expect(css).toContain("--gray-11: light-dark(oklch(50.32% 0 0), oklch(76.99% 0 0));");
     expect(css).toContain("--gray-12: light-dark(oklch(24.35% 0 0), oklch(94.91% 0 0));");
-    expect(css).toContain("--accent-9: light-dark(oklch(52.00% 0.1950 267.0), oklch(50.75% 0.1950 267.0));");
+    expect(css).toContain("--accent-9: light-dark(oklch(52.00% 0.1150 267.0), oklch(50.75% 0.1150 267.0));");
   });
 
-  it("records the dials it was generated from, so a pasted file can be traced back", () => {
+  // The dials travel in the share URL instead, so the file passes forge's stylesheet comment budget.
+  it("carries no comment but the waiver", () => {
     const dials = { grayHue: 256, grayChroma: 45, accentHue: 267, accentChroma: 195, radius: 10, radiusField: 10, radiusBox: 16, controlH: 40 };
-    const css = schemeCss(buildTheme(dials), dials);
-    expect(css).toContain("hue 256deg, chroma 0.045");
-    expect(css).toContain("hue 267deg, chroma 0.195");
+    expect(schemeCss(buildTheme(dials), dials).split("/*").length - 1).toBe(1);
   });
 });
 
@@ -490,14 +493,15 @@ describe("shape emission", () => {
   it("follows the scheme with a shape block a reader can save as its own file", () => {
     const css = schemeCss(buildTheme(dials), dials);
     expect(css).toContain("/* Shape — save as shape-custom.css beside the scheme, or fold into it */");
+    // At a 16px root: `--radius` 10px, each radius as its offset from it, the control heights in rem.
     expect(css.slice(css.indexOf("/* Shape"))).toContain(
-      "  --radius-field: 6px;\n  --radius-box: 8px;\n  --control-h-sm: 40px;\n  --control-h-md: 48px;\n  --control-h-lg: 56px;\n",
+      "  --radius: 0.625rem;\n  --radius-field: calc(var(--radius) - 0.25rem);\n  --radius-box: calc(var(--radius) - 0.125rem);\n  --control-h-sm: 2.5rem;\n  --control-h-md: 3rem;\n  --control-h-lg: 3.5rem;\n",
     );
   });
 
-  it("leaves --radius where it was, so the shape block declares only what the new dials drive", () => {
+  it("heads the shape block with --radius and declares nothing the dials do not drive", () => {
     const css = schemeCss(buildTheme(dials), dials);
-    expect(css).not.toContain("  --radius:");
+    expect(css.slice(css.indexOf("/* Shape"))).toContain(":root {\n  --radius: 0.625rem;\n");
     expect(css).not.toContain("--radius-selector");
     expect(css).not.toContain("--border-width");
   });

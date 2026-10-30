@@ -19,7 +19,7 @@ WIDGET_ORIGINS.push(TURNSTILE_CSP); /* feature:turnstile */
 
 // Adding a key here is a regression rather than hardening: `styleSrc`, `fontSrc`, COOP, CORP and
 // HSTS are forge's defaults already, and naming a `permissionsPolicy` feature *enables* it.
-/** The production CSP, layered by `#app/dev-wiring` alone and never widened here. */
+/** The production CSP, layered by `#app/relax` alone and never widened here. */
 export const securityHeaders: SecurityHeadersOptions = {
   scriptSrc: ["'self'", NONCE, ...WIDGET_ORIGINS],
   connectSrc: ["'self'", ...WIDGET_ORIGINS],

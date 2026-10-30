@@ -398,7 +398,8 @@ test.describe("the customiser's levers", () => {
     ]);
 
     const output = await page.evaluate(() => document.querySelector("[data-scheme-output] code")?.textContent);
-    expect(output).toContain("--gray-11: light-dark(oklch(50.32% 0.0450 256.0), oklch(76.99% 0.0314 256.0));");
+    // A generated chroma is cut toward zero at the printed places, never rounded up.
+    expect(output).toContain("--gray-11: light-dark(oklch(50.32% 0.0450 256.0), oklch(76.99% 0.0313 256.0));");
     expect(output).not.toContain(".dark {");
   });
 });

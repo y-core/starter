@@ -240,7 +240,7 @@ function paragraphOf(html: string): string {
 }
 
 /** The navbar's own attributes, which every page rendered inside this app's chrome carries. */
-const PRIMARY_NAV = { "data-slot": "navbar", id: "primary-nav", "data-navbar-drawer": "" };
+const PRIMARY_NAV = { "data-slot": "navbar", id: "primary-nav", "data-navbar-drawer": "", "data-side": "top" };
 
 // A browser submits every named control the form rendered, not the fields a test remembered to build
 // — so a field a view grows and the action does not accept fails here rather than in production.
@@ -428,7 +428,7 @@ describe("the authenticator-app factor", () => {
   // `+` reaches the URI's label percent-encoded, and the label sits beside the `&` separators the page escapes.
   const TOTP_EMAIL = "ada+totp@example.com";
   const ENROL_REFUSAL = "That code did not match. Enter the code your app shows now.";
-  const STEP_UP_REFUSAL = `<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty opacity-90">${UNRECOGNISED}</div>`;
+  const STEP_UP_REFUSAL = `<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty">${ENROL_REFUSAL}</div>`;
 
   /** An account that has confirmed no second factor, and so owes the mandatory one, signed in without a step-up. */
   async function owing() {
@@ -1151,9 +1151,7 @@ describe("the Turnstile challenge on the anonymous auth forms and the approval p
     db.close();
 
     expect(res.status).toBe(422);
-    expect(alertDescriptionOf(html)).toBe(
-      `<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty opacity-90">${UNRECOGNISED}</div>`,
-    );
+    expect(alertDescriptionOf(html)).toBe(`<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty">${UNRECOGNISED}</div>`);
   });
 
   it("refuses a resend whose token was solved for the code form with 422 and the challenge refusal, re-rendering the verify page and sending nowhere", async () => {
@@ -1165,7 +1163,7 @@ describe("the Turnstile challenge on the anonymous auth forms and the approval p
     expect(res.headers.get("location")).toBeNull();
     expect(headingOf(html)).toBe(VERIFY_HEADING);
     expect(alertDescriptionOf(html)).toBe(
-      `<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty opacity-90">${CHALLENGE_REFUSAL}</div>`,
+      `<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty">${CHALLENGE_REFUSAL}</div>`,
     );
   });
 

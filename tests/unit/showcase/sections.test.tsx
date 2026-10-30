@@ -41,7 +41,7 @@ describe("show fragments", () => {
   it("ValidateFragment renders the validate field target", async () => {
     const out = await render(<ValidateFragment data={{ email: "" }} />);
     expect(openTagWithId(out, "show-validate-field")).toBe(
-      '<fieldset data-slot="field" data-orientation="vertical" class="group/field flex w-full gap-3 data-[invalid]:text-destructive-text flex-col [&amp;&gt;*]:w-full" id="show-validate-field">',
+      '<fieldset data-slot="field" data-orientation="vertical" class="group/field flex w-full gap-3 data-[invalid]:text-destructive-text flex-col" id="show-validate-field">',
     );
   });
 
@@ -58,7 +58,7 @@ describe("show fragments", () => {
   it("DependentFragment renders the dependent select target", async () => {
     const out = await render(<DependentFragment data={{ category: "fruit" }} />);
     expect(openTagWithId(out, "show-dependent-select")).toBe(
-      '<fieldset data-slot="field" data-orientation="vertical" class="group/field flex w-full data-[invalid]:text-destructive-text flex-col [&amp;&gt;*]:w-full gap-1.5" id="show-dependent-select">',
+      '<fieldset data-slot="field" data-orientation="vertical" class="group/field flex w-full data-[invalid]:text-destructive-text flex-col gap-1.5" id="show-dependent-select">',
     );
   });
 

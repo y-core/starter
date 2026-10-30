@@ -111,7 +111,7 @@ export const SettingsSurface: FC = () => (
       <Card.Content>
         <Form action='#' method='post' csrfToken='demo-token' class='space-y-6'>
           <FormField.Group>
-            <FormField name='rows-per-page'>
+            <FormField>
               <FormField.Label name='rows-per-page'>Rows per page</FormField.Label>
               <Select name='rows-per-page' icon={CoreIcon} field={{ name: "rows-per-page", description: true }} class='max-w-xs'>
                 <Select.Option value='5' selected>
@@ -122,7 +122,7 @@ export const SettingsSurface: FC = () => (
               </Select>
               <FormField.Description name='rows-per-page'>How many rows the populated card renders before it paginates.</FormField.Description>
             </FormField>
-            <FormField name='row-height'>
+            <FormField>
               <FormField.Label name='row-height'>Row height</FormField.Label>
               <Slider name='row-height' min={32} max={64} step={4} value={40} output field={{ name: "row-height" }} class='max-w-xs' />
             </FormField>

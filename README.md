@@ -69,12 +69,14 @@ and a copy that keeps no feature arrives without `config/features.ts` too.
 ## Verifying
 
 ```sh
-bun run verify          # the gate — every step must pass
-bun run verify:full     # the release gate — adds the workerd, browser and (with db) database rows
-bun run verify --list   # print the steps of the selected mode, run none
-bun run fix             # auto-fix what the gate can fix, then re-run it
-bun run test            # the unit and seam suites, which need nothing started
-bun run test:browser    # the browser set — real Chromium over loopback https
+bun run verify            # the gate — every step must pass
+bun run verify:static     # the dev loop — every static row, nothing started
+bun run verify:scheduled  # the release gate — adds the Chromium browser set to the plain gate
+bun run verify:cron       # Firefox and WebKit, against devctl's playwright-compat server
+bun run verify --list     # print the steps of the selected tier, run none
+bun run fix               # auto-fix what the gate can fix, then re-run it
+bun run test              # the unit and seam suites, which need nothing started
+bun run test:browser      # the browser set — real Chromium over loopback https
 ```
 
 `config/steps.ts` is the single source of truth for the gate's steps and the tier each runs from.
@@ -100,7 +102,7 @@ hand, `bun run dev:browser` starts that server with the same port, bind address 
 | `config/` | build-time config: the gate's step table, the asset pipeline, the database, the retrieval set |
 
 `src/worker.ts` is the composition root and the one Worker entry. What development adds — the
-Wrangler live-reload script hash, the log viewer — comes through the `#app/dev-wiring` package
+Wrangler live-reload script hash, the log viewer — comes through the `#app/relax` package
 alias, whose dev target only `forge cf dev` resolves, so none of it can reach production by
 construction.
 

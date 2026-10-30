@@ -10,7 +10,7 @@ function readDial(params: URLSearchParams, dial: Dial): number {
   return Math.round(clamped / dial.step) * dial.step;
 }
 
-/** Resolves `?p=slate` into the two gray dials that reproduce it; an explicit dial wins over the alias. */
+/** Resolves `?p=slate` into the gray hue and chroma that reproduce it; an explicit dial wins over the alias. */
 function applyPreset(params: URLSearchParams, dials: DialValues): void {
   const preset = SCHEME_PRESETS.find((candidate) => candidate.id === params.get(PRESET_PARAM));
   if (preset === undefined) return;

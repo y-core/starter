@@ -22,14 +22,14 @@ const hasFlag = (tag: string, name: string) => new RegExp(`\\s${name}(?=[\\s>])`
 
 const classTokens = (tag: string) => (attrOf(tag, "class") ?? "").split(/\s+/).filter(Boolean);
 
-/** Each rail's own markup, cut at the next rail's id — the four are siblings in placement order. */
+/** Each rail's own markup, cut at the next rail's id — the rails are siblings in placement order. */
 function rails(body: string): Record<"rail" | "top" | "right" | "bottom", string> {
   const at = (id: string) => body.indexOf(`id="show-toolbar-${id}"`);
   const [rail, top, right, bottom] = ["rail", "top", "right", "bottom"].map(at);
   return { rail: body.slice(rail, top), top: body.slice(top, right), right: body.slice(right, bottom), bottom: body.slice(bottom) };
 }
 
-/** The three action labels every rail repeats, in the order the definition declares them. */
+/** The action labels every rail repeats, in the order the definition declares them. */
 const RAIL_LABELS = ["Fit panel to content", "Show or hide the panel", "Reset the panel"];
 
 describe("ChromeToolbarSection", () => {
@@ -84,14 +84,13 @@ describe("ChromeToolbarSection", () => {
     expect(orientations(bottom)).toEqual(["vertical", "vertical", "vertical"]);
   });
 
-  // The flyout is the one place a rail publishes its placement: the root's classes and its
-  // `data-orientation` are shared by the rails on each axis, so only this tells left from right.
-  it("gives each flyout-bearing rail an auto popover carrying that rail's own placement", async () => {
+  // A flyout opens away from its rail, so its `data-side` is the opposite of the rail's edge.
+  it("gives each flyout-bearing rail an auto popover opening away from that rail's edge", async () => {
     const body = await bodyOf("chrome-toolbar");
     expect(slotTags(body, "toolbar-flyout").map((tag) => [attrOf(tag, "popover"), attrOf(tag, "data-side")])).toEqual([
-      ["auto", "left"],
       ["auto", "right"],
-      ["auto", "bottom"],
+      ["auto", "left"],
+      ["auto", "top"],
     ]);
   });
 
@@ -124,17 +123,15 @@ describe("ChromeNavbarSection", () => {
     ]);
   });
 
-  // Navbar carries its placement in the pin classes rather than in a `data-` attribute, which is
-  // what the coverage manifest's markers read.
-  it("gives each bar the pin classes of its own placement", async () => {
+  // An unplaced bar is `top`, and an unplaced `collapsible='always'` rail is `left`.
+  it("names each bar's placement in its data-side", async () => {
     const bars = slotTags(await bodyOf("chrome-navbar"), "navbar");
-    const pinned = (tag: string) => classTokens(tag).filter((token) => /^(?:md:)?(?:top|right|bottom|left)-0$/.test(token));
-    expect(bars.map((tag) => [attrOf(tag, "id"), pinned(tag)])).toEqual([
-      ["show-navbar-top", ["left-0", "md:top-0"]],
-      ["show-navbar-rail", ["top-0", "left-0"]],
-      ["show-navbar-drawer", ["left-0", "md:top-0"]],
-      ["show-navbar-bottom", ["right-0", "md:bottom-0"]],
-      ["show-navbar-right", ["bottom-0", "md:right-0"]],
+    expect(bars.map((tag) => [attrOf(tag, "id"), attrOf(tag, "data-side")])).toEqual([
+      ["show-navbar-top", "top"],
+      ["show-navbar-rail", "left"],
+      ["show-navbar-drawer", "top"],
+      ["show-navbar-bottom", "bottom"],
+      ["show-navbar-right", "right"],
     ]);
   });
 

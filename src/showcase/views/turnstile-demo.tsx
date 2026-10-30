@@ -38,7 +38,7 @@ export function turnstileSnippet(options: TurnstileDemoOptions): string {
 const OPTION_FIELD = "space-y-1";
 
 const OptionSelect: FC<{ name: string; label: string; children: unknown }> = ({ name, label, children }) => (
-  <FormField name={name} class={OPTION_FIELD}>
+  <FormField class={OPTION_FIELD}>
     <FormField.Label name={name}>{label}</FormField.Label>
     <Select name={name} icon={CoreIcon} field={{ name }}>
       {children}
@@ -56,7 +56,7 @@ const options = <T extends string>(values: readonly T[], selected: T) =>
 /** The option panel: a plain GET form, so the whole configuration is the URL. */
 const OptionsForm: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
   <Form method='get' action={showcaseRouteMap.turnstile.href()} class='grid gap-4 sm:grid-cols-2'>
-    <FormField name='key' class={OPTION_FIELD}>
+    <FormField class={OPTION_FIELD}>
       <FormField.Label name='key'>Test sitekey</FormField.Label>
       <Select name='key' icon={CoreIcon} field={{ name: "key" }}>
         {TURNSTILE_TEST_KEYS.map((candidate) => (
@@ -81,19 +81,19 @@ const OptionsForm: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
     <OptionSelect name='language' label='language'>
       {options(LANGUAGES, data.language)}
     </OptionSelect>
-    <FormField name='action' class={OPTION_FIELD}>
+    <FormField class={OPTION_FIELD}>
       <FormField.Label name='action'>action</FormField.Label>
       <Input name='action' value={data.action} placeholder='signup' field={{ name: "action" }} />
       <FormField.Description name='action'>Letters, digits, underscore and hyphen, up to 32.</FormField.Description>
     </FormField>
-    <FormField name='cData' class={OPTION_FIELD}>
+    <FormField class={OPTION_FIELD}>
       <FormField.Label name='cData'>cData</FormField.Label>
       <Input name='cData' value={data.cData} placeholder='order-4821' field={{ name: "cData" }} />
       <FormField.Description name='cData'>
         Returned by siteverify, so a token can be matched to a record. Up to 255 of the same charset.
       </FormField.Description>
     </FormField>
-    <FormField name='tabindex' class={OPTION_FIELD}>
+    <FormField class={OPTION_FIELD}>
       <FormField.Label name='tabindex'>tabindex</FormField.Label>
       <Input type='number' name='tabindex' value={data.tabindex === null ? "" : String(data.tabindex)} field={{ name: "tabindex" }} />
     </FormField>
@@ -115,7 +115,7 @@ const PlaygroundWidget: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
     method='post'
     class='w-full max-w-sm space-y-3'
     {...formSubmit({ post: showcaseRouteMap.api.turnstileVerify.href(), target: `#${SHOW_TURNSTILE_VERDICT_ID}`, swap: SWAP.innerHtml })}>
-    <FormField name='email'>
+    <FormField>
       <FormField.Label name='email'>Email</FormField.Label>
       <Input type='email' name='email' placeholder='you@example.com' field={{ name: "email" }} />
     </FormField>

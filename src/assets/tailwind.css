@@ -1,6 +1,5 @@
-/* Tailwind composed with forge — the one import an app writes, and the only one this app needs,
-   since it passes no Tailwind import options. `custom.css` is this app's own colour scheme,
-   imported after it so its twenty-four steps replace `theme-neutral.css`'s by ordinary cascade. */
+/* `custom.css` is this app's own colour scheme, imported after forge so its steps replace
+   `theme-neutral.css`'s by ordinary cascade. */
 @import "@y-core/forge/ui/assets/css/tailwind.css";
 @import "./css/custom.css";
 

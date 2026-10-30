@@ -51,12 +51,14 @@ const axesOf = (html: string, slot: string) => openTags(html, slot).map((tag) =>
 
 function elementSlice(html: string, openTag: string): string {
   const start = html.indexOf(openTag);
+  const name = /^<([a-z]+)/.exec(openTag)?.[1] ?? "div";
+  const close = `</${name}>`;
   let depth = 0;
-  for (const tag of html.matchAll(/<div\b|<\/div>/g)) {
+  for (const tag of html.matchAll(new RegExp(`<${name}\\b|</${name}>`, "g"))) {
     const at = tag.index ?? 0;
     if (at < start) continue;
-    depth += tag[0] === "</div>" ? -1 : 1;
-    if (depth === 0) return html.slice(start, at + "</div>".length);
+    depth += tag[0] === close ? -1 : 1;
+    if (depth === 0) return html.slice(start, at + close.length);
   }
   return "";
 }
@@ -76,7 +78,7 @@ describe("ShowcaseContent", () => {
       );
       expect(headingText(out)).toBe(`UI Component Showcase — ${SHOWCASE_PAGES[which].label}`);
       expect(tagWith(out, "id", "flash-container")).toBe(
-        '<section data-slot="toast-container" data-scope="toast-container" data-position="bottom-right" aria-label="Notifications" class="fixed z-50 flex max-h-dvh w-full max-w-sm flex-col gap-2 p-4 bottom-4 right-4 items-end" id="flash-container">',
+        '<section data-slot="toast-container" data-scope="toast-container" data-position="bottom-right" aria-label="Notifications" class="pointer-events-none fixed z-50 flex max-h-dvh w-full max-w-sm flex-col gap-2 p-4 bottom-4 right-4 items-end" id="flash-container">',
       );
     }
   });
@@ -239,9 +241,9 @@ describe("ShowcaseContent", () => {
     const body = await bodyOf("menu");
     expect(openTags(body, "menu-submenu-trigger").map((tag) => attrOf(tag, "commandfor"))).toEqual(["show-file-export"]);
 
-    const filePopup = body.match(/<div id="show-file-menu"[^>]*data-slot="menu-popup"[^>]*>/)?.[0] ?? "";
+    const filePopup = body.match(/<span id="show-file-menu"[^>]*data-slot="menu-popup"[^>]*>/)?.[0] ?? "";
     const nested = elementSlice(body, filePopup);
-    expect([...nested.matchAll(/<div id="([^"]*)"[^>]*data-slot="menu-popup"/g)].map((match) => match[1])).toEqual([
+    expect([...nested.matchAll(/<span id="([^"]*)"[^>]*data-slot="menu-popup"/g)].map((match) => match[1])).toEqual([
       "show-file-menu",
       "show-file-export",
     ]);
@@ -287,7 +289,7 @@ describe("ShowcaseContent", () => {
     const open = [...body.matchAll(/<dialog[^>]*>/g)].map((match) => match[0]).find((tag) => /\sopen(?=[\s>])/.test(tag)) ?? "";
     expect((open.match(/\sclass="([^"]*)"/)?.[1] ?? "").split(" ")).toEqual([
       "rounded-box",
-      "border",
+      "border-field",
       "border-border",
       "bg-popover",
       "text-popover-foreground",
@@ -374,7 +376,7 @@ describe("ShowcaseContent", () => {
   it("opens no live region on any page", async () => {
     for (const which of PAGE_ORDER) {
       const out = await page(which);
-      expect({ page: which, live: [...out.matchAll(/aria-live="[^"]*"|role="(?:alert|status|log)"/g)].map((match) => match[0]) }).toEqual({
+      expect({ page: which, live: [...out.matchAll(/aria-live="(?!off")[^"]*"|role="(?:alert|status|log)"/g)].map((match) => match[0]) }).toEqual({
         page: which,
         live: [],
       });

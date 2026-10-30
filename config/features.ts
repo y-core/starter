@@ -50,7 +50,7 @@ export default defineFeatures({
     directories: ["src/auth/", "tests/unit/auth/", "tests/seam/auth/", "tests/workerd/auth/"],
     seams: [
       "src/worker.ts",
-      "src/dev-wiring.dev.ts",
+      "src/app/relax.dev.ts",
       "src/app/config.ts",
       "src/app/types.ts",
       "src/client/main.ts",
@@ -62,7 +62,7 @@ export default defineFeatures({
       "tests/env.ts",
       "tests/seam/bindings.ts",
       "tests/unit/config/site.test.ts",
-      "tests/unit/dev-wiring.dev.test.ts",
+      "tests/unit/app/relax.dev.test.ts",
       "tests/workerd/dev.workerd.ts",
       "README.md",
       "CLAUDE.md",

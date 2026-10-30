@@ -69,8 +69,9 @@ never the body itself (`AGENT_GUIDE.md` §10).
   and cover both directions of every guard with one test per rejection path (`TESTING.md` §5a, §5b)
 - NEVER expect a value copied out of the source under test — derive it from the spec, the domain
   rule, an external table or the observable outcome (`TESTING.md` §3e)
-- ALWAYS run local verification after changes — **the full gate goes to `cc-tester`**; a single
-  scoped step is yours to run (`AGENT_WORKFLOW.md` §4)
+- ALWAYS close a task on the task check — `bun run verify:static` plus `bun test` on each touched
+  test file, run by file, which is yours to run — and send the full gate to `cc-tester` once, before
+  a commit (`AGENT_WORKFLOW.md` §4)
 - ALWAYS route a rule, a fact or a claim to its one home before writing it down — the
   _Governance Router_ below is the whole map (`AGENT_GUIDE.md` §8, `CODE_RULES.md` §5c)
 - NEVER add a `*.md` unless it was asked for, and never edit the canon — governance is
@@ -94,9 +95,13 @@ never the body itself (`AGENT_GUIDE.md` §10).
   requires be stated once, stated here because this repository keeps no `docs/`. **One directory per
   question a set answers, each its own gate row:** `tests/unit/` a module in isolation, `tests/seam/`
   driven through the composition root, `tests/workerd/` under wrangler's test harness, run by
-  Playwright's `workerd` project, `tests/browser/` under a real browser. A new spec goes in the one whose question it answers, and
-  its filename matches the source file it covers; `tests/setup.ts` is shared by every directory and
-  stays at the root
+  Playwright's `workerd` project, `tests/browser/` under a real browser. A new spec goes in the one
+  whose question it answers, and its filename matches the source file it covers; `tests/setup.ts` is
+  shared by every directory and stays at the root
+- **ALWAYS ring `forge-review` with the `handoff` skill in the turn that moves a task to `review`** —
+  the lane offers the task for a verdict, but only the doorbell puts it in front of a reviewer, so a
+  task left in `review` unannounced waits on nobody. It is part of moving the task, never a question
+  for the user; when no `forge-review` session is listed, say the handoff was not sent (_Agents_)
 
 ---
 
@@ -163,33 +168,22 @@ this fact" in place of the register.
 | `playwright` | Browser runner for the `browser` set |
 | `warden` | Governing-document index, agent sync, and the MCP server over both |
 
-A bare `bun run verify` is the `standard` tier, the run a task closes on. Each moment of a task
-takes one run of it (`TESTING.md` §6e):
-
-| Loop | When | Command |
-| --- | --- | --- |
-| Write | each edit | `bun run verify:quality`, plus `bun test <file>` |
-| Task close | every task | `bun run verify` |
-| UI change | a task touching a UI path below | `bun run verify` and `bun run verify:full --only test:browser` |
-| Sign-off | a release or a merge to `main` | `bun run verify:full` |
-
-**The UI paths** are `src/**/views/`, `src/**/client/`, `src/**/controllers/`, `src/assets/`,
-`tests/browser/` and `playwright.config.ts`. A task touching any of them closes on `standard` plus
-the Chromium row, never on `standard` alone. While iterating on one spec,
-`playwright test --project=chromium <spec>` is the loop; it closes nothing.
+A task closes on the task check and a commit on a bare `bun run verify`; which tier every other
+moment takes, the browser set and the cron run included, is `TESTING.md` §6e's table.
 
 These flags are not findable from `package.json`:
 
 ```bash
 bun run verify --only lint     # one step, for the dev loop (any step label)
 bun run verify --only format   # oxfmt --check, the step lint no longer covers
-bun run verify --list          # print the steps of the selected mode, run none
+bun run verify --list          # print the steps of the selected tier, run none
 bun run verify --fix           # run each selected step's fixer instead of the step
 ```
 
-Gate philosophy, the nested `quality ⊆ standard ⊆ full` modes and the prerequisite rule that decides
-which tier a row runs from: `TESTING.md` §6a. **Read a mode's membership off `--list`, never off
-prose.** The preset is the table and a hand-appended row is a defect (`CONFIG_BASELINE.md` §3).
+Gate philosophy, the nested `static ⊆ unit ⊆ runtime ⊆ scheduled` tiers and the prerequisite rule
+that decides which tier a row runs from: `TESTING.md` §6a. **Read a tier's membership off
+`--list`, never off prose.** The preset is the table and a hand-appended row is a defect
+(`CONFIG_BASELINE.md` §3).
 
 **Avoid:** `tsgo`/`@typescript/native-preview` (use `tsc`), `npm`/`pnpm`/`yarn` (use `bun`),
 `eslint` (use `oxlint`), `prettier`/`biome` (use `oxfmt`), runtime-specific type packages (use the
@@ -197,49 +191,17 @@ hand-written stub).
 
 **This application adds:**
 
-`quality` is every static row, so it is the whole of the dev loop. `standard` adds what has to run
-something — `test:unit`, `test:seam`, `validate-comment-budget` and the `warden:*` rows — and `full`
-adds the browser set on each engine (`test:browser` for Chromium, `test:browser:firefox`,
-`test:browser:webkit`) and `test:workerd`. `quality` also relaxes one tolerance:
-`validate-asset-manifest` accepts a types-only `.forge/assets.ts` there and fails it under
-`standard` and `full`, because a manifest nothing has built is exactly what a run closing a task
-must catch.
-
-While `config/features.ts` exists, `full` also runs `validate-features`, and the table takes the
-`features` and `importBoundary` opt-ins.
+`static` relaxes one tolerance: `validate-asset-manifest` accepts a types-only `.forge/assets.ts`
+there and fails it under every later tier, because a manifest nothing has built is exactly what a
+commit must not carry.
 
 The table is near-pure `cloudflareWorkerSteps()` from `@y-core/forge/tooling/gate` — this app is the
 fleet's proof that the preset is sufficient for a Worker app, so a row that the preset does not emit
-is a bug report against the preset rather than a local convenience. **`jsx` is the one opt-in
-deliberately declined**, because that row holds each `.tsx` to a per-file pragma pair — a library's
-problem, its files compiling under each consumer's tsconfig, where this app's compile under its own
-and `tsconfig.json` states `jsxImportSource` once.
-
-The appended rows are not such a bug report. The warden ones — `validate-docs`, `warden:index`,
-`warden:queries`, `warden:duplicates` — come from `wardenAppSteps()` in
-`@y-core/forge/warden/steps`, a second preset because the first lives under forge's `src/` and
-nothing there may import warden. Each knowledge row measures what an agent here actually queries, so
-it passes `dependency: true` and `warden:duplicates` warns rather than fails (`config/steps.ts`);
-`config/warden.ts` is the retrieval set `warden:queries` holds the index to. And
-`validate-comment-budget` is a row `FORGE_CONSUMPTION.md` §1d assigns to the consuming app outright,
-because only the app knows which of its directories the budget is scanned over — `src`, `config` and
-`tests` here.
-
-Some preset options carry data this repository owns, and each is stated at the call site rather than
-defaulted:
-
-- `exposure` demands `require: "unroutable"` — the keys it names must hold the values that keep the
-  Worker off the public internet, not merely be stated.
-- `ssrBoundary` names `CLIENT_DIRS` in `config/steps.ts` as the browser-only trees and `main.ts` as
-  the one basename allowed to cross into them.
-- `contrast` audits forge's pairs against **this app's** palette, with `config/contrast.ts` carrying
-  the exemption `src/assets/css/custom.css` invalidates by re-declaring the gray ramp.
-- `markdown` names the prose this repository holds to a layout, in `config/markdown.ts`. It is paired
-  with `"**/*.md"` in `.oxfmtrc.json`'s `ignorePatterns`, and the pairing is load-bearing rather than
-  tidiness: oxfmt and `validate-markdown` would otherwise own the same bytes and disagree about them.
-
-- `importBoundary`, taken while `config/features.ts` exists, guards each slice's `src/<feature>/`
-  against every file outside it save the crossings it names.
+is a bug report against the preset rather than a local convenience. The appended rows are not such a
+report: the warden ones come from `wardenAppSteps()`, a second preset because nothing under forge's
+`src/` may import warden, and `validate-comment-budget` is a row `FORGE_CONSUMPTION.md` §1d assigns
+to the consuming app outright. Every option that carries data this repository owns, and every opt-in
+declined, is stated with its reason at its call site in `config/steps.ts`.
 
 ---
 
@@ -249,7 +211,7 @@ defaulted:
 `createWorker(security: SecurityHeadersOptions)`, which calls `createApp`, `registerMiddleware`,
 `registerRoutes` and `applyAssets` in that fixed order (`APP_ARCHITECTURE.md` §1b). There is one
 entry: what development adds is a module the build selects, so a deploy bundles none of it
-(`APP_ARCHITECTURE.md` §1c). `createWorker` reads it through the `#app/dev-wiring` package alias,
+(`APP_ARCHITECTURE.md` §1c). `createWorker` reads it through the `#app/relax` package alias,
 whose `forge-dev` target only `forge cf dev` resolves, and forge's own relaxations travel the same
 way.
 
@@ -276,9 +238,9 @@ second copy drifts silently, and this repository has already paid that cost once
 
 - `src/worker.ts` also exports the app by name, so a test reaches `app.request` without the module
   wrapper, and its default export is a module object rather than the app.
-- `src/dev-wiring.dev.ts`, the alias's `forge-dev` target, layers the Wrangler live-reload script
-  hash onto that CSP; `src/dev-wiring.strict.ts`, its `default`, adds nothing, so the reload hash
-  cannot leak into production by construction.
+- `src/app/relax.dev.ts`, the alias's `forge-dev` target, layers the Wrangler live-reload script
+  hash onto that CSP, and answers so only in a build that arms it; `src/app/relax.strict.ts`, its
+  `default`, adds nothing, so the reload hash cannot leak into production by construction.
 - **A `*.dev.ts` module is what only the alias's dev target mounts**, beside the concern it serves:
   the log viewer at `/logs` and its bar link (`src/controllers/logs.dev.tsx`) and the console
   notifier that prints sign-in codes (`src/auth/services/auth.notify.dev.ts`). It hands them to
@@ -292,14 +254,13 @@ second copy drifts silently, and this repository has already paid that cost once
   in `tests/<set>/<feature>/`. It also owns lines in the seam files the manifest names, each ending in
   a `feature:<feature>` comment or enclosed in a `begin`/`end` region, and a marker names one feature
   only: a capability two features share is a feature both require. `bunx forge curate --list` prints
-  that graph, `--keep` and `--drop` curate a copy through it, and `validate-features` gates the
-  skeleton each default profile leaves. A slice may import the core and the slices it requires. The
-  core never imports a slice, save the crossings `importBoundary.crossings` names in
-  `config/steps.ts`, which `validate-import-boundary` holds. Each slice's `register*` call sits
-  between `registerRoutes` and `applyAssets`, and it contributes to the navbar, the home page and the
-  health route through `PrimaryNav`, `HomeSlots` and `HealthSlots` rather than being imported by them;
-  its bindings, session and guards reach the one global chain as a `MiddlewareContribution` passed
-  to `registerMiddleware`.
+  that graph, and `--keep` and `--drop` curate a copy through it. A slice may import the core and the
+  slices it requires. The core never imports a slice, save the crossings `importBoundary.crossings`
+  names in `config/steps.ts`, which `validate-import-boundary` holds. Each slice's `register*` call
+  sits between `registerRoutes` and `applyAssets`, and it contributes to the navbar, the home page and
+  the health route through `PrimaryNav`, `HomeSlots` and `HealthSlots` rather than being imported by
+  them; its bindings, session and guards reach the one global chain as a `MiddlewareContribution`
+  passed to `registerMiddleware`.
 
 <!-- feature:showcase:begin -->
 
@@ -323,11 +284,9 @@ second copy drifts silently, and this repository has already paid that cost once
 <!-- feature:email:end -->
 <!-- feature:turnstile:begin -->
 
-- **turnstile** has no directory: forge owns the verify wiring. A guarded form states
-  `turnstile: {}`, and forge reads `TURNSTILE_SECRET_KEY` and `TURNSTILE_SITE_KEY` per request
-  as `readTurnstileKey` does, pins the token to the request's hostname and accepts Cloudflare's
-  testing secrets only under `forge cf dev`. The slice's lines are the widget origins in the
-  production CSP and its two secrets in `wrangler.jsonc`.
+- **turnstile** has no directory: forge owns the verify wiring, and a guarded form states
+  `turnstile: {}`. The slice's lines are the widget origins in the production CSP and its secrets in
+  `wrangler.jsonc`.
 
 <!-- feature:turnstile:end -->
 <!-- feature:auth:begin -->
@@ -346,21 +305,20 @@ second copy drifts silently, and this repository has already paid that cost once
 
 - **`src/db/`**: the `DB` binding and schema monitor it contributes to the global chain, and the
   schema check it contributes to the health route; `config/db/` holds its migrations, seeds and
-  snapshot, which a curated copy composes afresh. It adds `db:schema:digests` to `quality`, and
-  `db:lint` and `db:schema` to `full`.
+  snapshot, which a curated copy composes afresh. It adds `db:schema:digests` to `static`, and
+  `db:lint` and `db:schema` to `runtime`.
 
 <!-- feature:db:end -->
 <!-- feature:rate-limit:begin -->
 
-- **`src/rate-limit/`**: the one `rateLimitPolicy` every limited route shares, and the optional
-  `RATE_LIMITER` binding it contributes to the global chain; only `forge cf dev` lets that binding
-  be absent.
+- **`src/rate-limit/`**: the one `rateLimitPolicy` every limited route shares, and the
+  `RATE_LIMITER` binding it contributes to the global chain (`WORKERS_PLATFORM.md` §3b).
 
 <!-- feature:rate-limit:end -->
 <!-- feature:uploads:begin -->
 
 - **`src/uploads/`**: the upload page, its form endpoint and the signed download over the `UPLOADS`
-  bucket; it contributes a bar link, the bucket check on its two bucket routes, and its config entry
+  bucket; it contributes a bar link, the bucket check on its bucket routes, and its config entry
   to `src/app/config.ts` by an `Object.assign` statement. Every object key is server-generated, and an
   object is served only as an attachment through an expiring signed link. `src/uploads/client`, which
   announces the upload's outcome, is in `ssrBoundary.clientDirs` beside `src/client`. It requires the
@@ -378,7 +336,7 @@ goes is read off the file that already holds one of its kind** — open the neig
 | Adding… | Goes to | Recipe |
 | --- | --- | --- |
 | a page or a form endpoint | a route in `src/routes.ts`, bound to a controller in `src/controllers/` | `APP_ARCHITECTURE.md` §5a |
-| a route or helper only development may serve | a `*.dev.ts` beside its concern, reached through `#app/dev-wiring` | — |
+| a route or helper only development may serve | a `*.dev.ts` beside its concern, reached through `#app/relax` | — |
 | a guard on a route | that route's middleware list — never inline in a controller | `BOUNDARIES.md` §2b |
 | global middleware | `src/app/middleware.ts`, in the order the boundaries doc sets | `BOUNDARIES.md` §2a |
 | a call to an external API | a module in `src/services/`, taking typed domain shapes | `APP_ARCHITECTURE.md` §2a |
@@ -461,7 +419,7 @@ developed.
   covers. A module declaration leaves global scope alone, so the Worker half of the program is
   unmoved by it; a node-globals stub or a second tsconfig would have widened the whole program.
 - **A `file:../forge` directory dependency is not the alternative to `dev:forge` that it looks
-  like.** Bun materialises it as ~5000 per-file symlinks whose targets are container-absolute
+  like.** Bun materialises it as per-file symlinks whose targets are container-absolute
   (`/src/forge/...`), so an editor running outside the container finds every one dangling and reports
   the package as missing — the whole package, since `jsxImportSource` routes through it too.
   `--backend=symlink` does not change this; `--linker=isolated` and a `workspaces` entry avoid it
@@ -498,45 +456,16 @@ in the corpus, not here. `warden sync --check` reconciles the `cc-` names above 
 `.claude/agents/` in both directions, so a rename lands in both places or the gate fails
 (`AGENT_GUIDE.md` §5c).
 
-**This application adds the session handoff.** Development and review run in **two sessions on one
-machine**, started under fixed names so each can address the other:
+**This application adds the session handoff.** Development and review run in two sessions on one
+machine, started under fixed names so each can address the other:
 
 ```bash
 claude -n forge-dev       # writes the code, files and works the tasks
 claude -n forge-review    # reads the code, closes the tasks or files findings
 ```
 
-**The name is the address** — `ListAgents` lists the peer and `SendMessage` reaches it by that name,
-so a session started without `-n` is unreachable and the handoff silently has nowhere to go. The two
-skills are `handoff` and `review-handoff` under `.claude/skills/`, which carry the whole protocol.
-They are written by `warden sync` from forge's corpus like every other skill, so a local edit is
-reverted by the next run and a change to the protocol is filed against forge.
-
-**The unit of handoff is a set of tasks, whatever its size.** One task, a wave's worth or an epic's
-are the same kind of event and travel the same way — as a list of task ids. **An epic and a wave are
-selectors rather than units**: they are how a set is identified, and neither ever widens the set
-beyond the ids it was given.
-
-**The ledger carries the work and `SendMessage` carries only the doorbell.** A message names the
-task ids and nothing else. Every resolution, criterion, finding and constraint on how to read the
-code is on the task itself and read from the ledger by both sides; prose in a message is a second
-copy of a record that already exists, free to disagree with it.
-
-**The reviewer closes, and the developer never does.** This is the ledger's own rule rather than a
-convention on top of it: `move_lane` reaches `done` only from `review`, so the agent that claims the
-work is finished is structurally not the one that closes it. **A verdict is reached task by task and
-never all-or-nothing**: clean tasks close while their siblings' findings are filed as `bug` tasks in
-the same epic and wave, each offender kicked back `review → doing`. The kickback is what keeps the
-work counted as unfinished, so nothing has to remember that it is. `forge-dev` is messaged back only
-when there is something left to do.
-
-**Neither session polls.** An incoming `SendMessage` wakes an idle session on its own; the ledger is
-reached over MCP, which answers a call and pushes nothing, so it is never the thing that notifies. If the
-peer is not running, the handoff stops and says so — it never falls back to a session reviewing its
-own work.
-
-**A handoff message states its own instruction, and that is a ruling rather than a belt-and-braces
-habit.** A cross-session message is not the user typing `/review-handoff`, so a skill description
-that merely names its trigger is not reliably enough to fire one; the message therefore carries an
-explicit `action` line telling the reviewer to invoke the skill. Dropping that line makes the
-handoff depend on a behaviour neither session can promise.
+**The name is the address** — `SendMessage` reaches the peer by it, so a session started without
+`-n` is unreachable and a handoff has nowhere to go. **The protocol is the `handoff` and
+`review-handoff` skills and nothing else**: no canon section governs it, so the skills are its one
+home, written by `warden sync` from forge's corpus. Read them rather than a summary here, and file a
+change to either against forge.

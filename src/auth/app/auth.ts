@@ -70,7 +70,7 @@ export const resolveSessionRing = createKeyRingResolver<AppEnv>((c) => importKey
 /** The ring every auth factor and flow signs and seals under, imported once per env. */
 export const resolveAuthRing = createKeyRingResolver<AppEnv>((c) => importAuthKeyRing(configStore.get(c.env).auth.keyRing));
 
-/** Href builders for the three mounted auth route groups, so no path literal is written twice. */
+/** Href builders for the mounted auth, account and admin route groups, so no path literal is written twice. */
 export const authWebPaths: AuthWebPaths = { auth: authPaths(authRouteMap), account: authPaths(accountRouteMap), admin: authPaths(adminRouteMap) };
 
 /** The challenge the anonymous auth forms and the approval prompt each render and verify. */

@@ -23,7 +23,7 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
       title='Live preview'
       description='The server renders each edit through an allowlist, with callouts, wiki links to showcase pages and sanitised SVG fences.'>
       <div class='grid gap-6 lg:grid-cols-2'>
-        <FormField name='source'>
+        <FormField>
           <FormField.Label name='source'>Markdown source</FormField.Label>
           <Textarea
             name='source'

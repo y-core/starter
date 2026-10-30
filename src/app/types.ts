@@ -31,7 +31,7 @@ export type AppEnv = Env;
 /** The request context every controller, guard and view of this app receives. @public */
 export type AppContext = ForgeAppContext<AppEnv, Record<string, string>, AppConfig>;
 
-/** What `#app/dev-wiring` adds to the app, which every build but `forge cf dev` resolves to nothing. @public */
+/** What `#app/relax` adds to the app, which every build but `forge cf dev` resolves to nothing. @public */
 export interface DevWiring {
   csp: Partial<SecurityHeadersOptions>;
   /** Registers dev-only routes and their bar links, ahead of the asset catch-all. */

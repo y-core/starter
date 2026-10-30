@@ -91,7 +91,7 @@ export const ValidateFragment: FC<{ data: ValidateData }> = ({ data }) => {
   const isValid = data.email.length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email);
   const showError = data.email.length > 0 && !isValid;
   return (
-    <FormField id={SHOW_VALIDATE_ID} name='email' invalid={showError}>
+    <FormField id={SHOW_VALIDATE_ID} invalid={showError}>
       <FormField.Label name='email'>Email</FormField.Label>
       {/* On the control: htmx sends the triggering element's own value on a GET, and `closest form` finds nothing here. */}
       <Input
@@ -99,7 +99,7 @@ export const ValidateFragment: FC<{ data: ValidateData }> = ({ data }) => {
         name='email'
         placeholder='you@example.com'
         value={data.email}
-        field={{ name: "email", invalid: showError, description: isValid }}
+        field={{ name: "email", error: showError ? "Please enter a valid email address." : "", description: isValid }}
         {...inlineValidation({ get: showcaseRouteMap.api.validate.href(), target: `#${SHOW_VALIDATE_ID}`, trigger: "change delay:200ms, blur" })}
       />
       {showError ? (
@@ -191,7 +191,7 @@ export const PaginateFragment: FC<{ data: PaginateData }> = ({ data }) => {
 export const DependentFragment: FC<{ data: DependentData }> = ({ data }) => {
   const items = CATEGORY_ITEMS[data.category] ?? CATEGORY_ITEMS.fruit ?? [];
   return (
-    <FormField id={SHOW_DEPENDENT_ID} name='item' class='gap-1.5'>
+    <FormField id={SHOW_DEPENDENT_ID} class='gap-1.5'>
       <FormField.Label for='dependent-item'>Item</FormField.Label>
       <Select id='dependent-item' name='item' icon={CoreIcon}>
         {items.map((item) => (
@@ -224,7 +224,7 @@ export const PreviewSection: FC = () => (
       hx-target={`#${SHOW_PREVIEW_ID}`}
       hx-swap='outerHTML'
       hx-trigger='change'>
-      <FormField name='tone' class='w-auto gap-1.5'>
+      <FormField class='w-auto gap-1.5'>
         <FormField.Label for='preview-tone'>Tone</FormField.Label>
         <Select id='preview-tone' name='tone' icon={CoreIcon}>
           {TONES.map((tone) => (
@@ -234,7 +234,7 @@ export const PreviewSection: FC = () => (
           ))}
         </Select>
       </FormField>
-      <FormField name='appearance' class='w-auto gap-1.5'>
+      <FormField class='w-auto gap-1.5'>
         <FormField.Label for='preview-appearance'>Appearance</FormField.Label>
         <Select id='preview-appearance' name='appearance' icon={CoreIcon}>
           {APPEARANCES.map((appearance) => (
@@ -244,7 +244,7 @@ export const PreviewSection: FC = () => (
           ))}
         </Select>
       </FormField>
-      <FormField name='size' class='w-auto gap-1.5'>
+      <FormField class='w-auto gap-1.5'>
         <FormField.Label for='preview-size'>Size</FormField.Label>
         <Select id='preview-size' name='size' icon={CoreIcon}>
           <Select.Option value='sm'>sm</Select.Option>
@@ -278,7 +278,7 @@ export const ValidateSection: FC = () => (
 export const SearchSection: FC = () => (
   <CatalogPanel id='demo-search' title='Live Search' description='Filter components by name — results update as you type via HTMX GET.'>
     <div class='space-y-4'>
-      <FormField name='q' class='max-w-sm gap-1.5'>
+      <FormField class='max-w-sm gap-1.5'>
         <FormField.Label name='q'>Search components</FormField.Label>
         <Input
           type='search'
@@ -311,7 +311,7 @@ export const PaginateSection: FC = () => (
 export const DependentSection: FC = () => (
   <CatalogPanel id='demo-dependent' title='Dependent Select' description='Choose a food category — the items select repopulates via HTMX GET.'>
     <div class='flex max-w-sm flex-wrap gap-6'>
-      <FormField name='category' class='min-w-32 flex-1 gap-1.5'>
+      <FormField class='min-w-32 flex-1 gap-1.5'>
         <FormField.Label for='dependent-category'>Category</FormField.Label>
         <Select
           id='dependent-category'

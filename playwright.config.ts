@@ -13,6 +13,19 @@ const LOOPBACK = `https://127.0.0.1:${PORT}`;
 const BROWSER_STATE = ".wrangler/browser-state";
 const ORIGIN_SPEC = "origin.browser.ts";
 
+// Firefox and WebKit run on devctl's `playwright-compat` server, and only `verify:cron` asks for them; a project's
+// `connectOptions` replaces Playwright's own connection whole, so it restates `exposeNetwork` and `headers`.
+const COMPAT_ENDPOINT = process.env.PLAYWRIGHT_COMPAT_WS_ENDPOINT;
+const EXPOSE_NETWORK = process.env.PW_TEST_CONNECT_EXPOSE_NETWORK;
+const CONNECT_HEADERS = process.env.PW_TEST_CONNECT_HEADERS;
+const COMPAT = COMPAT_ENDPOINT
+  ? {
+      wsEndpoint: COMPAT_ENDPOINT,
+      ...(EXPOSE_NETWORK ? { exposeNetwork: EXPOSE_NETWORK } : {}),
+      ...(CONNECT_HEADERS ? { headers: JSON.parse(CONNECT_HEADERS) } : {}),
+    }
+  : undefined;
+
 const SITE_USE = { baseURL: LOOPBACK, ignoreHTTPSErrors: true, serviceWorkers: "block" as const };
 
 // Never the default headless shell: a separate build that resolves no CSS anchor positioning, so a run against it tests a browser no reader has.
@@ -31,8 +44,22 @@ export default defineConfig({
   projects: [
     { name: "origin", testMatch: ORIGIN_SPEC, use: CHROMIUM_USE },
     { name: "chromium", testIgnore: ORIGIN_SPEC, dependencies: ["origin"], use: CHROMIUM_USE },
-    { name: "firefox", testIgnore: ORIGIN_SPEC, dependencies: ["origin"], use: { ...devices["Desktop Firefox"], ...SITE_USE } },
-    { name: "webkit", testIgnore: ORIGIN_SPEC, dependencies: ["origin"], use: { ...devices["Desktop Safari"], ...SITE_USE } },
+    ...(COMPAT
+      ? [
+          {
+            name: "firefox",
+            testIgnore: ORIGIN_SPEC,
+            dependencies: ["origin"],
+            use: { ...devices["Desktop Firefox"], ...SITE_USE, connectOptions: COMPAT },
+          },
+          {
+            name: "webkit",
+            testIgnore: ORIGIN_SPEC,
+            dependencies: ["origin"],
+            use: { ...devices["Desktop Safari"], ...SITE_USE, connectOptions: COMPAT },
+          },
+        ]
+      : []),
     { name: "workerd", testDir: "./tests/workerd", testMatch: "**/*.workerd.ts", fullyParallel: false },
   ],
   // Each workerd spec serves its own Worker through `serveWorker`, so a run of that project alone has no use for the shared dev server.

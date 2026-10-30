@@ -48,11 +48,10 @@ const CROSSINGS = ["src/worker.ts", "src/app/config.ts"];
 CROSSINGS.push("src/client/main.ts"); /* feature:showcase */
 CROSSINGS.push("src/client/main.ts"); /* feature:contact */
 CROSSINGS.push("src/client/main.ts"); /* feature:uploads */
-CROSSINGS.push("src/dev-wiring.dev.ts"); /* feature:auth */
-const OPT_INS: Pick<CloudflareWorkerStepOptions, "importBoundary" | "features" | "db"> = {};
+CROSSINGS.push("src/app/relax.dev.ts"); /* feature:auth */
+const OPT_INS: Pick<CloudflareWorkerStepOptions, "importBoundary" | "db"> = {};
 if (existsSync(resolve(ROOT, "config/features.ts"))) {
-  OPT_INS.features = {};
-  OPT_INS.importBoundary = { guarded: [], sources: ["src"], crossings: CROSSINGS };
+  OPT_INS.importBoundary = { guarded: [], sources: ["src"], crossings: CROSSINGS, features: true };
 }
 OPT_INS.db = true; /* feature:db */
 
@@ -63,7 +62,7 @@ export const STEPS: readonly Step[] = [
     root: ROOT,
     sources: ["src/", "tests/", "config/", "playwright.config.ts"],
     // `tests/workerd/` and `tests/browser/` are absent by design: each of their specs starts a real
-    // process, so they belong to the `full`-tier `test:workerd` and `test:browser` rows instead.
+    // process, so they belong to the `test:workerd` and `test:browser` rows instead.
     testSets: [
       // A module in isolation, no app: the config store, the email service, a view rendered directly.
       { label: "test:unit", sources: ["tests/unit/"] },
@@ -94,7 +93,7 @@ export const STEPS: readonly Step[] = [
       accepted: ACCEPTED,
     },
     warden: true,
-    browser: { engines: ["chromium", "firefox", "webkit"] },
+    browser: true,
     workerd: true,
     // `design.sources` stays defaulted to `["src/"]`: the top-level `sources` above names `tests/`,
     // whose specs hold deliberately self-conflicting class literals `validate-class-order` would fail.
@@ -106,7 +105,7 @@ export const STEPS: readonly Step[] = [
   }),
   // Not a bug report against the preset: `FORGE_CONSUMPTION.md` §1d assigns this row to the
   // consuming app, because only the app knows which of its directories the budget is scanned over.
-  commentBudgetStep({ root: ROOT, sources: ["src", "config", "tests"] }, { tier: "standard" }),
+  commentBudgetStep({ root: ROOT, sources: ["src", "config", "tests"] }, { tier: "unit" }),
   // No `decisionsDir`: this app owns no governing prose, and naming a directory that does not exist
   // is itself a failure here. `CLAUDE.md` and the front page are what the check reads by default.
   ...wardenAppSteps({ root: ROOT, packageName: pkg.name, queries: GOLDEN, negative: NEGATIVE, citableDirs: [`${CANON}/shared`, `${CANON}/apps`] }),

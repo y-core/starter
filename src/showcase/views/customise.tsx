@@ -63,7 +63,7 @@ const LeverCells: FC<{ dial: Dial; value: number; labelSpan?: string | undefined
         {dial.group === null ? null : <span class='sr-only'>{`${dial.group} `}</span>}
         {dial.short}
       </Label>
-      <output data-readout={dial.field} class='text-xs text-muted-foreground tabular-nums'>
+      <output data-readout={dial.field} aria-live='off' class='text-xs text-muted-foreground tabular-nums'>
         {`${value}${dial.unit}`}
       </output>
     </div>
@@ -89,7 +89,7 @@ const LeverRow: FC<{ dials: readonly Dial[]; values: DialValues }> = ({ dials, v
 
 // The `custom` option is always rendered: the client selects it the moment a slider moves off a
 // preset, and an option that is not there cannot be selected.
-/** The four shipped schemes, as a starting point to pick from — applied the moment one is chosen. */
+/** The shipped schemes, as a starting point to pick from — applied the moment one is chosen. */
 const PresetPicker: FC<{ dials: DialValues }> = ({ dials }) => {
   const current = matchPreset(dials);
   return (

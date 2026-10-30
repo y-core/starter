@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#app/dev-wiring": {
-      "forge-dev": "./src/dev-wiring.dev.ts",
-      "default": "./src/dev-wiring.strict.ts"
+    "#app/relax": {
+      "forge-dev": "./src/app/relax.dev.ts",
+      "default": "./src/app/relax.strict.ts"
     }
   },
   "packageManager": "bun@1.4.0",
@@ -36,11 +36,13 @@
     "test:workerd": "playwright test --project=workerd",
     "types:assets": "forge verify --only types:assets",
     "verify": "forge verify",
-    "verify:full": "forge verify --full",
-    "verify:quality": "forge verify --mode quality"
+    "verify:cron": "forge verify --config config/cron.ts --tier scheduled",
+    "verify:scheduled": "forge verify --tier scheduled",
+    "verify:static": "forge verify --tier static",
+    "verify:unit": "forge verify --tier unit"
   },
   "dependencies": {
-    "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.5.16/y-core-forge-0.5.16.tgz"
+    "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.6.2/y-core-forge-0.6.2.tgz"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

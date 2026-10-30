@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { attrOf, elementOf, innerOf, tagOf } from "@y-core/forge/testing";
+import { attrOf, attrsOf, elementOf, innerOf } from "@y-core/forge/testing";
 
 import { app } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
@@ -38,9 +38,11 @@ describe("Layout — the auth slice's page descriptor", () => {
 
 describe("Layout — the Account menu", () => {
   it("hands the navbar scope an anonymous visitor's filter", async () => {
-    expect(tagOf(await getHomeHtml(), 'data-scope="navbar"')).toBe(
-      '<div data-scope="navbar" data-island-state="{&quot;filters&quot;:[&quot;anonymous&quot;]}">',
-    );
+    // `class` is dropped: it holds the bar's pin classes, which are the Navbar's own placement and not this app's.
+    expect(attrsOf(await getHomeHtml(), 'data-scope="navbar"')).toEqual({
+      "data-scope": "navbar",
+      "data-island-state": "{&quot;filters&quot;:[&quot;anonymous&quot;]}",
+    });
   });
 
   it('renders the "Account" trigger label, which is not the toggle\'s accessible name', async () => {

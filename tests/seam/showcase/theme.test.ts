@@ -66,7 +66,7 @@ describe("the theme customiser page", () => {
     const res = await app.request(`${THEME_PATH}?gh=256&gc=45`, {}, MINIMUM_ENV);
 
     expect(elementOf(await res.text(), "code", "data-share-url")).toBe(
-      "<code data-share-url>/showcase/ui/theme?ah=267&amp;ac=195&amp;gh=256&amp;gc=45&amp;r=10&amp;rf=10&amp;rb=16&amp;ch=40</code>",
+      "<code data-share-url>/showcase/ui/theme?ah=267&amp;ac=115&amp;gh=256&amp;gc=45&amp;r=10&amp;rf=10&amp;rb=16&amp;ch=40</code>",
     );
   });
 });

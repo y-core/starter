@@ -71,7 +71,7 @@ describe("Layout — dead mobile-nav-markup regression guards", () => {
   it('renders data-slot="navbar" on the <details> the CSS and viewport-collapse controller key off', async () => {
     const text = await getHomeHtml();
     expect(tagOf(text, 'data-slot="navbar"').startsWith("<details ")).toBe(true);
-    expect(attrsOf(text, 'data-slot="navbar"')).toEqual({ "data-slot": "navbar", id: "primary-nav", "data-navbar-drawer": "" });
+    expect(attrsOf(text, 'data-slot="navbar"')).toEqual({ "data-slot": "navbar", id: "primary-nav", "data-navbar-drawer": "", "data-side": "top" });
   });
 
   it('renders data-scope="navbar" so the eager Resumable scope resumes the bar', async () => {

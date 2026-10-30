@@ -582,17 +582,17 @@ const CardSection: FC = () => (
 const FormFieldSection: FC = () => (
   <CatalogSection id='form-field' title='FormField'>
     <div class='w-full max-w-xs space-y-4'>
-      <FormField name='text-field'>
+      <FormField>
         <FormField.Label name='text-field'>Label</FormField.Label>
         <Input type='text' name='text-field' placeholder='Placeholder' field={{ name: "text-field", description: true }} />
         <FormField.Description name='text-field'>Helper text for this field.</FormField.Description>
       </FormField>
-      <FormField name='error-field' invalid>
+      <FormField invalid>
         <FormField.Label name='error-field'>Invalid Field</FormField.Label>
-        <Input type='text' name='error-field' value='bad input' field={{ name: "error-field", invalid: true }} />
+        <Input type='text' name='error-field' value='bad input' field={{ name: "error-field", error: "This field has an error." }} />
         <FormField.Error name='error-field'>This field has an error.</FormField.Error>
       </FormField>
-      <FormField name='select-field'>
+      <FormField>
         <FormField.Label name='select-field'>Select</FormField.Label>
         <Select name='select-field' field={{ name: "select-field" }} icon={CoreIcon}>
           <Select.Option value=''>Choose…</Select.Option>
@@ -643,7 +643,7 @@ const InputSection: FC = () => (
     <Input type='email' name='email-input' placeholder='Email input' class='max-w-xs' />
     <Input type='password' name='pw-input' placeholder='Password input' class='max-w-xs' />
     <Input type='text' name='disabled-input' placeholder='Disabled' disabled class='max-w-xs' />
-    <Input type='text' field={{ name: "invalid-input", invalid: true }} placeholder='Invalid' class='max-w-xs' />
+    <Input type='text' name='invalid-input' invalid placeholder='Invalid' class='max-w-xs' />
     <Input type='text' name='readonly-input' value='Read only' readonly class='max-w-xs' />
     <Input type='text' name='required-input' placeholder='Required' required class='max-w-xs' />
     <Input
@@ -823,23 +823,23 @@ const FilterSection: FC = () => (
 
 const OtpInputSection: FC = () => (
   <CatalogSection id='otp-input' title='OtpInput'>
-    <FormField name='show-otp'>
-      <FormField.Label>Verification code</FormField.Label>
+    <FormField>
+      <FormField.Label name='show-otp'>Verification code</FormField.Label>
       <FormField.Content>
         <OtpInput field={{ name: "show-otp" }} />
       </FormField.Content>
     </FormField>
-    <FormField name='show-otp-pin'>
-      <FormField.Label>PIN</FormField.Label>
+    <FormField>
+      <FormField.Label name='show-otp-pin'>PIN</FormField.Label>
       <FormField.Content>
         <OtpInput field={{ name: "show-otp-pin" }} length={4} size='lg' value='1234' />
       </FormField.Content>
     </FormField>
-    <FormField name='show-otp-invalid' invalid>
-      <FormField.Label>Code</FormField.Label>
+    <FormField invalid>
+      <FormField.Label name='show-otp-invalid'>Code</FormField.Label>
       <FormField.Content>
-        <OtpInput field={{ name: "show-otp-invalid", invalid: true }} value='000000' />
-        <FormField.Error>That code has expired.</FormField.Error>
+        <OtpInput field={{ name: "show-otp-invalid", error: "That code has expired." }} value='000000' />
+        <FormField.Error name='show-otp-invalid'>That code has expired.</FormField.Error>
       </FormField.Content>
     </FormField>
   </CatalogSection>
@@ -1050,7 +1050,7 @@ const CarouselSection: FC = () => (
       <Carousel.Dots ids={CAROUSEL_SLIDES.map((_, index) => `show-carousel-${index + 1}`)} />
     </Resumable>
     <Resumable name={SHOW_SCOPES.carousel} class='w-full max-w-md'>
-      <Carousel snap='center' label='Centre-snapping slides'>
+      <Carousel label='Centre-snapping slides'>
         {CAROUSEL_SLIDES.map((title, index) => (
           <CarouselSlide id={`show-carousel-center-${index + 1}`} title={title} snap='center' />
         ))}
@@ -1162,7 +1162,7 @@ const TextareaSection: FC = () => (
   <CatalogSection id='textarea' title='Textarea'>
     <Textarea name='demo-textarea' placeholder='Write something…' rows={3} class='max-w-sm' />
     <Textarea name='disabled-textarea' placeholder='Disabled' disabled rows={3} class='max-w-sm' />
-    <Textarea field={{ name: "invalid-textarea", invalid: true }} placeholder='Invalid' rows={3} class='max-w-sm' />
+    <Textarea name='invalid-textarea' invalid placeholder='Invalid' rows={3} class='max-w-sm' />
     <Textarea name='readonly-textarea' readonly rows={3} class='max-w-sm'>
       Read only
     </Textarea>
@@ -1363,7 +1363,7 @@ const DialogSection: FC = () => (
         <Dialog.Title for='show-dialog' class='text-foreground'>
           A native modal
         </Dialog.Title>
-        <Dialog.Close for='show-dialog' aria-label='Close dialog' class='size-8 rounded p-1 text-muted-foreground'>
+        <Dialog.Close for='show-dialog' aria-label='Close dialog' shape='icon' class='text-muted-foreground'>
           ×
         </Dialog.Close>
       </Dialog.Header>

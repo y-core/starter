@@ -1,7 +1,7 @@
 import { applyAssets, createApp } from "@y-core/forge/app";
 import { mergeSecurityHeaders, type SecurityHeadersOptions } from "@y-core/forge/security";
 
-import { devWiring } from "#app/dev-wiring";
+import { devWiring } from "#app/relax";
 
 import { configStore, securityHeaders } from "./app/config";
 import { type MiddlewareContribution, registerMiddleware } from "./app/middleware";
@@ -19,8 +19,9 @@ import { registerRoutes } from "./router";
 import { registerShowcase } from "./showcase/mod"; /* feature:showcase */
 import { createUploadsMiddleware, registerUploads } from "./uploads/mod"; /* feature:uploads */
 
-/** Builds the Forge app against the given CSP, widened by whatever `#app/dev-wiring` resolves to. */
+/** Builds the Forge app against the given CSP, widened by whatever `#app/relax` resolves to. */
 export function createWorker(security: SecurityHeadersOptions) {
+  const wiring = devWiring();
   const primaryNav = createPrimaryNav();
   const home = createHomeSlots();
   const health = createHealthSlots();
@@ -30,15 +31,15 @@ export function createWorker(security: SecurityHeadersOptions) {
   middleware.push(createDatabaseMiddleware()); /* feature:db */
   middleware.push(createRateLimitMiddleware()); /* feature:rate-limit */
   middleware.push(createUploadsMiddleware()); /* feature:uploads */
-  middleware.push(createAuthMiddleware(approval, devWiring.notifier)); /* feature:auth */
-  registerMiddleware(app, mergeSecurityHeaders(security, devWiring.csp), middleware);
+  middleware.push(createAuthMiddleware(approval, wiring.notifier)); /* feature:auth */
+  registerMiddleware(app, mergeSecurityHeaders(security, wiring.csp), middleware);
   registerRoutes(app, home, health);
   registerDatabase(health); /* feature:db */
   registerShowcase(app, primaryNav); /* feature:showcase */
   registerContact(app, primaryNav, home); /* feature:contact */
   registerUploads(app, primaryNav); /* feature:uploads */
   registerAuth(app, primaryNav, approval); /* feature:auth */
-  devWiring.mount?.(app, primaryNav);
+  wiring.mount?.(app, primaryNav);
   applyAssets(app);
   return app;
 }

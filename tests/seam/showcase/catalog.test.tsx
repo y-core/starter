@@ -14,7 +14,8 @@ const MINIMUM_ENV = {
 } as unknown as Env;
 
 const NOINDEX = '<meta name="robots" content="noindex">';
-const LIVE = /aria-live="[^"]*"|role="(?:status|alert|log)"/g;
+// `aria-live="off"` is the one value that declares no live region, so it is not a marker.
+const LIVE = /aria-live="(?!off")[^"]*"|role="(?:status|alert|log)"/g;
 const ANNOUNCER = /<div data-slot="announcer"[^>]*>(?:<div [^>]*><\/div>)*<\/div>/;
 
 const liveMarkers = (html: string): string[] => [...html.matchAll(LIVE)].map((match) => match[0]);
