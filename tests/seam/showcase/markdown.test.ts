@@ -16,17 +16,22 @@ const MINIMUM_ENV = {
 
 const PAGE_URL = "https://example.com/showcase/markdown";
 const PREVIEW_URL = "https://example.com/showcase/markdown/preview";
+const TASKS_URL = "https://example.com/showcase/markdown/tasks";
 
 const NOINDEX = '<meta name="robots" content="noindex">';
 
 const URLENCODED = { "Content-Type": "application/x-www-form-urlencoded" };
 
-const post = (body: BodyInit, headers: Record<string, string> = {}) =>
-  app.request(PREVIEW_URL, { method: "POST", body, headers: { "Sec-Fetch-Site": "same-origin", ...headers } }, MINIMUM_ENV);
+const postTo = (url: string, body: BodyInit, headers: Record<string, string> = {}) =>
+  app.request(url, { method: "POST", body, headers: { "Sec-Fetch-Site": "same-origin", ...headers } }, MINIMUM_ENV);
 
-const form = (fields: Record<string, string>) => {
+const post = (body: BodyInit, headers: Record<string, string> = {}) => postTo(PREVIEW_URL, body, headers);
+
+const postTasks = (body: BodyInit, headers: Record<string, string> = {}) => postTo(TASKS_URL, body, headers);
+
+const form = (fields: Record<string, string | readonly string[]>) => {
   const data = new FormData();
-  for (const [name, value] of Object.entries(fields)) data.set(name, value);
+  for (const [name, value] of Object.entries(fields)) for (const one of typeof value === "string" ? [value] : value) data.append(name, one);
   return data;
 };
 
@@ -178,6 +183,82 @@ describe("the markdown preview action's guards", () => {
 
   it("refuses a post carrying no Fetch Metadata with 403, failing closed", async () => {
     const res = await app.request(PREVIEW_URL, { method: "POST", body: form({ source: "a" }) }, MINIMUM_ENV);
+    expect(await answer(res)).toEqual({ status: 403, body: "Forbidden" });
+  });
+});
+
+describe("the markdown task action", () => {
+  it("answers the source with the posted box ticked and every other unticked, and the new tally", async () => {
+    const res = await postTasks(form({ source: "- [x] a\n- [ ] b\n- [ ] c", task: ["2", "3"] }));
+    const body = await res.text();
+
+    expect([res.status, tagOf(body, 'name="source"'), elementOf(body, "p", 'class="text-sm text-muted-foreground"')]).toEqual([
+      200,
+      '<input type="hidden" name="source" value="- [ ] a\n- [x] b\n- [x] c">',
+      '<p class="text-sm text-muted-foreground">2 of 3 done</p>',
+    ]);
+  });
+
+  it("answers a post naming no box with every box unticked", async () => {
+    const res = await postTasks(new URLSearchParams({ source: "- [x] a" }).toString(), URLENCODED);
+    const body = await res.text();
+
+    expect([res.status, tagOf(body, 'name="source"')]).toEqual([200, '<input type="hidden" name="source" value="- [ ] a">']);
+  });
+
+  it("refuses a line holding no box with 409, naming the line and keeping the posted source", async () => {
+    const res = await postTasks(form({ source: "- [ ] a\n\ntext", task: "3" }));
+    const body = await res.text();
+
+    expect([res.status, body.match(/No task box on line [^<]*/)?.[0], tagOf(body, 'name="source"')]).toEqual([
+      409,
+      "No task box on line 3.",
+      '<input type="hidden" name="source" value="- [ ] a\n\ntext">',
+    ]);
+  });
+
+  it("refuses a task value holding a non-digit with 422 naming the field", async () => {
+    const res = await postTasks(form({ source: "- [ ] a", task: "x1" }));
+    expect(await answer(res)).toEqual({ status: 422, body: refusal("task") });
+  });
+
+  it("refuses a source of ten thousand and one characters with 422 naming the field", async () => {
+    const res = await postTasks(form({ source: "a".repeat(10001) }));
+    expect(await answer(res)).toEqual({ status: 422, body: refusal("source") });
+  });
+
+  it("refuses an undeclared field with 422 naming it", async () => {
+    const res = await postTasks(form({ source: "a", extra: "b" }));
+    expect(await answer(res)).toEqual({ status: 422, body: refusal("extra") });
+  });
+
+  it("refuses a body over the form cap with 413", async () => {
+    const res = await postTasks(`source=${"a".repeat(FORM_MAX_BYTES_DEFAULT)}`, URLENCODED);
+    expect(await answer(res)).toEqual({
+      status: 413,
+      body: dangerBox("<p>The submitted form is too large. Please reduce its size and try again.</p>"),
+    });
+  });
+});
+
+describe("the markdown task action's guards", () => {
+  it("refuses a body that is not a form encoding with 415", async () => {
+    const res = await postTasks(JSON.stringify({ source: "a" }), { "Content-Type": "application/json" });
+    expect(await answer(res)).toEqual({ status: 415, body: "Unsupported Media Type" });
+  });
+
+  it("refuses a cross-site post with 403", async () => {
+    const res = await postTasks(form({ source: "a" }), { "Sec-Fetch-Site": "cross-site" });
+    expect(await answer(res)).toEqual({ status: 403, body: "Forbidden" });
+  });
+
+  it("refuses a same-site post with 403, since a sibling subdomain is not this origin", async () => {
+    const res = await postTasks(form({ source: "a" }), { "Sec-Fetch-Site": "same-site" });
+    expect(await answer(res)).toEqual({ status: 403, body: "Forbidden" });
+  });
+
+  it("refuses a post carrying no Fetch Metadata with 403, failing closed", async () => {
+    const res = await app.request(TASKS_URL, { method: "POST", body: form({ source: "a" }) }, MINIMUM_ENV);
     expect(await answer(res)).toEqual({ status: 403, body: "Forbidden" });
   });
 });

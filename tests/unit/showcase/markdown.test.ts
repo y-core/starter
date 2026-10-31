@@ -2,7 +2,13 @@ import { describe, expect, it } from "bun:test";
 
 import { v } from "@y-core/forge/validation";
 
-import { MarkdownPreviewSchema, renderShowcaseMarkdown } from "../../../src/showcase/model/markdown";
+import {
+  MarkdownPreviewSchema,
+  MarkdownTasksSchema,
+  renderShowcaseMarkdown,
+  renderShowcaseTasks,
+  tickShowcaseTasks,
+} from "../../../src/showcase/model/markdown";
 
 const render = (source: string) => String(renderShowcaseMarkdown(source, { "theme customiser": "/t" }));
 
@@ -22,7 +28,7 @@ describe("renderShowcaseMarkdown callouts", () => {
   });
 
   it("leaves a kind outside the dialect as a plain blockquote", () => {
-    expect(render("> [!danger] Nope\n> Stays a quote.")).toBe("<blockquote>\n<p>[!danger] Nope\nStays a quote.</p>\n</blockquote>");
+    expect(render("> [!danger] Nope\n> Stays a quote.")).toBe("<blockquote>\n<p>[!danger] Nope<br>\nStays a quote.</p>\n</blockquote>");
   });
 });
 
@@ -96,6 +102,86 @@ describe("renderShowcaseMarkdown CommonMark and GFM blocks", () => {
     expect(render("x[^1]\n\n[^1]: note")).toBe(
       '<p>x<sup><a href="#user-content-fn-1" id="user-content-fnref-1" data-footnote-ref aria-describedby="footnote-label">1</a></sup></p>\n<section data-footnotes class="footnotes"><h2 class="sr-only" id="footnote-label">Footnotes</h2>\n<ol>\n<li id="user-content-fn-1">\n<p>note <a href="#user-content-fnref-1" data-footnote-backref="" aria-label="Back to reference 1" class="data-footnote-backref">↩</a></p>\n</li>\n</ol>\n</section>',
     );
+  });
+});
+
+describe("renderShowcaseMarkdown render options", () => {
+  it("marks an inline link nofollow noopener", () => {
+    expect(render("[a](https://example.com)")).toBe('<p><a href="https://example.com" rel="nofollow noopener">a</a></p>');
+  });
+
+  it("writes no rel on a wiki link, which is internal", () => {
+    expect(render("[[Theme customiser]]")).toBe('<p><a href="/t" class="wiki-link">Theme customiser</a></p>');
+  });
+
+  it("renders a level-one heading as h2, since the page owns the h1", () => {
+    expect(render("# T")).toBe("<h2>T</h2>");
+  });
+
+  it("renders a level-six heading as h6, the deepest level there is", () => {
+    expect(render("###### T")).toBe("<h6>T</h6>");
+  });
+
+  it("writes a soft line break as a br", () => {
+    expect(render("a\nb")).toBe("<p>a<br>\nb</p>");
+  });
+});
+
+describe("renderShowcaseTasks", () => {
+  it("writes each task box as a task field in a label, its value the box's 1-based line", () => {
+    expect(String(renderShowcaseTasks("- [x] a\n\n- [ ] b", {}).rendering)).toBe(
+      '<ul class="contains-task-list">\n<li class="task-list-item">\n<p><label><input type="checkbox" name="task" value="1" checked> a</label></p>\n</li>\n<li class="task-list-item">\n<p><label><input type="checkbox" name="task" value="3"> b</label></p>\n</li>\n</ul>',
+    );
+  });
+
+  it("counts the boxes and the ticked ones, nested boxes included", () => {
+    const { done, total } = renderShowcaseTasks("- [x] a\n  - [x] b\n- [ ] c\n- d", {});
+    expect({ done, total }).toEqual({ done: 2, total: 3 });
+  });
+});
+
+describe("tickShowcaseTasks", () => {
+  it("ticks the box on each posted line", () => {
+    expect(tickShowcaseTasks("- [ ] a\n- [ ] b", [2])).toEqual({ ok: true, data: "- [ ] a\n- [x] b" });
+  });
+
+  it("unticks every box whose line is not posted", () => {
+    expect(tickShowcaseTasks("- [x] a\n- [X] b", [])).toEqual({ ok: true, data: "- [ ] a\n- [ ] b" });
+  });
+
+  it("refuses with the posted lines that hold no box, leaving the source alone", () => {
+    expect(tickShowcaseTasks("- [ ] a\n\ntext", [1, 3, 9])).toEqual({ ok: false, error: [3, 9] });
+  });
+});
+
+describe("MarkdownTasksSchema", () => {
+  const parse = (input: unknown) => {
+    const result = v.safeParse(MarkdownTasksSchema, input);
+    return result.success ? result.output : null;
+  };
+
+  it("reads a lone task value as a one-line list", () => {
+    expect(parse({ source: "a", task: "3" })).toEqual({ source: "a", task: [3] });
+  });
+
+  it("reads repeated task values as a list of lines", () => {
+    expect(parse({ source: "a", task: ["1", "4"] })).toEqual({ source: "a", task: [1, 4] });
+  });
+
+  it("reads an absent task field as no ticked lines", () => {
+    expect(parse({ source: "a" })).toEqual({ source: "a", task: [] });
+  });
+
+  it("refuses a task value holding a non-digit", () => {
+    expect(parse({ source: "a", task: "x7" })).toBeNull();
+  });
+
+  it("refuses line zero, since lines count from one", () => {
+    expect(parse({ source: "a", task: "0" })).toBeNull();
+  });
+
+  it("refuses an undeclared field", () => {
+    expect(parse({ source: "a", extra: "b" })).toBeNull();
   });
 });
 

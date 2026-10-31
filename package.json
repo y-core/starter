@@ -42,6 +42,11 @@
     "verify:unit": "forge verify --tier unit"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.0",
+    "@codemirror/lang-markdown": "^6.5.0",
+    "@codemirror/language": "^6.12.0",
+    "@codemirror/state": "^6.7.0",
+    "@codemirror/view": "^6.43.0",
     "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.6.2/y-core-forge-0.6.2.tgz"
   },
   "devDependencies": {

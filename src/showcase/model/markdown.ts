@@ -1,30 +1,25 @@
 import { type SafeHtml, rawHtml } from "@y-core/forge/html";
 import {
   codeBlockText,
-  createCalloutTransform,
-  createWikiLinkConstruct,
-  defineMarkdownSyntax,
+  createUrlPolicy,
   type ElementRule,
   type HtmlSchema,
-  isSafeUrl,
+  listTasks,
+  MARKDOWN_ELEMENTS,
   type MarkdownNodeHandlers,
   parseMarkdown,
   renderMarkdownHtml,
   sanitizeSvg,
+  setTasks,
   SVG_ATTRIBUTES,
   SVG_TAGS,
   writeSvg,
 } from "@y-core/forge/render/markdown";
+import type { Result } from "@y-core/forge/result";
 import { formMultilineText, v } from "@y-core/forge/validation";
 
-import type { WikiPages } from "./types";
-
-const CALLOUT_KINDS = ["note", "tip", "warning"] as const;
-
-const SYNTAX = defineMarkdownSyntax({
-  inline: [createWikiLinkConstruct({ embedId: () => null })],
-  blocks: [createCalloutTransform(CALLOUT_KINDS)],
-});
+import { resolveWikiPage, SHOWCASE_SYNTAX } from "./markdown-syntax";
+import type { ShowcaseTaskList, WikiPages } from "./types";
 
 const SVG_URL_TAGS = new Set(["use", "pattern"]);
 
@@ -35,43 +30,16 @@ const SVG_ELEMENTS: Readonly<Record<string, ElementRule>> = Object.fromEntries(
   ]),
 );
 
+const allowsUrl = createUrlPolicy({ linkProtocols: ["https", "mailto"], srcProtocols: ["https"] });
+
 const SCHEMA: HtmlSchema = {
-  url: (candidate) => (isSafeUrl(candidate) ? candidate.value : null),
+  url: (candidate) => (allowsUrl(candidate) ? candidate.value : null),
   elements: {
-    p: { attributes: ["class"], patterns: { class: /^callout-title$/ } },
-    h1: {},
-    h2: { attributes: ["id", "class"], patterns: { class: /^sr-only$/ } },
-    h3: {},
-    h4: {},
-    h5: {},
-    h6: {},
-    blockquote: {},
-    pre: {},
-    em: {},
-    strong: {},
-    del: {},
-    hr: {},
-    br: {},
-    sup: {},
-    table: {},
-    thead: {},
-    tbody: {},
-    tr: {},
-    ul: { attributes: ["class"], patterns: { class: /^contains-task-list$/ } },
-    ol: { attributes: ["start", "class"], patterns: { start: /^\d+$/, class: /^contains-task-list$/ } },
-    li: { attributes: ["id", "class"], patterns: { class: /^task-list-item$/ } },
-    input: { attributes: ["type", "checked", "disabled"], patterns: { type: /^checkbox$/ }, requires: ["type"] },
-    th: { attributes: ["align"], patterns: { align: /^(left|center|right)$/ } },
-    td: { attributes: ["align"], patterns: { align: /^(left|center|right)$/ } },
-    code: { attributes: ["class"], patterns: { class: /^language-[\w-]+$/ } },
-    a: {
-      attributes: ["href", "title", "class", "id", "aria-describedby", "aria-label", "data-footnote-ref", "data-footnote-backref"],
-      patterns: { class: /^(wiki-link|data-footnote-backref)$/ },
-      urls: ["href"],
-      requires: ["href"],
-    },
-    img: { attributes: ["src", "alt", "title"], urls: ["src"], requires: ["src"] },
-    section: { attributes: ["data-footnotes", "class"], patterns: { class: /^footnotes$/ } },
+    ...MARKDOWN_ELEMENTS,
+    p: { attributes: [...(MARKDOWN_ELEMENTS.p?.attributes ?? []), "class"], patterns: { class: /^callout-title$/ } },
+    code: { ...MARKDOWN_ELEMENTS.code, patterns: { class: /^language-[\w-]+$/ } },
+    a: { ...MARKDOWN_ELEMENTS.a, patterns: { class: /^(wiki-link|data-footnote-backref)$/ } },
+    img: { ...MARKDOWN_ELEMENTS.img, requires: ["src"] },
     aside: { attributes: ["class"], patterns: { class: /^callout callout-(note|tip|warning)$/ } },
     ...SVG_ELEMENTS,
     svgA: { tag: "a", attributes: ["id", ...(SVG_ATTRIBUTES.a ?? [])], urls: ["href", "xlink:href"] },
@@ -114,8 +82,7 @@ function createHandlers(pages: WikiPages): MarkdownNodeHandlers {
     wikiLink: {
       enter: (node, { writer }) => {
         if (node.type !== "wikiLink") return;
-        const key = node.target.trim().toLowerCase();
-        const href = Object.hasOwn(pages, key) ? pages[key] : undefined;
+        const href = resolveWikiPage(pages, node.target);
         writer.open(
           "a",
           href === undefined
@@ -132,9 +99,28 @@ function createHandlers(pages: WikiPages): MarkdownNodeHandlers {
   };
 }
 
+const RENDER_OPTIONS = { schema: SCHEMA, links: { rel: "nofollow noopener" }, headingOffset: 1, breaks: true } as const;
+
 /** Renders a showcase markdown source through the page's allowlist, resolving wiki links against `pages`. @public */
 export function renderShowcaseMarkdown(source: string, pages: WikiPages): SafeHtml {
-  return rawHtml(renderMarkdownHtml(parseMarkdown(source, SYNTAX), { schema: SCHEMA, handlers: createHandlers(pages) }));
+  return rawHtml(renderMarkdownHtml(parseMarkdown(source, SHOWCASE_SYNTAX), { ...RENDER_OPTIONS, handlers: createHandlers(pages) }));
+}
+
+/** Renders a showcase markdown source with each task box a `task` field, counting the boxes and the ticked ones. @public */
+export function renderShowcaseTasks(source: string, pages: WikiPages): ShowcaseTaskList {
+  const document = parseMarkdown(source, SHOWCASE_SYNTAX);
+  const tasks = listTasks(document);
+  return {
+    source,
+    rendering: rawHtml(renderMarkdownHtml(document, { ...RENDER_OPTIONS, handlers: createHandlers(pages), tasks: { name: TASK_FIELD } })),
+    done: tasks.filter((task) => task.checked).length,
+    total: tasks.length,
+  };
+}
+
+/** Ticks the task boxes on `ticked` lines and unticks every other, or fails with the lines that hold no box. @public */
+export function tickShowcaseTasks(source: string, ticked: readonly number[]): Result<string, readonly number[]> {
+  return setTasks(source, parseMarkdown(source, SHOWCASE_SYNTAX), new Set(ticked));
 }
 
 /** The longest source the preview action accepts. @public */
@@ -142,6 +128,23 @@ export const MARKDOWN_SOURCE_MAX_LENGTH = 10_000;
 
 /** The preview action's form body. @public */
 export const MarkdownPreviewSchema = v.strictObject({ source: v.pipe(formMultilineText(), v.maxLength(MARKDOWN_SOURCE_MAX_LENGTH)) });
+
+/** The form field each task box posts its line under. @public */
+export const TASK_FIELD = "task";
+
+const TaskLineSchema = v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), v.minValue(1));
+
+/** The task form's body: the source, and the line of each ticked box, which a form posts once or repeated. @public */
+export const MarkdownTasksSchema = v.strictObject({
+  source: MarkdownPreviewSchema.entries.source,
+  [TASK_FIELD]: v.optional(
+    v.pipe(
+      v.union([TaskLineSchema, v.array(TaskLineSchema)]),
+      v.transform((lines) => (Array.isArray(lines) ? lines : [lines])),
+    ),
+    [],
+  ),
+});
 
 /** The document the editor opens on, exercising each construct the dialect adds. @public */
 export const MARKDOWN_SAMPLE = `# Markdown, rendered on the server
@@ -164,4 +167,13 @@ Wiki links resolve against the showcase: [[Theme customiser]], [[Components|the 
 - [ ] Render the footnote[^1]
 
 [^1]:Rendered after the document.
+`;
+
+/** The task list the task form opens on. @public */
+export const MARKDOWN_TASK_SAMPLE = `Release checklist
+
+- [x] Tag the release
+- [ ] Publish the notes
+  - [ ] Link the [[Markdown]] page
+- [ ] Announce it
 `;

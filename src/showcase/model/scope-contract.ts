@@ -8,4 +8,6 @@ export const SHOW_SCOPES = {
   filter: "show-filter",
   rovingFocus: "show-roving-focus",
   navDrawer: "show-nav-drawer",
+  markdown: "show-markdown",
+  markdownViewport: "show-markdown-viewport",
 } as const;

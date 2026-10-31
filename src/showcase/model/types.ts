@@ -102,6 +102,16 @@ export type WikiPages = Readonly<Record<string, string>>;
 export interface MarkdownDemoData {
   source: string;
   preview: SafeHtml;
+  tasks: ShowcaseTaskList;
+  pages: WikiPages;
+}
+
+/** A task list's source, its rendering with each box a form field, and how many of its boxes are ticked. @public */
+export interface ShowcaseTaskList {
+  source: string;
+  rendering: SafeHtml;
+  done: number;
+  total: number;
 }
 
 /** One billed item, priced in whole cents. @public */

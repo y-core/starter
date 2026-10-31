@@ -13,7 +13,7 @@ import {
   toastController,
   validateController,
 } from "./controllers/fragments";
-import { createMarkdownPreviewController, markdownController } from "./controllers/markdown";
+import { createMarkdownPreviewController, createMarkdownTasksController, markdownController } from "./controllers/markdown";
 import { createInvoicePdfController } from "./controllers/pdf";
 import { themeController } from "./controllers/theme";
 import { createTurnstileVerifyController } from "./controllers/turnstile-verify";
@@ -50,6 +50,7 @@ export function registerShowcase(app: Forge<AppEnv>, primaryNav: PrimaryNav): vo
         avatar: avatarController,
         turnstileVerify: createTurnstileVerifyController(),
         markdownPreview: createMarkdownPreviewController(),
+        markdownTasks: createMarkdownTasksController(),
       },
     }),
   );

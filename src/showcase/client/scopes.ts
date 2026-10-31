@@ -1,3 +1,4 @@
+import { mountMarkdownTextarea } from "@y-core/forge/render/markdown/editor/textarea/client";
 import {
   announce,
   bindAttr,
@@ -63,6 +64,7 @@ import {
   LAZY_RETRY_STATUS_REF,
   lazyRetryAttempt,
 } from "../model/lazy-contract";
+import { MARKDOWN_VIEWPORT_REF } from "../model/markdown-contract";
 import { SHOW_SCOPES } from "../model/scope-contract";
 import { TOAST_CYCLE_GAP, TOAST_CYCLE_SCOPE } from "../model/toast-contract";
 
@@ -85,6 +87,30 @@ registerScope(SHOW_SCOPES.contextMenu, {
     };
     root.addEventListener("contextmenu", onContextMenu);
     return () => root.removeEventListener("contextmenu", onContextMenu);
+  },
+});
+
+// Eager: the keys are bound before the first keystroke, and a textarea stamps no `data-on-*` for a lazy
+// scope to resume on.
+registerScope(SHOW_SCOPES.markdown, { eager: true, setup: ({ root }) => mountMarkdownTextarea(root) });
+
+// Eager because `lazy` owns the waiting: CodeMirror is imported only once the editor pane is first seen.
+registerScope(SHOW_SCOPES.markdownViewport, {
+  eager: true,
+  setup: ({ root }) => {
+    let unmount: (() => void) | undefined;
+    const stop = lazy({
+      ref: MARKDOWN_VIEWPORT_REF,
+      within: root,
+      load: () => import("./markdown-viewport"),
+      init: (mod, el) => {
+        unmount = mod.mountShowcaseViewport(el);
+      },
+    });
+    return () => {
+      stop();
+      unmount?.();
+    };
   },
 });
 

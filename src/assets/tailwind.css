@@ -1,6 +1,7 @@
 /* `custom.css` is this app's own colour scheme, imported after forge so its steps replace
    `theme-neutral.css`'s by ordinary cascade. */
 @import "@y-core/forge/ui/assets/css/tailwind.css";
+@import "@y-core/forge/ui/assets/css/markdown.css";
 @import "./css/custom.css";
 
 @import "@y-core/forge/logging/sources.css";

@@ -2,34 +2,78 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { hxAttrs, SWAP } from "@y-core/forge/render/htmx";
 import type { FC } from "@y-core/forge/render/jsx";
-import { FormField, Textarea } from "@y-core/forge/ui/core";
+import { FormField, Separator, Textarea, Toggle } from "@y-core/forge/ui/core";
+import { Resumable } from "@y-core/forge/ui/server";
 
-import type { MarkdownDemoData } from "../model/types";
+import {
+  MARKDOWN_VIEWPORT_HOST_REF,
+  MARKDOWN_VIEWPORT_PAGES_ATTR,
+  MARKDOWN_VIEWPORT_STYLED_REF,
+  MARKDOWN_VIEWPORT_REF,
+  MARKDOWN_VIEWPORT_SCROLLER_REF,
+  MARKDOWN_VIEWPORT_SOURCE_REF,
+} from "../model/markdown-contract";
+import { SHOW_SCOPES } from "../model/scope-contract";
+import type { MarkdownDemoData, ShowcaseTaskList } from "../model/types";
 import { showcaseRouteMap } from "../routes";
 import { CatalogPanel } from "./components";
 
 /** The element the preview action's fragment replaces the contents of. @public */
 export const SHOW_MARKDOWN_PREVIEW_ID = "show-markdown-preview";
 
-const PREVIEW_CLASS =
-  "min-w-0 space-y-4 rounded-xl border border-border bg-background p-4 text-sm text-foreground [&_.callout]:space-y-2 [&_.callout]:rounded-lg [&_.callout]:border-s-4 [&_.callout]:p-4 [&_.callout-note]:border-status-info-border [&_.callout-note]:bg-status-info-subtle [&_.callout-note]:text-status-info-subtle-foreground [&_.callout-tip]:border-status-success-border [&_.callout-tip]:bg-status-success-subtle [&_.callout-tip]:text-status-success-subtle-foreground [&_.callout-title]:font-semibold [&_.callout-warning]:border-status-warning-border [&_.callout-warning]:bg-status-warning-subtle [&_.callout-warning]:text-status-warning-subtle-foreground [&_.wiki-link]:text-primary [&_.wiki-link]:underline [&_h1]:text-2xl [&_h1]:text-balance [&_h1]:font-bold [&_h2]:text-xl [&_h2]:text-balance [&_h2]:font-semibold [&_ol]:list-decimal [&_ol]:ps-6 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:font-mono [&_pre]:text-xs [&_svg]:h-auto [&_svg]:max-w-full [&_table]:w-full [&_table]:border-collapse [&_ul]:list-disc [&_ul]:ps-6";
+/** The form the task action's fragment replaces the contents of. @public */
+export const SHOW_MARKDOWN_TASKS_ID = "show-markdown-tasks";
 
-/** The markdown page body: a source editor that posts on input, beside the preview it refreshes. @public */
+/** The element the CodeMirror editor's posts replace the contents of. @public */
+export const SHOW_MARKDOWN_VIEWER_ID = "show-markdown-viewer";
+
+const RENDERED_CLASS =
+  "markdown text-sm text-foreground [&_.callout]:space-y-2 [&_.callout]:rounded-lg [&_.callout]:border-s-4 [&_.callout]:p-4 [&_.callout-note]:border-status-info-border [&_.callout-note]:bg-status-info-subtle [&_.callout-note]:text-status-info-subtle-foreground [&_.callout-tip]:border-status-success-border [&_.callout-tip]:bg-status-success-subtle [&_.callout-tip]:text-status-success-subtle-foreground [&_.callout-title]:font-semibold [&_.callout-warning]:border-status-warning-border [&_.callout-warning]:bg-status-warning-subtle [&_.callout-warning]:text-status-warning-subtle-foreground [&_svg]:h-auto [&_svg]:max-w-full";
+
+const SPLIT_CLASS =
+  "grid overflow-hidden rounded-xl border border-border bg-background lg:h-[36rem] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]";
+
+const PANE_CLASS = "flex min-h-0 min-w-0 flex-col";
+
+const SOURCE_CLASS = "field-sizing-fixed min-h-0 flex-1 rounded-none border-0 font-mono text-xs lg:max-h-none lg:resize-none";
+
+// The viewport reads these through its shadow root and ships no fallback, so an unset size renders a heading at body size.
+const VIEWPORT_SCROLLER_CLASS =
+  "min-h-0 flex-1 overflow-y-auto [--md-code-font:var(--font-mono)] [--md-h1-size:1.5em] [--md-h1-weight:700] [--md-h2-size:1.3em] [--md-h2-weight:700] [--md-h3-size:1.15em] [--md-h3-weight:600] [--md-h4-size:1em] [--md-h4-weight:600] [--md-h5-size:1em] [--md-h5-weight:600] [--md-h6-size:1em] [--md-h6-weight:600]";
+
+const PANE_HEAD_CLASS =
+  "flex min-h-12 w-full items-center border-b border-border bg-muted px-4 py-2 text-xs leading-normal font-medium text-muted-foreground";
+
+/** The task form's contents: the source it was rendered from, the rendering with its boxes, and the tally. @public */
+export const MarkdownTasksFields: FC<{ tasks: ShowcaseTaskList }> = ({ tasks }) => (
+  <>
+    <input type='hidden' name='source' value={tasks.source} />
+    <div class={`${RENDERED_CLASS} min-w-0 rounded-xl border border-border bg-background p-4`}>{tasks.rendering}</div>
+    <p class='text-sm text-muted-foreground'>
+      {tasks.done} of {tasks.total} done
+    </p>
+  </>
+);
+
+/** The markdown page body: a source editor beside the preview it refreshes, the same split over a lazily loaded CodeMirror editor, then a task list that posts each tick. @public */
 export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
   <main id='main-content' class='mx-auto max-w-5xl min-w-0 flex-1 space-y-6 px-6 py-10 lg:px-10'>
     <h1 class='text-3xl font-bold text-balance text-foreground'>Markdown</h1>
     <CatalogPanel
       id='markdown-preview'
       title='Live preview'
-      description='The server renders each edit through an allowlist, with callouts, wiki links to showcase pages and sanitised SVG fences.'>
-      <div class='grid gap-6 lg:grid-cols-2'>
-        <FormField>
-          <FormField.Label name='source'>Markdown source</FormField.Label>
+      description='The server renders each edit through an allowlist, with callouts, wiki links to showcase pages and sanitised SVG fences. Enter continues a list, and Mod-B, Mod-I, Mod-E and Mod-K wrap the selection.'>
+      <Resumable name={SHOW_SCOPES.markdown} class={SPLIT_CLASS}>
+        <FormField class={`${PANE_CLASS} gap-0`}>
+          <FormField.Label name='source' class={PANE_HEAD_CLASS}>
+            Markdown source
+          </FormField.Label>
           <Textarea
             name='source'
             rows={18}
-            class='font-mono text-xs'
+            class={SOURCE_CLASS}
             field={{ name: "source" }}
+            data-markdown
             {...hxAttrs({
               post: showcaseRouteMap.api.markdownPreview.href(),
               target: `#${SHOW_MARKDOWN_PREVIEW_ID}`,
@@ -39,10 +83,69 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
             {data.source}
           </Textarea>
         </FormField>
-        <div id={SHOW_MARKDOWN_PREVIEW_ID} class={PREVIEW_CLASS}>
-          {data.preview}
+        <Separator orientation='vertical' class='max-lg:hidden' />
+        <div class={`${PANE_CLASS} max-lg:border-t max-lg:border-border`}>
+          <p class={PANE_HEAD_CLASS}>Preview</p>
+          <div id={SHOW_MARKDOWN_PREVIEW_ID} class={`${RENDERED_CLASS} min-h-0 flex-1 overflow-y-auto p-4`}>
+            {data.preview}
+          </div>
         </div>
-      </div>
+      </Resumable>
+    </CatalogPanel>
+    <CatalogPanel
+      id='markdown-editor'
+      title='CodeMirror editor'
+      description='The editor arrives when this panel is first seen, hiding markdown syntax off the line the cursor is on; until then the textarea edits. Each edit posts to the same allowlist renderer as the live preview.'>
+      <Resumable name={SHOW_SCOPES.markdownViewport} class={SPLIT_CLASS}>
+        <div data-ref={MARKDOWN_VIEWPORT_REF} class={PANE_CLASS} {...{ [MARKDOWN_VIEWPORT_PAGES_ATTR]: JSON.stringify(data.pages) }}>
+          <div class={`${PANE_HEAD_CLASS} justify-between gap-2`}>
+            <span>Editor</span>
+            <Toggle data-ref={MARKDOWN_VIEWPORT_STYLED_REF} size='sm' pressed disabled>
+              Style markdown
+            </Toggle>
+          </div>
+          <Textarea
+            name='source'
+            rows={18}
+            class={SOURCE_CLASS}
+            aria-label='Markdown source'
+            data-ref={MARKDOWN_VIEWPORT_SOURCE_REF}
+            {...hxAttrs({
+              post: showcaseRouteMap.api.markdownPreview.href(),
+              target: `#${SHOW_MARKDOWN_VIEWER_ID}`,
+              swap: SWAP.innerHtml,
+              trigger: "input changed delay:300ms",
+            })}>
+            {data.source}
+          </Textarea>
+          <div data-ref={MARKDOWN_VIEWPORT_SCROLLER_REF} class={VIEWPORT_SCROLLER_CLASS} hidden>
+            <div data-ref={MARKDOWN_VIEWPORT_HOST_REF} />
+          </div>
+        </div>
+        <Separator orientation='vertical' class='max-lg:hidden' />
+        <div class={`${PANE_CLASS} max-lg:border-t max-lg:border-border`}>
+          <p class={PANE_HEAD_CLASS}>Viewer</p>
+          <div id={SHOW_MARKDOWN_VIEWER_ID} class={`${RENDERED_CLASS} min-h-0 flex-1 overflow-y-auto p-4`}>
+            {data.preview}
+          </div>
+        </div>
+      </Resumable>
+    </CatalogPanel>
+    <CatalogPanel
+      id='markdown-tasks'
+      title='Task list'
+      description='Each box is a form field carrying its line; the server rewrites only the character between the brackets of each box that changed.'>
+      <form
+        id={SHOW_MARKDOWN_TASKS_ID}
+        class='space-y-3'
+        {...hxAttrs({
+          post: showcaseRouteMap.api.markdownTasks.href(),
+          target: `#${SHOW_MARKDOWN_TASKS_ID}`,
+          swap: SWAP.innerHtml,
+          trigger: "change",
+        })}>
+        <MarkdownTasksFields tasks={data.tasks} />
+      </form>
     </CatalogPanel>
   </main>
 );

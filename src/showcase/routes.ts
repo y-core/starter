@@ -20,5 +20,6 @@ export const showcaseRouteMap = route({
     avatar: get("/showcase/ui/api/avatar"),
     turnstileVerify: post("/showcase/ui/api/turnstile-verify"),
     markdownPreview: post("/showcase/markdown/preview"),
+    markdownTasks: post("/showcase/markdown/tasks"),
   },
 });

@@ -105,7 +105,7 @@ export const STEPS: readonly Step[] = [
   }),
   // Not a bug report against the preset: `FORGE_CONSUMPTION.md` §1d assigns this row to the
   // consuming app, because only the app knows which of its directories the budget is scanned over.
-  commentBudgetStep({ root: ROOT, sources: ["src", "config", "tests"] }, { tier: "unit" }),
+  commentBudgetStep({ root: ROOT, sources: ["src", "config", "tests"] }),
   // No `decisionsDir`: this app owns no governing prose, and naming a directory that does not exist
   // is itself a failure here. `CLAUDE.md` and the front page are what the check reads by default.
   ...wardenAppSteps({ root: ROOT, packageName: pkg.name, queries: GOLDEN, negative: NEGATIVE, citableDirs: [`${CANON}/shared`, `${CANON}/apps`] }),

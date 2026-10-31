@@ -85,7 +85,9 @@ never the body itself (`AGENT_GUIDE.md` §10).
 - ALWAYS start a code review with the `warden-review` skill (`AGENT_GUIDE.md` §5c)
 - ALWAYS reach the ledger over MCP, and never work from a remembered copy of its rules
   (`AGENT_WORKFLOW.md` §5). Scope is a property of the URL, so no ledger tool takes a `project`
-  argument
+  argument, and filing a task in any project but the connected one needs the user's permission first
+- ALWAYS ring `forge-review` with the `handoff` skill in the turn that moves a task to `review`, never
+  asking the user first (`AGENT_WORKFLOW.md` §5a)
 - Use `rg` for content search, `find` for file search, and LSP for definitions and references
   (`AGENT_WORKFLOW.md` §2)
 
@@ -98,10 +100,6 @@ never the body itself (`AGENT_GUIDE.md` §10).
   Playwright's `workerd` project, `tests/browser/` under a real browser. A new spec goes in the one
   whose question it answers, and its filename matches the source file it covers; `tests/setup.ts` is
   shared by every directory and stays at the root
-- **ALWAYS ring `forge-review` with the `handoff` skill in the turn that moves a task to `review`** —
-  the lane offers the task for a verdict, but only the doorbell puts it in front of a reviewer, so a
-  task left in `review` unannounced waits on nobody. It is part of moving the task, never a question
-  for the user; when no `forge-review` session is listed, say the handoff was not sent (_Agents_)
 
 ---
 
@@ -465,7 +463,6 @@ claude -n forge-review    # reads the code, closes the tasks or files findings
 ```
 
 **The name is the address** — `SendMessage` reaches the peer by it, so a session started without
-`-n` is unreachable and a handoff has nowhere to go. **The protocol is the `handoff` and
-`review-handoff` skills and nothing else**: no canon section governs it, so the skills are its one
-home, written by `warden sync` from forge's corpus. Read them rather than a summary here, and file a
-change to either against forge.
+`-n` is unreachable and a handoff has nowhere to go. The protocol is the `handoff` and
+`review-handoff` skills (`AGENT_WORKFLOW.md` §5a), written by `warden sync` from forge's corpus, so a
+change to either is filed against forge.
