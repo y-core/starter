@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+import { postAsEngine } from "../caller";
+
 /** The contact POST over loopback https, from the form the home page renders. */
+
+test.beforeEach(({ context, browserName, baseURL }) => postAsEngine(context, browserName, baseURL));
 
 test("contact POST is not refused as a cross-origin request", async ({ page }) => {
   await page.goto("/");

@@ -4,7 +4,7 @@
 > the shared library is sufficient for a Worker app on its own. fetch-router over Tailwind v4 and
 > HTMX, rendered SSR; static assets in `public/` are served by Wrangler.
 
-While `config/features.ts` exists, this working tree is the **demonstrator**: the starter plus the
+While `config/features.config.ts` exists, this working tree is the **demonstrator**: the starter plus the
 optional features that manifest lists.
 
 Every forge application's constitution carries the same sections in the same order, and they open on
@@ -158,9 +158,9 @@ this fact" in place of the register.
 
 | Tool | Role |
 | --- | --- |
+| `bun` | Runtime, package manager, typechecker (`bun check`) and formatter and import sorter (`bun fmt`, configured by `.oxfmtrc.json`) |
 | `oxlint` | Linter (use instead of `eslint`) |
-| `oxfmt` | Formatter and import sorter (use instead of `prettier`) |
-| `forge verify` | The gate — `config/steps.ts` is the step table it loads |
+| `forge verify` | The gate — `config/steps.config.ts` is the step table it loads |
 | `forge assets` | Client bundle (esbuild), Tailwind v4 and Lucide sprite pipeline |
 | `forge db` | The whole database lifecycle — compose, lint, migrate, seed, reset |
 | `playwright` | Browser runner for the `browser` set |
@@ -173,7 +173,7 @@ These flags are not findable from `package.json`:
 
 ```bash
 bun run verify --only lint     # one step, for the dev loop (any step label)
-bun run verify --only format   # oxfmt --check, the step lint no longer covers
+bun run verify --only format   # bun fmt --check, the step lint no longer covers
 bun run verify --list          # print the steps of the selected tier, run none
 bun run verify --fix           # run each selected step's fixer instead of the step
 ```
@@ -183,8 +183,8 @@ that decides which tier a row runs from: `TESTING.md` §6a. **Read a tier's memb
 `--list`, never off prose.** The preset is the table and a hand-appended row is a defect
 (`CONFIG_BASELINE.md` §3).
 
-**Avoid:** `tsgo`/`@typescript/native-preview` (use `tsc`), `npm`/`pnpm`/`yarn` (use `bun`),
-`eslint` (use `oxlint`), `prettier`/`biome` (use `oxfmt`), runtime-specific type packages (use the
+**Avoid:** `tsgo`/`@typescript/native-preview`/`tsc` (use `bun check`), `npm`/`pnpm`/`yarn` (use `bun`),
+`eslint` (use `oxlint`), `prettier`/`biome`/`oxfmt` (use `bun fmt`), runtime-specific type packages (use the
 hand-written stub).
 
 **This application adds:**
@@ -197,9 +197,10 @@ The table is near-pure `cloudflareWorkerSteps()` from `@y-core/forge/tooling/gat
 fleet's proof that the preset is sufficient for a Worker app, so a row that the preset does not emit
 is a bug report against the preset rather than a local convenience. The appended rows are not such a
 report: the warden ones come from `wardenAppSteps()`, a second preset because nothing under forge's
-`src/` may import warden, and `validate-comment-budget` is a row `FORGE_CONSUMPTION.md` §1d assigns
-to the consuming app outright. Every option that carries data this repository owns, and every opt-in
-declined, is stated with its reason at its call site in `config/steps.ts`.
+`src/` may import warden, `validate-comment-budget` is a row `FORGE_CONSUMPTION.md` §1d assigns
+to the consuming app outright, and `test:browser:cross-engine` is the `scheduled` row `TESTING.md` §6e has an app
+merge in to take Firefox and WebKit. Every option that carries data this repository owns, and every opt-in
+declined, is stated with its reason at its call site in `config/steps.config.ts`.
 
 ---
 
@@ -247,14 +248,14 @@ second copy drifts silently, and this repository has already paid that cost once
   `validate-dev-bundle` fails if one reaches `worker.ts`'s bundle. A deployed Worker serves no
   `/logs`, links to none, and logs only each message's kind.
 
-- **Optional features are vertical slices, and `config/features.ts` is their one list while it
+- **Optional features are vertical slices, and `config/features.config.ts` is their one list while it
   exists.** Each owns its `src/<feature>/`, which mirrors the layer names inside itself, and its specs
   in `tests/<set>/<feature>/`. It also owns lines in the seam files the manifest names, each ending in
   a `feature:<feature>` comment or enclosed in a `begin`/`end` region, and a marker names one feature
   only: a capability two features share is a feature both require. `bunx forge curate --list` prints
   that graph, and `--keep` and `--drop` curate a copy through it. A slice may import the core and the
   slices it requires. The core never imports a slice, save the crossings `importBoundary.crossings`
-  names in `config/steps.ts`, which `validate-import-boundary` holds. Each slice's `register*` call
+  names in `config/steps.config.ts`, which `validate-import-boundary` holds. Each slice's `register*` call
   sits between `registerRoutes` and `applyAssets`, and it contributes to the navbar, the home page and
   the health route through `PrimaryNav`, `HomeSlots` and `HealthSlots` rather than being imported by
   them; its bindings, session and guards reach the one global chain as a `MiddlewareContribution`
@@ -363,7 +364,7 @@ thing to know.
 
 <!-- feature:db:begin -->
 
-- **A schema change goes to `config/schema.sql`**, listed in `config/db.ts`'s `schemas` with the
+- **A schema change goes to `config/schema.sql`**, listed in `config/db.config.ts`'s `schemas` with the
   first table, then `forge db migrate compose` — never hand-written.
 
 <!-- feature:db:end -->

@@ -59,7 +59,12 @@ test("precaches the page's stylesheet, module script and sprite sheet, and the o
 test("serves the offline page from the worker when a navigation cannot reach the network, and the real page once back online", async ({
   context,
   page,
+  browserName,
 }) => {
+  test.skip(
+    browserName === "firefox",
+    "bug-261031-99: Firefox's offline emulation leaves the service worker's own fetch online, so the fallback is never reached",
+  );
   await page.goto(ELSEWHERE);
   const heading = await page.getByRole("heading", { level: 1 }).textContent();
   await registered(page);

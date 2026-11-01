@@ -54,8 +54,8 @@ function createHandlers(pages: WikiPages): MarkdownNodeHandlers {
         const { writer } = context;
         const text = codeBlockText(context.document.source, context.unit.start, node.segments);
         const svg = node.lang === "svg" ? sanitizeSvg(text) : null;
-        if (svg !== null) {
-          writeSvg(svg, writer);
+        if (svg?.ok) {
+          writeSvg(svg.data, writer);
           return;
         }
         writer.open("pre");

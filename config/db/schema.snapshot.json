@@ -1,7 +1,7 @@
 {
   "version": 6,
   "desired": {
-    "@y-core/forge/auth/schema.sql": "69cbae07ea59ebb90c9d48c1d3a1907b84429223809ae587c541991a95b32a22"
+    "@y-core/forge/auth/schema.sql": "62a2ea36a463139ff43321c8caf316cc7dab2b05451511354e047782a5618808"
   },
   "declared": {
     "@y-core/forge/auth/schema.sql": [

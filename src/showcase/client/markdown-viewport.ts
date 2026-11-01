@@ -53,7 +53,7 @@ export function mountShowcaseViewport(pane: Element): () => void {
   // Shown before the mount, so the viewport measures a laid-out scroller.
   scroller.hidden = false;
   source.hidden = true;
-  const rendering = (): ViewportRendering => (styled.checked ? "rendered" : "raw");
+  const rendering = (): ViewportRendering => (styled.checked ? "styled" : "raw");
   const viewport = mountMarkdownViewport(host, {
     markdown: source.value,
     mode: "edit",

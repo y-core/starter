@@ -545,12 +545,19 @@ test.describe("the customiser's copy controls", () => {
     );
   }
 
+  // Each engine refuses a permission name it does not know: Firefox reads and writes the clipboard ungranted, WebKit gates only reading.
+  const CLIPBOARD_PERMISSIONS: Record<string, string[]> = {
+    chromium: ["clipboard-read", "clipboard-write"],
+    webkit: ["clipboard-read"],
+    firefox: [],
+  };
+
   function clipboardText(page: Page): Promise<string> {
     return page.evaluate(() => navigator.clipboard.readText());
   }
 
-  test("write exactly the CSS on the page, then confirm and restore the label", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+  test("write exactly the CSS on the page, then confirm and restore the label", async ({ page, context, browserName }) => {
+    await context.grantPermissions(CLIPBOARD_PERMISSIONS[browserName] ?? [], { origin: ORIGIN });
     await openCustomiser(page);
 
     const displayed = await page.evaluate(() => document.querySelector("[data-scheme-output] code")?.textContent);
@@ -563,8 +570,8 @@ test.describe("the customiser's copy controls", () => {
     await expect.poll(async () => (await control(page, "css")).label, { timeout: COPY_CONFIRM_MS + 2000 }).toBe("Copy CSS");
   });
 
-  test("copy the share URL the page is currently showing, not the one it loaded with", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+  test("copy the share URL the page is currently showing, not the one it loaded with", async ({ page, context, browserName }) => {
+    await context.grantPermissions(CLIPBOARD_PERMISSIONS[browserName] ?? [], { origin: ORIGIN });
     await openCustomiser(page);
 
     await drag(page, [["grayHue", "120"]]);

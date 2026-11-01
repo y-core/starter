@@ -1,6 +1,10 @@
 import { type Download, expect, type Page, test } from "@playwright/test";
 
+import { postAsEngine } from "../caller";
+
 /** The upload form over loopback https, from the file picker to the downloaded bytes. */
+
+test.beforeEach(({ context, browserName, baseURL }) => postAsEngine(context, browserName, baseURL));
 
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52]);
 
@@ -31,7 +35,7 @@ async function uploadPng(page: Page): Promise<void> {
   expect((await posted).status()).toBe(200);
 }
 
-// Every spec on this server posts from one loopback caller under one shared 5-per-minute limit, so each case here spends one upload.
+// Every spec one engine runs posts as one caller under one shared 5-per-minute limit, so each case here spends one upload.
 test("swaps in a download link that downloads the same bytes that were uploaded", async ({ page }) => {
   await uploadPng(page);
 
@@ -49,6 +53,7 @@ test("swaps in a download link that downloads the same bytes that were uploaded"
 
 test("speaks the outcome through forge's announce region", async ({ page }) => {
   await uploadPng(page);
+  await expect(page.locator("#upload-result a")).toHaveCount(1);
 
   const outcome = ((await page.locator("#upload-result").textContent()) ?? "").trim();
   const name = await page.locator("#upload-result a").textContent();

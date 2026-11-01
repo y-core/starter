@@ -54,10 +54,7 @@
       "error",
       {
         "patterns": [
-          {
-            "group": ["valibot"],
-            "message": "Import `v` from the validation facade (@y-core/forge/validation) — never valibot directly."
-          },
+          { "group": ["valibot"], "message": "Import `v` from the validation facade (@y-core/forge/validation) — never valibot directly." },
           {
             "group": ["@y-core/forge/tooling", "@y-core/forge/tooling/*", "@y-core/forge/tooling/**"],
             "message": "A build-time subpath belongs in config/, scripts/ or playwright.config.ts — never in src/ or tests/."
@@ -117,10 +114,7 @@
       }
     },
     // feature:showcase:begin
-    {
-      "files": ["src/showcase/**"],
-      "rules": { "forge/catalog-wrong-raw-input": "error" }
-    },
+    { "files": ["src/showcase/**"], "rules": { "forge/catalog-wrong-raw-input": "error" } },
     // feature:showcase:end
     {
       // The trees that are *supposed* to import a build-time subpath: each sits outside
@@ -131,10 +125,7 @@
           "error",
           {
             "patterns": [
-              {
-                "group": ["valibot"],
-                "message": "Import `v` from the validation facade (@y-core/forge/validation) — never valibot directly."
-              }
+              { "group": ["valibot"], "message": "Import `v` from the validation facade (@y-core/forge/validation) — never valibot directly." }
             ]
           }
         ]

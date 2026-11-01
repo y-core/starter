@@ -22,18 +22,11 @@
   // feature:email:end
   "preview_urls": false,
   "routes": [],
-  "dev": {
-    "ip": "0.0.0.0",
-    "port": 8787,
-    "local_protocol": "https"
-  },
+  "dev": { "ip": "0.0.0.0", "port": 8787, "local_protocol": "https" },
   // Stated rather than defaulted: a deployment with no block takes whatever the account default is,
   // and that default has changed. What reaches here is the console channel, redacted by the same
   // logger-wide policy as the KV one — forge applies it before either channel sees a record.
-  "observability": {
-    "enabled": true,
-    "head_sampling_rate": 1
-  },
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
   // The block's presence is the mechanism, not its contents: it is what stops `wrangler types`
   // inferring `Env` from the gitignored `.dev.vars`, which is how the generated declaration came to
   // carry `TURNSTILE_DEV_HOSTNAME` — a key no file in `src/` reads.
@@ -46,17 +39,17 @@
       "SESSION_SECRET", // feature:auth
       "ADMIN_APPROVAL_CODE", // feature:auth
       "SIGNED_URL_KEY_RING", // feature:uploads
-      "CSRF_SECRET"
-    ]
+      "CSRF_SECRET",
+    ],
   },
   "assets": {
     "binding": "ASSETS",
     "directory": "./public",
     // `favicon.ico` is the only icon output carrying `root: true`; every other one lands under
     // `/static/`, which the line above already excludes. `validate-asset-root` holds this list to
-    // `config/assets.ts` in both directions.
+    // `config/assets.config.ts` in both directions.
     "run_worker_first": ["/*", "!/static/*", "!/favicon.ico", "!/sw.js"],
-    "not_found_handling": "none"
+    "not_found_handling": "none",
   },
   // feature:db:begin
   "d1_databases": [
@@ -67,45 +60,26 @@
       // Stated rather than defaulted, as the KV `preview_id` below is: without it a preview run
       // binds the same database a deployment does.
       "preview_database_id": "db_local",
-      "migrations_dir": "config/db/migrations"
-    }
+      "migrations_dir": "config/db/migrations",
+    },
   ],
   // feature:db:end
   // feature:auth:begin
   // Hourly, because the purge is housekeeping: every read already holds a row against the clock, so
   // an expired challenge or nonce is inert long before this reclaims its space.
-  "triggers": {
-    "crons": ["0 * * * *"]
-  },
+  "triggers": { "crons": ["0 * * * *"] },
   // feature:auth:end
   // feature:rate-limit:begin
-  "ratelimits": [
-    {
-      "name": "RATE_LIMITER",
-      "namespace_id": "1001",
-      "simple": {
-        "limit": 5,
-        "period": 60
-      }
-    }
-  ],
+  "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
   // feature:rate-limit:end
   // feature:uploads:begin
   "r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "forge-starter-uploads" }],
   // feature:uploads:end
   "kv_namespaces": [
     // feature:auth:begin
-    {
-      "binding": "AUTH_KV",
-      "id": "auth_kv_local",
-      "preview_id": "auth_kv_local"
-    },
+    { "binding": "AUTH_KV", "id": "auth_kv_local", "preview_id": "auth_kv_local" },
     // feature:auth:end
-    {
-      "binding": "LOGS_KV",
-      "id": "logs_kv_local",
-      "preview_id": "logs_kv_local"
-    }
+    { "binding": "LOGS_KV", "id": "logs_kv_local", "preview_id": "logs_kv_local" },
   ],
   // Every binding, var and secret is non-inheritable, so `dev` restates them under the same names that
   // `forge cf sync` resolves. `SITE_ORIGIN` and `LOG_LEVEL` are required here and nowhere else: the
@@ -127,8 +101,8 @@
           "SIGNED_URL_KEY_RING", // feature:uploads
           "SITE_ORIGIN",
           "LOG_LEVEL",
-          "CSRF_SECRET"
-        ]
+          "CSRF_SECRET",
+        ],
       },
       // feature:db:begin
       "d1_databases": [
@@ -137,8 +111,8 @@
           "database_name": "forge-starter",
           "database_id": "db_local",
           "preview_database_id": "db_local",
-          "migrations_dir": "config/db/migrations"
-        }
+          "migrations_dir": "config/db/migrations",
+        },
       ],
       // feature:db:end
       // feature:rate-limit:begin
@@ -149,8 +123,8 @@
       // feature:uploads:end
       "kv_namespaces": [
         { "binding": "AUTH_KV", "id": "auth_kv_local", "preview_id": "auth_kv_local" }, // feature:auth
-        { "binding": "LOGS_KV", "id": "logs_kv_local", "preview_id": "logs_kv_local" }
-      ]
-    }
-  }
+        { "binding": "LOGS_KV", "id": "logs_kv_local", "preview_id": "logs_kv_local" },
+      ],
+    },
+  },
 }

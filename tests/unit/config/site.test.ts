@@ -16,7 +16,7 @@ import * as uploadsRouting from "../../../src/uploads/routes"; /* feature:upload
 type RouteMap = Parameters<typeof routePaths>[0];
 type PlanZoneRules = (config: ResolvedSiteConfig) => ReadonlyArray<{ name: string; desired: readonly ZoneRule[] }>;
 
-const SITE_CONFIG = new URL("../../../config/site.ts", import.meta.url).href;
+const SITE_CONFIG = new URL("../../../config/site.config.ts", import.meta.url).href;
 const CF_TOOLING = "@y-core/forge/tooling/cf";
 const WEBMANIFEST = new URL("../../../public/static/site.webmanifest", import.meta.url);
 
@@ -77,7 +77,7 @@ function allowRule(): ZoneRule {
   return rule;
 }
 
-describe("config/site.ts zone rules", () => {
+describe("config/site.config.ts zone rules", () => {
   it("emits one managed-challenge firewall rule scoped to the site origin's host and no redirect", () => {
     expect(firewall?.desired).toHaveLength(1);
     expect(allowRule().action).toBe("managed_challenge");

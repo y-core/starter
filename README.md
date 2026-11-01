@@ -46,7 +46,7 @@ SITE_ORIGIN=https://localhost:8787
 
 ## Start your own app
 
-While `config/features.ts` exists, this tree is the demonstrator: the starter plus the optional
+While `config/features.config.ts` exists, this tree is the demonstrator: the starter plus the optional
 features that manifest lists. To start a project from it, clone it, install, and curate a copy
 holding only the features you want:
 
@@ -64,23 +64,23 @@ everything that requires it, and keeps every other feature.
 `--keep` and `--drop` each take a comma-separated list, and cannot be combined; `--keep ""` keeps no
 feature at all. The target must be a new or empty directory. The copy holds what git sees — tracked
 and untracked files, minus anything `.gitignore` excludes — so it arrives without `node_modules`,
-and a copy that keeps no feature arrives without `config/features.ts` too.
+and a copy that keeps no feature arrives without `config/features.config.ts` too.
 
 ## Verifying
 
 ```sh
 bun run verify            # the gate — every step must pass
 bun run verify:static     # the dev loop — every static row, nothing started
-bun run verify:scheduled  # the release gate — adds the Chromium browser set to the plain gate
-bun run verify:cron       # Firefox and WebKit, against devctl's playwright-compat server
+bun run verify:scheduled  # the release gate — adds the workerd and browser sets to the plain gate
 bun run verify --list     # print the steps of the selected tier, run none
 bun run fix               # auto-fix what the gate can fix, then re-run it
 bun run test              # the unit and seam suites, which need nothing started
 bun run test:browser      # the browser set — real Chromium over loopback https
 ```
 
-`config/steps.ts` is the single source of truth for the gate's steps and the tier each runs from.
-Read the membership off `--list`.
+`config/steps.config.ts` is the single source of truth for the gate's steps and the tier each runs from.
+Read the membership off `--list`. `verify:scheduled` runs Firefox and WebKit as well, on devctl's
+`playwright-compat` server, and fails without it.
 
 `bun run test:browser` needs nothing started first: `playwright.config.ts` starts a dev server on
 **8788, bound to `127.0.0.1`**, and never reuses one already listening. To watch the same pages by
@@ -171,12 +171,13 @@ present the code after signing in, not before. The flow is forge's: its `AUTH_FL
 ## Deploying
 
 **The zone allow-list applies once the Worker has a route on a zone**: `routes` in `wrangler.jsonc`, with `exposure: "unroutable"` relaxed in
-`config/steps.ts` in the same commit, and `SITE_ORIGIN` in `src/app/config.ts` set to that origin. Until then nothing runs it and nothing fails
-without it. `config/site.ts` derives the allowed paths from every route map, and the credentials go in the shell, never in `.dev.vars`:
+`config/steps.config.ts` in the same commit, and `SITE_ORIGIN` in `src/app/config.ts` set to that origin. Until then nothing runs it and nothing
+fails without it. `config/site.config.ts` derives the allowed paths from every route map, and the credentials go in the shell, never in
+`.dev.vars`:
 
 ```sh
 export CLOUDFLARE_ZONE_ID=… CLOUDFLARE_API_TOKEN=…
-bun run cf:zone:status   # compare the zone's rules with config/site.ts, change nothing
+bun run cf:zone:status   # compare the zone's rules with config/site.config.ts, change nothing
 bun run cf:zone:sync     # write them
 ```
 

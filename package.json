@@ -9,9 +9,9 @@
       "default": "./src/app/relax.strict.ts"
     }
   },
-  "packageManager": "bun@1.4.0",
+  "packageManager": "bun@1.4.4",
   "scripts": {
-    "build:assets": "forge assets build all --minify --root . --config config/assets.ts --out .forge/assets.ts",
+    "build:assets": "forge assets build all --minify --root . --config config/assets.config.ts --out .forge/assets.ts",
     "cf:status": "forge cf sync",
     "cf:sync": "forge cf sync --commit",
     "cf:zone:status": "forge cf sync zone",
@@ -36,7 +36,6 @@
     "test:workerd": "playwright test --project=workerd",
     "types:assets": "forge verify --only types:assets",
     "verify": "forge verify",
-    "verify:cron": "forge verify --config config/cron.ts --tier scheduled",
     "verify:scheduled": "forge verify --tier scheduled",
     "verify:static": "forge verify --tier static",
     "verify:unit": "forge verify --tier unit"
@@ -47,25 +46,23 @@
     "@codemirror/language": "^6.12.0",
     "@codemirror/state": "^6.7.0",
     "@codemirror/view": "^6.43.0",
-    "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.6.2/y-core-forge-0.6.2.tgz"
+    "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.7.0/y-core-forge-0.7.0.tgz"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
     "@socketsecurity/bun-security-scanner": "^1.1.3",
     "@tailwindcss/cli": "^4.3.3",
     "esbuild": "^0.28.2",
-    "oxfmt": "0.68.0",
     "oxlint": "1.83.0",
     "oxlint-tsgolint": "7.0.2001",
     "sharp": "^0.35.4",
     "tailwindcss": "^4.3.3",
-    "typescript": "^7.0.2",
     "wrangler": "^4.136.0"
   },
   "overrides": {
     "ws": "^8.20.1"
   },
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.4.4"
   }
 }

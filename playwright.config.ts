@@ -13,7 +13,7 @@ const LOOPBACK = `https://127.0.0.1:${PORT}`;
 const BROWSER_STATE = ".wrangler/browser-state";
 const ORIGIN_SPEC = "origin.browser.ts";
 
-// Firefox and WebKit run on devctl's `playwright-compat` server, and only `verify:cron` asks for them; a project's
+// Firefox and WebKit run on devctl's `playwright-compat` server, and only `verify:scheduled` asks for them; a project's
 // `connectOptions` replaces Playwright's own connection whole, so it restates `exposeNetwork` and `headers`.
 const COMPAT_ENDPOINT = process.env.PLAYWRIGHT_COMPAT_WS_ENDPOINT;
 const EXPOSE_NETWORK = process.env.PW_TEST_CONNECT_EXPOSE_NETWORK;
