@@ -102,7 +102,9 @@ export function Layout({ ctx, meta, primaryNav, children }: LayoutProps) {
           </div>
         </header>
 
-        {children}
+        <main id='main-content' class='flex min-h-0 flex-1 flex-col'>
+          {children}
+        </main>
 
         <footer class='mt-auto border-t border-border bg-card px-6 py-8 text-card-foreground'>
           <div class='mx-auto max-w-7xl'>

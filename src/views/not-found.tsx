@@ -6,7 +6,7 @@ import { routes } from "../routes";
 
 export function NotFoundView() {
   return (
-    <main id='main-content' class='mx-auto w-full max-w-2xl px-6 py-24'>
+    <div class='mx-auto w-full max-w-2xl px-6 py-24'>
       <EmptyState>
         <EmptyState.Figure class='text-sm font-semibold tracking-widest text-primary uppercase'>404</EmptyState.Figure>
         {/* `level={1}`: the empty state is the whole page, so its title is the document's top heading. */}
@@ -20,6 +20,6 @@ export function NotFoundView() {
           </Button>
         </EmptyState.Actions>
       </EmptyState>
-    </main>
+    </div>
   );
 }

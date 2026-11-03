@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { assets } from "@assets";
 import { fakeD1, fakeKV } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
 
@@ -12,7 +13,7 @@ const MINIMUM_ENV = {
   ...CONFIG_ENV,
   AUTH_KV: fakeKV(),
   DB: fakeD1(),
-} as unknown as Env;
+} as unknown as AppEnv;
 
 const FRAGMENT_TYPE = "text/html; charset=utf-8";
 

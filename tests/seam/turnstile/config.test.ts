@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
+import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
 import { createTestBindings } from "../bindings";
@@ -12,7 +13,7 @@ const MINIMUM_ENV = {
   SITE_ORIGIN: "https://example.com",
   ...CONFIG_ENV,
   ...createTestBindings(),
-} as unknown as Env;
+} as unknown as AppEnv;
 
 /** Each directive's sources, with the per-request nonce normalised. */
 async function directives(): Promise<Record<string, string[]>> {

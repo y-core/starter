@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/testing/form"; // feature:auth
 import { type ServedWorker, serveWorker } from "@y-core/forge/testing/harness";
 
+import type { AppEnv } from "../../src/app/types";
 import { CONFIG_ENV } from "../env";
 import { TURNSTILE_TESTING_ENV } from "../env"; // feature:auth
 
@@ -124,7 +125,7 @@ test.describe("the sign-in notifier of a `forge cf dev` build", () => {
   test.beforeAll(async () => {
     const worker = served.harness.getWorker();
     await worker.applyD1Migrations("DB");
-    const { DB } = (await worker.getEnv()) as unknown as Env;
+    const { DB } = (await worker.getEnv()) as unknown as AppEnv;
     const now = Date.now();
     await DB.prepare(
       "INSERT INTO auth_users (id, email, email_key, email_verified_at, is_admin, created_at, updated_at) VALUES (unhex(?), ?, ?, ?, 0, ?, ?)",

@@ -1,6 +1,15 @@
 import { CoreIcon } from "@assets";
-import type { AuthDeferral, AuthFactorOffer, AuthFactorRegistry, AuthFactorService, AuthNotifier, UserStore } from "@y-core/forge/auth";
+import type {
+  AuthDeferral,
+  AuthFactorOffer,
+  AuthFactorRegistry,
+  AuthFactorService,
+  AuthNotifier,
+  AuthStoreResult,
+  UserStore,
+} from "@y-core/forge/auth";
 import {
+  AuthStoreError,
   createAdminUserStore,
   createChallengeStore,
   createCredentialStore,
@@ -35,6 +44,7 @@ import type { AppContext as ForgeAppContext, Middleware } from "@y-core/forge/co
 import { contextVar, getAppContext } from "@y-core/forge/context";
 import { createKeyRingResolver, importKeyRing, type KeyRing } from "@y-core/forge/crypto/keyring";
 import { requestLog } from "@y-core/forge/logging";
+import { err, ok } from "@y-core/forge/result";
 import { createSignedCookie, createKVSessionStorage, sessionCtx, sessionMiddleware } from "@y-core/forge/session";
 import { createD1Client } from "@y-core/forge/storage/db";
 
@@ -151,10 +161,16 @@ export async function purgeAuthStores(env: AppEnv): Promise<void> {
   if (!outcome.ok) throw outcome.error;
 }
 
-async function authAddress(users: UserStore, userId: string): Promise<string> {
+async function authAddress(users: UserStore, userId: string): Promise<AuthStoreResult<string>> {
   const found = await users.findById(userId);
-  if (!found.ok || found.data === null) throw new Error("auth: no address for the identity a challenge was issued to");
-  return found.data.email;
+  if (!found.ok) return found;
+  return found.data ? ok(found.data.email) : err(new AuthStoreError("unavailable", "address"));
+}
+
+async function requireAuthAddress(users: UserStore, userId: string): Promise<string> {
+  const found = await authAddress(users, userId);
+  if (!found.ok) throw new Error("auth: no address for the identity a challenge was issued to");
+  return found.data;
 }
 
 /** What the factors this deployment builds are held against, beyond the stores themselves. */
@@ -186,7 +202,7 @@ function authFactors(stores: AuthStores, keys: KeyRing, options: AuthFactorOptio
     credentials: stores.credentials,
     challenges: stores.challenges,
     subject: async (userId) => {
-      const email = await authAddress(stores.users, userId);
+      const email = await requireAuthAddress(stores.users, userId);
       return { name: email, displayName: email };
     },
   });
@@ -194,7 +210,7 @@ function authFactors(stores: AuthStores, keys: KeyRing, options: AuthFactorOptio
     keys,
     factors: stores.enrolments,
     issuer: options.rpName,
-    account: (userId) => authAddress(stores.users, userId),
+    account: (userId) => requireAuthAddress(stores.users, userId),
   });
   const built: Record<StepUpFactor, AuthFactorService> = { "totp-app": totpFactor, passkey: passkeyFactor };
   // Every page, guard and ceremony forge serves derives from `offered`, so a factor filtered out here

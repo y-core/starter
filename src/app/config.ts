@@ -59,7 +59,7 @@ Object.assign(appConfig, uploadsConfig); /* feature:uploads */
 export const configStore = createConfig(appConfig, AppConfigSchema);
 
 /** The one origin allowlist — every origin guard and auth guard group check against it. */
-export const originPolicy: OriginProtectionOptions<Env> = { allowedOrigins: (c) => configStore.get(c.env).site.url.allowedOrigins };
+export const originPolicy: OriginProtectionOptions<AppEnv> = { allowedOrigins: (c) => configStore.get(c.env).site.url.allowedOrigins };
 
 /** The CSRF key ring every guard and minter here verifies and signs with. */
 export const resolveCsrfRing: KeyRingResolver<AppEnv> = (c) => importKeyRing(parseKeyRingSecrets(configStore.get(c.env).security.csrf.secret));

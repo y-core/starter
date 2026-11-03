@@ -5,6 +5,7 @@ import { importKeyRing } from "@y-core/forge/crypto/keyring";
 import { createKVSessionStorage, createSignedCookie } from "@y-core/forge/session";
 import { attrOf, attrsOf, elementOf, fakeAuthD1, fakeKV, tagOf } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV, SESSION_SECRET } from "../../env";
 import { createTestBindings } from "../bindings";
@@ -32,7 +33,7 @@ function navEnv(admin = false) {
     ...createTestBindings(),
     AUTH_KV: kv,
     DB: db,
-  } as unknown as Env;
+  } as unknown as AppEnv;
   return { env, kv };
 }
 

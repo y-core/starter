@@ -7,7 +7,7 @@ import { routes } from "../routes";
 /** The page a navigation falls back to when the service worker cannot reach the network. */
 export function OfflineView() {
   return (
-    <main id='main-content' class='mx-auto w-full max-w-2xl px-6 py-24'>
+    <div class='mx-auto w-full max-w-2xl px-6 py-24'>
       <EmptyState>
         <EmptyState.Title level={1} class='font-serif text-4xl text-balance text-foreground'>
           You are offline
@@ -19,6 +19,6 @@ export function OfflineView() {
           </Button>
         </EmptyState.Actions>
       </EmptyState>
-    </main>
+    </div>
   );
 }

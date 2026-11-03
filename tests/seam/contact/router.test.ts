@@ -4,6 +4,7 @@ import { jsx } from "@y-core/forge/render/jsx/jsx-runtime";
 import { attrOf, attrsOf, elementOf, fakeD1, fakeKV, innerOf, mintTestCsrfToken, render } from "@y-core/forge/testing";
 import { Button } from "@y-core/forge/ui/core";
 
+import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV, CSRF_SECRET } from "../../env";
 
@@ -16,7 +17,7 @@ const MINIMUM_ENV = {
   AUTH_KV: fakeKV(),
   DB: fakeD1(),
   RATE_LIMITER: { limit: async () => ({ success: true }) },
-} as unknown as Env;
+} as unknown as AppEnv;
 
 /** Cloudflare's published origin for the Turnstile script, its siteverify call and its challenge frame. */
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";

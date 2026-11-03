@@ -16,7 +16,7 @@ import type { PrimaryNav } from "../app/nav";
 import type { AppEnv } from "../app/types";
 import { authWebOptions, authWebPaths } from "./app/auth";
 import { accountController } from "./controllers/account";
-import { emailChangeConfirmController } from "./controllers/actions/email-change-confirm";
+import { emailChangeConfirmController, emailChangeConfirmSubmitController } from "./controllers/actions/email-change-confirm";
 import { welcomeController } from "./controllers/welcome";
 import { accountRouteMap, adminRouteMap, authPageRouteMap, authRouteMap } from "./routes";
 
@@ -25,7 +25,12 @@ export function registerAuth(app: Forge<AppEnv>, primaryNav: PrimaryNav, approva
   app.map(
     authPageRouteMap,
     createController(authPageRouteMap, {
-      actions: { authEmailConfirm: emailChangeConfirmController, account: accountController, welcome: welcomeController },
+      actions: {
+        authEmailConfirm: emailChangeConfirmController,
+        authEmailConfirmSubmit: emailChangeConfirmSubmitController,
+        account: accountController,
+        welcome: welcomeController,
+      },
     }),
   );
   registerAuthGroup(app, authRouteMap, authWebOptions);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { attrOf, elementOf, mockExecutionContext, tagOf } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../src/app/types";
 import { routes } from "../../src/routes";
 import worker, { app } from "../../src/worker";
 import { CONFIG_ENV } from "../env";
@@ -10,7 +11,7 @@ import { createTestBindings } from "./bindings";
 const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) } as unknown as Fetcher;
 const MOCK_ASSETS_404 = { fetch: async () => new Response("Not Found", { status: 404 }) } as unknown as Fetcher;
 
-const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as Env;
+const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
 
 const NOT_FOUND_HEADING =
   '<h1 data-slot="empty-state-title" class="font-semibold font-serif text-4xl text-balance text-foreground">Page not found</h1>';
@@ -95,7 +96,7 @@ describe("GET /* (404 catch-all)", () => {
   // Each path into the one `notFound` hook is exercised separately, because `assets` picks the code
   // path and must never pick the answer.
   it("renders the same page when the ASSETS binding is absent", async () => {
-    const res = await app.request("/unknown-page", {}, { ...MINIMUM_ENV, ASSETS: undefined } as unknown as Env);
+    const res = await app.request("/unknown-page", {}, { ...MINIMUM_ENV, ASSETS: undefined } as unknown as AppEnv);
     expect(res.status).toBe(404);
     expect(elementOf(await res.text(), "h1")).toBe(NOT_FOUND_HEADING);
   });

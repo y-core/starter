@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { TURNSTILE_FIELD_DEFAULT } from "@y-core/forge/form";
 import { attrOf, attrsOf, elementOf, fakeR2, innerOf } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
 import { createTestBindings } from "../bindings";
@@ -11,7 +12,7 @@ const SITE_ORIGIN = "https://example.com";
 
 const TURNSTILE_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
-function envWith(overrides: Record<string, unknown> = {}): Env {
+function envWith(overrides: Record<string, unknown> = {}): AppEnv {
   return {
     ASSETS: { fetch: async () => new Response("", { status: 200 }) },
     SITE_ORIGIN,
@@ -19,7 +20,7 @@ function envWith(overrides: Record<string, unknown> = {}): Env {
     ...createTestBindings(),
     RATE_LIMITER: { limit: async () => ({ success: true }) },
     ...overrides,
-  } as unknown as Env;
+  } as unknown as AppEnv;
 }
 
 let savedFetch: typeof globalThis.fetch;

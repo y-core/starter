@@ -3,9 +3,11 @@ import type { AuthNotifier } from "@y-core/forge/auth"; /* feature:auth */
 import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
 import type { JSXNode } from "@y-core/forge/render/jsx";
 import type { SecurityHeadersOptions } from "@y-core/forge/security";
+import type { NavSlotRender } from "@y-core/forge/ui/chrome";
 import type { v } from "@y-core/forge/validation";
 
 import type { AppConfigSchema } from "./config";
+import type { Env } from "./env.schema";
 import type { PrimaryNav } from "./nav";
 
 /** This deployment's validated configuration, as every handler and guard reads it. @public */
@@ -14,7 +16,7 @@ export type AppConfig = v.InferOutput<typeof AppConfigSchema>;
 /** The navbar filters this request's viewer holds and the slots rendered for them, merged from every contributed resolver. @public */
 export interface NavState {
   activeFilters: string[];
-  slots: Record<string, JSXNode>;
+  slots: Record<string, JSXNode | NavSlotRender>;
 }
 
 /** The per-request presentation values a view is rendered against. @public */

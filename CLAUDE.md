@@ -69,9 +69,11 @@ never the body itself (`AGENT_GUIDE.md` §10).
   and cover both directions of every guard with one test per rejection path (`TESTING.md` §5a, §5b)
 - NEVER expect a value copied out of the source under test — derive it from the spec, the domain
   rule, an external table or the observable outcome (`TESTING.md` §3e)
-- ALWAYS close a task on the task check — `bun run verify:static` plus `bun test` on each touched
-  test file, run by file, which is yours to run — and send the full gate to `cc-tester` once, before
-  a commit (`AGENT_WORKFLOW.md` §4)
+- ALWAYS close a task on the task check — `bun run verify:unit`, which is yours to run, with
+  `verify:static` for the interim checks — and never move a task to `review` without it green: the
+  lane is a claim about a run (`AGENT_WORKFLOW.md` §4, §5)
+- ALWAYS treat a browser spec as your call — one spec on one engine where a UI change needs
+  confirming, never the whole set and never by routine (`TESTING.md` §6e)
 - ALWAYS route a rule, a fact or a claim to its one home before writing it down — the
   _Governance Router_ below is the whole map (`AGENT_GUIDE.md` §8, `CODE_RULES.md` §5c)
 - NEVER add a `*.md` unless it was asked for, and never edit the canon — governance is
@@ -86,8 +88,16 @@ never the body itself (`AGENT_GUIDE.md` §10).
 - ALWAYS reach the ledger over MCP, and never work from a remembered copy of its rules
   (`AGENT_WORKFLOW.md` §5). Scope is a property of the URL, so no ledger tool takes a `project`
   argument, and filing a task in any project but the connected one needs the user's permission first
-- ALWAYS ring `forge-review` with the `handoff` skill in the turn that moves a task to `review`, never
-  asking the user first (`AGENT_WORKFLOW.md` §5a)
+- ALWAYS end an assignment that moves a task, or a set of them, to `review` by ringing
+  `forge-review` with the `handoff` skill in the same turn, never asking first
+  (`AGENT_WORKFLOW.md` §5a)
+- NEVER commit, ask to, or remind — the user commits once the review has closed, and sending the
+  full gate to `cc-tester` when an epic closes is the agent's whole part
+  (`AGENT_WORKFLOW.md` §4b)
+- NEVER run `verify:scheduled`, plan it, or report it as owed — it belongs to `forge release` and
+  the daily cron (`TESTING.md` §6e)
+- ALWAYS report what is done and what is blocked, and assign the user nothing — work to be done is
+  a ledger task, never a to-do list in prose (`PLAIN_LANGUAGE.md` §9a)
 - Use `rg` for content search, `find` for file search, and LSP for definitions and references
   (`AGENT_WORKFLOW.md` §2)
 
@@ -166,8 +176,14 @@ this fact" in place of the register.
 | `playwright` | Browser runner for the `browser` set |
 | `warden` | Governing-document index, agent sync, and the MCP server over both |
 
-A task closes on the task check and a commit on a bare `bun run verify`; which tier every other
-moment takes, the browser set and the cron run included, is `TESTING.md` §6e's table.
+Each moment takes one tier of the gate (`TESTING.md` §6e):
+
+| Moment | Command | Run by |
+| --- | --- | --- |
+| Interim, while writing | `bun run verify:static` | you, as often as it helps |
+| Task close, before review | `bun run verify:unit` | you |
+| Epic close | `bun run verify` | `cc-tester` |
+| A UI change to confirm in a browser | `bun run test:browser -- <spec>`, one spec | you, when you judge it needed |
 
 These flags are not findable from `package.json`:
 
@@ -455,8 +471,8 @@ in the corpus, not here. `warden sync --check` reconciles the `cc-` names above 
 `.claude/agents/` in both directions, so a rename lands in both places or the gate fails
 (`AGENT_GUIDE.md` §5c).
 
-**This application adds the session handoff.** Development and review run in two sessions on one
-machine, started under fixed names so each can address the other:
+**The session handoff.** Development and review run in two sessions on one machine, started under
+fixed names so each can address the other:
 
 ```bash
 claude -n forge-dev       # writes the code, files and works the tasks

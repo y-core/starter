@@ -32,7 +32,7 @@ export const accountGuards: readonly Middleware[] = [requireAuth<AppEnv>(authIde
 export const authCsrfGuard: Middleware = csrfProtection({ ring: resolveCsrfRing, subject: (context) => sessionCtx.getOptional(context)?.id });
 
 /** The signed-in console's budget, keyed per route so one page's limit is not another's. */
-export const consoleLimitPolicy: RateLimitOptions<Env> = {
+export const consoleLimitPolicy: RateLimitOptions<AppEnv> = {
   ...rateLimitPolicy,
   key: (c) => `${c.request.headers.get("CF-Connecting-IP") ?? "unknown"}:${new URL(c.request.url).pathname}`,
 };
@@ -66,8 +66,8 @@ export function createAuthMiddleware(approval: Approval<AppEnv>, notifier: AuthN
       // This app's own signed-in landing page, outside forge's account group but owing its guards.
       { paths: [authPageRouteMap.account.href()], guards: [...accountGuards] },
       // App-owned, so outside `authGuardGroups`, and on the same unkeyed budget as the /auth POSTs: a
-      // token grind costs a D1 read and a nonce consume per hit. No `origin` — a GET is exempt from it.
-      { paths: [authPageRouteMap.authEmailConfirm.href()], rateLimit: rateLimitPolicy },
+      // token grind costs a D1 read and a nonce consume per hit. `origin` holds the confirming POST.
+      { paths: [authPageRouteMap.authEmailConfirm.href()], origin: originPolicy, rateLimit: rateLimitPolicy },
     ],
   };
 }

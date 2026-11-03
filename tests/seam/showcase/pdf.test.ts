@@ -4,6 +4,7 @@ import { createPdfRenderer, describePdfLayout } from "@y-core/forge/render/pdf";
 import { auditPdf } from "@y-core/forge/render/pdf/audit";
 import { fakeD1, fakeKV } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../../src/app/types";
 import { SHOWCASE_INVOICE, summarizeInvoice } from "../../../src/showcase/model/invoice";
 import { invoicePdf } from "../../../src/showcase/views/invoice-pdf";
 import { app } from "../../../src/worker";
@@ -15,7 +16,7 @@ const MINIMUM_ENV = {
   ...CONFIG_ENV,
   AUTH_KV: fakeKV(),
   DB: fakeD1(),
-} as unknown as Env;
+} as unknown as AppEnv;
 
 const PDF_URL = "https://example.com/showcase/pdf";
 

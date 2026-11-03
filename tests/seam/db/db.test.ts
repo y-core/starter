@@ -2,12 +2,13 @@ import { describe, expect, it } from "bun:test";
 
 import { fakeD1 } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
 import { createTestBindings } from "../bindings";
 
-function healthEnv(db: unknown): Env {
-  return { SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings(), DB: db } as unknown as Env;
+function healthEnv(db: unknown): AppEnv {
+  return { SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings(), DB: db } as unknown as AppEnv;
 }
 
 describe("GET /api/health — the DB and DB:schema checks", () => {
@@ -31,7 +32,7 @@ describe("GET /api/health — without a usable DB binding", () => {
   it("is refused with a 500 before the health route runs when the DB binding is absent", async () => {
     const { DB: _absent, ...env } = healthEnv(fakeD1()) as unknown as Record<string, unknown>;
 
-    const res = await app.request("/api/health", {}, env as unknown as Env);
+    const res = await app.request("/api/health", {}, env as unknown as AppEnv);
 
     expect(res.status).toBe(500);
     expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");

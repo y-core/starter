@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import { fakeD1, fakeKV } from "@y-core/forge/testing";
 import { COVERAGE_COMPONENTS } from "@y-core/forge/testing/coverage";
 
+import type { AppEnv } from "../../../src/app/types";
 import { showcaseRouteMap } from "../../../src/showcase/routes";
 import { PAGE_ORDER, SECTIONS, SHOWCASE_PAGES } from "../../../src/showcase/views/components";
 import { app } from "../../../src/worker";
@@ -17,7 +18,7 @@ const MINIMUM_ENV = {
   ...CONFIG_ENV,
   AUTH_KV: fakeKV(),
   DB: fakeD1(),
-} as unknown as Env;
+} as unknown as AppEnv;
 
 const excused = new Set(COVERAGE_MISSING.map((gap) => gap.key));
 

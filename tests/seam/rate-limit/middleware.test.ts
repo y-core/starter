@@ -26,10 +26,10 @@ function createProbeApp() {
 
 const CALLER_IP = "203.0.113.1";
 
-function limiterEnv(limiter?: unknown): Env {
+function limiterEnv(limiter?: unknown): AppEnv {
   const env: Record<string, unknown> = { SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() };
   if (limiter !== undefined) env.RATE_LIMITER = limiter;
-  return env as unknown as Env;
+  return env as unknown as AppEnv;
 }
 
 function admitting(keys: string[] = []) {
@@ -41,7 +41,7 @@ function admitting(keys: string[] = []) {
   };
 }
 
-function probe(app: ReturnType<typeof createProbeApp>, env: Env, headers: Record<string, string> = { "CF-Connecting-IP": CALLER_IP }) {
+function probe(app: ReturnType<typeof createProbeApp>, env: AppEnv, headers: Record<string, string> = { "CF-Connecting-IP": CALLER_IP }) {
   return app.request(probeRouteMap.probe.href(), { headers }, env);
 }
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { elementOf, fakeD1, fakeKV, tagOf } from "@y-core/forge/testing";
 import { FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/testing/form";
 
+import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
 
@@ -12,7 +13,7 @@ const MINIMUM_ENV = {
   ...CONFIG_ENV,
   AUTH_KV: fakeKV(),
   DB: fakeD1(),
-} as unknown as Env;
+} as unknown as AppEnv;
 
 const PAGE_URL = "https://example.com/showcase/markdown";
 const PREVIEW_URL = "https://example.com/showcase/markdown/preview";

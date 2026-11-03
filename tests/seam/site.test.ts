@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
+import type { AppEnv } from "../../src/app/types";
 import { app } from "../../src/worker";
 import { CONFIG_ENV } from "../env";
 import { createTestBindings } from "./bindings";
@@ -8,10 +9,10 @@ const SITE_ORIGIN = "https://example.com";
 
 const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) };
 
-const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN, ...CONFIG_ENV, ...createTestBindings() } as unknown as Env;
+const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN, ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
 
-function envWith(overrides: Record<string, string>): Env {
-  return { ...MINIMUM_ENV, ...overrides } as unknown as Env;
+function envWith(overrides: Record<string, string>): AppEnv {
+  return { ...MINIMUM_ENV, ...overrides } as unknown as AppEnv;
 }
 
 const DISALLOW_ALL = "User-agent: *\nDisallow: /\n";

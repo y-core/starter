@@ -2,13 +2,14 @@ import { describe, expect, it } from "bun:test";
 
 import { elementOf, innerOf, tagOf } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../src/app/types";
 import { app } from "../../src/worker";
 import { CONFIG_ENV } from "../env";
 import { createTestBindings } from "./bindings";
 
 const MOCK_ASSETS = { fetch: async () => new Response("Not Found", { status: 404 }) };
 
-const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as Env;
+const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
 
 describe("GET /offline", () => {
   it("renders the offline page as HTML", async () => {

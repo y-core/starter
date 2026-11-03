@@ -330,7 +330,7 @@ const OutputSection: FC<{ theme: GeneratedTheme; dials: DialValues }> = ({ theme
 export const CustomiseContent: FC<{ data: CustomiseData }> = ({ data }) => {
   const theme = buildTheme(data.dials);
   return (
-    <main id='main-content' class='mx-auto max-w-4xl min-w-0 flex-1 space-y-6 px-6 py-10 lg:px-10'>
+    <div class='mx-auto max-w-4xl min-w-0 flex-1 space-y-6 px-6 py-10 lg:px-10'>
       <div>
         <h1 class='text-3xl font-bold text-balance text-foreground'>Theme customiser</h1>
       </div>
@@ -348,6 +348,6 @@ export const CustomiseContent: FC<{ data: CustomiseData }> = ({ data }) => {
       </div>
 
       <OutputSection theme={theme} dials={data.dials} />
-    </main>
+    </div>
   );
 };

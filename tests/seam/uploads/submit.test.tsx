@@ -8,6 +8,7 @@ import type { R2BucketLike } from "@y-core/forge/storage/r2";
 import { attrOf, fakeR2, innerOf, mintTestCsrfToken, render, tagOf } from "@y-core/forge/testing";
 import { Alert, Link } from "@y-core/forge/ui/core";
 
+import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV, CSRF_SECRET } from "../../env";
 import { createTestBindings } from "../bindings";
@@ -40,7 +41,7 @@ function refusal(field: string): string {
   return `<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground"><p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5"><li>${field}</li></ul></div>`;
 }
 
-function envWith(overrides: Record<string, unknown> = {}): Env {
+function envWith(overrides: Record<string, unknown> = {}): AppEnv {
   return {
     ASSETS: MOCK_ASSETS,
     SITE_ORIGIN,
@@ -48,7 +49,7 @@ function envWith(overrides: Record<string, unknown> = {}): Env {
     ...createTestBindings(),
     RATE_LIMITER: PASSING_LIMITER,
     ...overrides,
-  } as unknown as Env;
+  } as unknown as AppEnv;
 }
 
 function pngOf(size: number, name = "photo.png"): File {
@@ -86,7 +87,7 @@ function uploadHeaders(): Record<string, string> {
   return { "HX-Request": "true", Origin: SITE_ORIGIN, "CF-Connecting-IP": CALLER_IP, "X-CSRF-Token": csrfToken };
 }
 
-function post(body: FormData, env: Env, headers: Record<string, string> = uploadHeaders()): Promise<Response> {
+function post(body: FormData, env: AppEnv, headers: Record<string, string> = uploadHeaders()): Promise<Response> {
   return app.request("/api/uploads", { method: "POST", headers, body }, env);
 }
 
@@ -362,7 +363,7 @@ describe("POST /api/uploads — the route's guards", () => {
   it("answers 503 when the RATE_LIMITER binding is absent", async () => {
     const { RATE_LIMITER: _limiter, ...env } = envWith() as unknown as Record<string, unknown>;
 
-    const response = await post(formWith(pngOf(4)), env as unknown as Env);
+    const response = await post(formWith(pngOf(4)), env as unknown as AppEnv);
 
     expect(response.status).toBe(503);
   });
@@ -410,7 +411,7 @@ describe("the UPLOADS bucket check", () => {
     const { UPLOADS: _bucket, ...env } = envWith() as unknown as Record<string, unknown>;
     const { "X-CSRF-Token": _header, ...headers } = uploadHeaders();
 
-    const response = await post(formWith(pngOf(4)), env as unknown as Env, headers);
+    const response = await post(formWith(pngOf(4)), env as unknown as AppEnv, headers);
 
     const body = await response.text();
 
@@ -422,7 +423,7 @@ describe("the UPLOADS bucket check", () => {
   it("leaves the rest of the site serving when the bucket is not bound", async () => {
     const { UPLOADS: _bucket, ...env } = envWith() as unknown as Record<string, unknown>;
 
-    const response = await app.request("/", {}, env as unknown as Env);
+    const response = await app.request("/", {}, env as unknown as AppEnv);
 
     expect(response.status).toBe(200);
   });

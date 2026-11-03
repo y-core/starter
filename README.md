@@ -188,12 +188,16 @@ rest is forge's `src/tooling/cf/README.md`, section "Reconciling zone rules".
 
 <!-- feature:db:begin -->
 
-**Create the database before the first deploy.** `forge cf sync` holds the account to `wrangler.jsonc`:
+**Create the database before the first deploy.** `forge cf sync` holds the account to `wrangler.jsonc`, and takes its credentials from the shell
+through the scripts' flags. The token must be user-scoped and hold Workers CI, since `package.json` pins `bun@`:
 
 ```sh
+export CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=…
 bun run cf:status   # report what differs from the account, change nothing
 bun run cf:sync     # create a missing database by name and write its id into wrangler.jsonc
 ```
+
+`cf:sync` also creates `forge-starter-backups`, the `BACKUPS` bucket `bun run db:backup` writes its dumps to, apart from user uploads.
 
 A database that needs a jurisdiction or a location hint is created first, under the name the sync would give it, and `cf:sync` then adopts it by
 name:
@@ -205,12 +209,12 @@ wrangler d1 create <PREFIX>_DB --jurisdiction eu
 A preview database is created with `wrangler d1 create` and its id set as `preview_database_id` by hand; read replication is turned on in the
 Cloudflare dashboard. The rest is forge's `src/tooling/cf/README.md`, section "Setting up a D1 database".
 
-**Set the Workers Builds commands to:**
+**Set the Workers Builds build command to `bun run build:assets`, and the deploy command to:**
 
-| Field | Value |
-| --- | --- |
-| Build command | `bun run build:assets` |
-| Deploy command | `bunx forge db migrate status --check --target remote && bunx wrangler deploy` |
+```sh
+bunx forge db migrate status --check --target remote --account-id "$CLOUDFLARE_ACCOUNT_ID" --api-token "$CLOUDFLARE_API_TOKEN" \
+  && bunx wrangler deploy
+```
 
 **A deploy never applies a migration; it refuses to ship code ahead of one.** The check exits non-zero while any migration is pending on the
 deployed database, so the previous Worker keeps serving. Apply each migration by hand before pushing the code that needs it:
@@ -219,9 +223,10 @@ deployed database, so the previous Worker keeps serving. Apply each migration by
 bun run db:migrate:remote   # then push
 ```
 
-Keeping the apply a human step means a preview branch or two overlapping builds can never write the deployed schema. The build's API token
-needs `Account → D1 → Read` (forge's `DATABASE_MANAGEMENT.md` §9a). `public/` is generated and gitignored, so never force a deploy past a failed
-asset build.
+Keeping the apply a human step means a preview branch or two overlapping builds can never write the deployed schema. Set
+`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as build secrets; the build's token needs `Account → D1 → Read`, and the one
+`db:migrate:remote` reads from your shell `Account → D1 → Edit` (forge's `DATABASE_MANAGEMENT.md` §9a). `public/` is generated and
+gitignored, so never force a deploy past a failed asset build.
 <!-- feature:db:end -->
 
 ## Gotchas

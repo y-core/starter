@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { elementOf, fakeKV } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../src/app/types";
 import { app } from "../../src/worker";
 import { CONFIG_ENV } from "../env";
 import { createTestBindings } from "./bindings";
@@ -11,7 +12,7 @@ const SITE_ORIGIN = "https://example.com";
 const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) };
 const MOCK_ASSETS_404 = { fetch: async () => new Response("Not Found", { status: 404 }) };
 
-const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN, ...CONFIG_ENV, ...createTestBindings() } as unknown as Env;
+const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN, ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
 
 describe("GET /api/health", () => {
   it("returns healthy", async () => {
@@ -62,7 +63,7 @@ describe("GET /", () => {
   });
 });
 
-const LOGS_ENV = { ...MINIMUM_ENV, LOGS_KV: fakeKV(), ASSETS: MOCK_ASSETS_404 } as unknown as Env;
+const LOGS_ENV = { ...MINIMUM_ENV, LOGS_KV: fakeKV(), ASSETS: MOCK_ASSETS_404 } as unknown as AppEnv;
 
 describe("GET /logs — the production entry", () => {
   // Only a `forge cf dev` build mounts the viewer, so this is the router's own not-found, not a refusal.

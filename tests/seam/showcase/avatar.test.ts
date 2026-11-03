@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { fakeD1, fakeKV } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
 
@@ -11,7 +12,7 @@ const MINIMUM_ENV = {
   ...CONFIG_ENV,
   AUTH_KV: fakeKV(),
   DB: fakeD1(),
-} as unknown as Env;
+} as unknown as AppEnv;
 
 describe("avatar endpoint", () => {
   it("serves the portrait as SVG from this app, so the catalog never fetches a remote image", async () => {

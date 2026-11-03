@@ -1,57 +1,101 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
-import { definePage, renderShell } from "@y-core/forge/app";
-import { AuthStoreError } from "@y-core/forge/auth";
+import { defineAction, definePage, renderShell } from "@y-core/forge/app";
+import { type AuthEmailChangeInspect, AuthStoreError } from "@y-core/forge/auth";
+import { EmailChangeConfirmView } from "@y-core/forge/auth/web";
+import type { AppContext } from "@y-core/forge/context";
+import { mintCsrf } from "@y-core/forge/form";
 import { requestLog } from "@y-core/forge/logging";
+import type { JSXNode } from "@y-core/forge/render/jsx";
+import { createMiddleware } from "@y-core/forge/router";
+import { requireFormContentType } from "@y-core/forge/security";
+import { v } from "@y-core/forge/validation";
 
 import type { AppConfig, AppEnv } from "../../../app/types";
 import { resolveAuthRequestServices } from "../../app/auth";
+import { authPageRouteMap } from "../../routes";
 
 /** Forge's outcome by stage, with a store being down told apart from a refusal of the link itself. */
-type EmailChangeConfirmData = { outcome: "moved" } | { outcome: "forwarded"; sentTo: string } | { outcome: "unavailable" } | { outcome: "refused" };
+type EmailChangeOutcome = { outcome: "moved" } | { outcome: "forwarded"; sentTo: string } | { outcome: "unavailable" } | { outcome: "refused" };
 
-const STATUS: Record<EmailChangeConfirmData["outcome"], number> = { moved: 200, forwarded: 200, unavailable: 503, refused: 400 };
+type EmailChangeLinkData = { outcome: "open"; token: string; link: AuthEmailChangeInspect; csrfToken: string } | EmailChangeOutcome;
+
+const STATUS: Record<EmailChangeLinkData["outcome"], number> = { open: 200, moved: 200, forwarded: 200, unavailable: 503, refused: 400 };
 
 const MOVED = "Your email address has been changed. Sign in again to continue.";
 const UNAVAILABLE = "Something went wrong on our side. Try the link again in a few minutes.";
 const REFUSED = "That confirmation link is no longer valid. Request the change again from your account.";
 
-function copy(data: EmailChangeConfirmData): string {
+const EmailChangeConfirmSchema = v.strictObject({ token: v.string() });
+
+function copy(data: EmailChangeOutcome): string {
   if (data.outcome === "moved") return MOVED;
   if (data.outcome === "forwarded") return `Check ${data.sentTo} for the last link, and open it to finish the change.`;
   return data.outcome === "unavailable" ? UNAVAILABLE : REFUSED;
 }
 
-// A GET that mutates, which is the shape forge's `confirm(token, now)` seam implies. The address is
-// rendered to the link's holder by design and reaches no log line — the codes logged below are forge's.
-export const emailChangeConfirmController = definePage<AppEnv, AppConfig, EmailChangeConfirmData>({
+function renderEmailChange(c: AppContext<AppEnv>, data: EmailChangeLinkData): Promise<Response> {
+  const body: JSXNode =
+    data.outcome === "open" ? (
+      <EmailChangeConfirmView
+        {...data.link}
+        token={data.token}
+        submitPath={authPageRouteMap.authEmailConfirmSubmit.href()}
+        csrfToken={data.csrfToken}
+      />
+    ) : (
+      <>
+        <h1 class='font-serif text-2xl font-semibold text-balance'>Email change</h1>
+        <p class='text-muted-foreground'>{copy(data)}</p>
+      </>
+    );
+  return renderShell(
+    c,
+    <div class='mx-auto flex max-w-md flex-col gap-4 px-6 py-16'>{body}</div>,
+    { mount: "app", page: "email-change-confirm", meta: { title: "Email change", robots: "noindex" } },
+    { status: STATUS[data.outcome] },
+  );
+}
+
+/** Splits forge's failure into a store outage and a refusal of the link, logging forge's code and never the address. */
+function refusal(c: AppContext<AppEnv>, error: string | AuthStoreError): EmailChangeOutcome {
+  const code = error instanceof AuthStoreError ? error.code : error;
+  if (code === "unavailable" || error instanceof AuthStoreError) {
+    requestLog.get(c).error("Email change confirmation could not reach the store", { reason: code });
+    return { outcome: "unavailable" };
+  }
+  requestLog.get(c).warn("Email change confirmation refused", { reason: code });
+  return { outcome: "refused" };
+}
+
+// The GET only reads the link: a mail client's scanner opens it before its owner does, so the move
+// waits for the form's POST. The address is rendered to the link's holder by design.
+export const emailChangeConfirmController = definePage<AppEnv, AppConfig, EmailChangeLinkData>({
   cache: "no-store",
   loader: async (c, _config) => {
     const token = c.url.searchParams.get("token");
     if (token === null || token === "") return { outcome: "refused" };
 
     const services = await resolveAuthRequestServices(c);
-    const outcome = await services.emailChange.confirm(token, Date.now());
-    if (!outcome.ok) {
-      const code = outcome.error instanceof AuthStoreError ? outcome.error.code : outcome.error;
-      if (code === "unavailable" || outcome.error instanceof AuthStoreError) {
-        requestLog.get(c).error("Email change confirmation could not reach the store", { reason: code });
-        return { outcome: "unavailable" };
-      }
-      requestLog.get(c).warn("Email change confirmation refused", { reason: code });
-      return { outcome: "refused" };
-    }
-    if (outcome.data.status === "forwarded") return { outcome: "forwarded", sentTo: outcome.data.sentTo };
-    return { outcome: "moved" };
+    const link = await services.emailChange.inspect(token, Date.now());
+    if (!link.ok) return refusal(c, link.error);
+    return { outcome: "open", token, link: link.data, csrfToken: await mintCsrf(c, authPageRouteMap.authEmailConfirmSubmit.href()) };
   },
-  view: (c, _config, state) =>
-    renderShell(
-      c,
-      <main id='main-content' class='mx-auto flex max-w-md flex-col gap-4 px-6 py-16'>
-        <h1 class='font-serif text-2xl font-semibold text-balance'>Email change</h1>
-        <p class='text-muted-foreground'>{copy(state.data)}</p>
-      </main>,
-      { mount: "app", page: "email-change-confirm", meta: { title: "Email change", robots: "noindex" } },
-      { status: STATUS[state.data.outcome] },
-    ),
+  view: (c, _config, state) => renderEmailChange(c, state.data),
 });
+
+/** Burns the link the confirmation form posts back, and moves the account or forwards the last link. */
+export const emailChangeConfirmAction = defineAction<typeof EmailChangeConfirmSchema, AppEnv, AppConfig>({
+  schema: EmailChangeConfirmSchema,
+  onValidationError: (_issues, c) => renderEmailChange(c, { outcome: "refused" }),
+  handle: async ({ token }, c) => {
+    const services = await resolveAuthRequestServices(c);
+    const outcome = await services.emailChange.confirm(token, Date.now());
+    if (!outcome.ok) return renderEmailChange(c, refusal(c, outcome.error));
+    if (outcome.data.status === "forwarded") return renderEmailChange(c, { outcome: "forwarded", sentTo: outcome.data.sentTo });
+    return renderEmailChange(c, { outcome: "moved" });
+  },
+});
+
+/** The confirmation form's POST; CSRF, origin and the rate limit ride on the global auth groups. */
+export const emailChangeConfirmSubmitController = { middleware: createMiddleware(requireFormContentType()), handler: emailChangeConfirmAction };

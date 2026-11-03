@@ -13,7 +13,7 @@ const CTX = { nonce: "n", nav: { activeFilters: [], slots: {} } };
 function renderLayout(primaryNav: PrimaryNav): Promise<string> {
   return render(
     <Layout ctx={CTX} meta={{ title: "Forge Studio" }} primaryNav={primaryNav}>
-      <main id='main-content' />
+      <p>Page</p>
     </Layout>,
   );
 }

@@ -433,7 +433,7 @@ test.describe("the component catalog's rails", () => {
           allTocLinks: document.querySelectorAll(`${toc} a[href]`).length,
         };
       },
-      { pages: PAGES_RAIL, toc: TOC_RAIL, pagesLink: PAGES_LINK, tocLink: TOC_LINK, main: MAIN },
+      { pages: PAGES_RAIL, toc: TOC_RAIL, pagesLink: PAGES_LINK, tocLink: TOC_LINK, main: `${MAIN} h1` },
     );
 
     expect(layout.pagesX).toBeLessThan(layout.mainX);

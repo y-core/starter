@@ -16,11 +16,11 @@ export interface UploadPageProps {
 /** The upload page: one file form posting to the upload route, and the region its result lands in. @public */
 export function UploadPage({ content, data }: UploadPageProps) {
   return (
-    <main id='main-content' class='mx-auto flex w-full max-w-xl flex-col gap-8 px-6 py-16'>
-      <div>
+    <div class='mx-auto flex w-full max-w-xl flex-col gap-8 px-6 py-16'>
+      <hgroup>
         <h1 class='font-serif text-4xl text-balance text-foreground'>{content.heading}</h1>
         <p class='mt-4 text-lg leading-8 text-muted-foreground'>{content.intro}</p>
-      </div>
+      </hgroup>
       <Card class='p-8'>
         <Form
           data-ref='upload-form'
@@ -41,6 +41,6 @@ export function UploadPage({ content, data }: UploadPageProps) {
         </Form>
         <div id='upload-result' class='mt-4'></div>
       </Card>
-    </main>
+    </div>
   );
 }

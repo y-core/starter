@@ -69,7 +69,7 @@ const presetOptions = (selectedId: string) => [
 describe("CustomiseContent", () => {
   it("renders the page shell and all four regions", async () => {
     const out = await page();
-    expect(tagOf(out, 'id="main-content"')).toBe('<main id="main-content" class="mx-auto max-w-4xl min-w-0 flex-1 space-y-6 px-6 py-10 lg:px-10">');
+    expect(out.match(/<main[\s>]/g)).toBeNull();
     expect(elementsOf(out, "h1", 'class="text-3xl font-bold text-balance text-foreground"')).toEqual([
       '<h1 class="text-3xl font-bold text-balance text-foreground">Theme customiser</h1>',
     ]);

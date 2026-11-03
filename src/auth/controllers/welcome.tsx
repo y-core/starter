@@ -21,10 +21,10 @@ export const welcomeController = definePage<AppEnv, AppConfig, WelcomeData>({
     if (!signin.ok) return signin.error;
     return renderShell(
       c,
-      <main id='main-content' class='mx-auto flex w-full max-w-xl flex-col gap-8 px-6 py-16'>
+      <div class='mx-auto flex w-full max-w-xl flex-col gap-8 px-6 py-16'>
         <h1 class='font-serif text-3xl font-semibold text-balance'>Welcome back</h1>
         <SigninView {...signin.data.props} class='max-w-none' level={2} />
-      </main>,
+      </div>,
       { mount: "app", page: "welcome", meta: { title: "Welcome back", robots: "noindex" } },
       { status: signin.data.status ?? 200 },
     );

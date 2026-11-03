@@ -5,6 +5,7 @@ import { TURNSTILE_FIELD_DEFAULT } from "@y-core/forge/form";
 import { createSignedObjectUrl, type R2BucketLike } from "@y-core/forge/storage/r2";
 import { attrOf, fakeR2, mintTestCsrfToken, tagOf } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV, CSRF_SECRET, SIGNED_URL_KEY_RING } from "../../env";
 import { createTestBindings } from "../bindings";
@@ -27,7 +28,7 @@ const OTHER_BYTES = new TextEncoder().encode("a different caller's object");
 const SERVER_ERROR_PAGE =
   "<!DOCTYPE html><html><body><h1>500 Internal Server Error</h1><p>An unexpected error occurred.</p><p>Reference: REF</p></body></html>";
 
-function envWith(overrides: Record<string, unknown> = {}): Env {
+function envWith(overrides: Record<string, unknown> = {}): AppEnv {
   return {
     ASSETS: { fetch: async () => new Response("", { status: 200 }) },
     SITE_ORIGIN,
@@ -35,7 +36,7 @@ function envWith(overrides: Record<string, unknown> = {}): Env {
     ...createTestBindings(),
     RATE_LIMITER: { limit: async () => ({ success: true }) },
     ...overrides,
-  } as unknown as Env;
+  } as unknown as AppEnv;
 }
 
 let csrfToken = "";
@@ -55,7 +56,7 @@ afterAll(() => {
 });
 
 /** Uploads `bytes` as a PNG through the real form route, answering the signed link it rendered. */
-async function uploadThroughRoute(env: Env, bytes: Uint8Array<ArrayBuffer> = PNG_BYTES): Promise<URL> {
+async function uploadThroughRoute(env: AppEnv, bytes: Uint8Array<ArrayBuffer> = PNG_BYTES): Promise<URL> {
   const form = new FormData();
   form.set("file", new File([bytes], "photo.png", { type: "image/png" }));
   form.set(TURNSTILE_FIELD_DEFAULT, "test-token");
@@ -83,7 +84,7 @@ async function seeded(objects: Record<string, Uint8Array>): Promise<R2BucketLike
   return bucket;
 }
 
-function download(link: URL, env: Env): Promise<Response> {
+function download(link: URL, env: AppEnv): Promise<Response> {
   return app.request(`${link.pathname}${link.search}`, {}, env);
 }
 
@@ -285,7 +286,7 @@ describe("GET /uploads/file — the UPLOADS bucket check", () => {
   it("fails closed with 500 before the signature guard runs when the bucket is not bound", async () => {
     const { UPLOADS: _bucket, ...env } = envWith() as unknown as Record<string, unknown>;
 
-    const response = await app.request("/uploads/file", {}, env as unknown as Env);
+    const response = await app.request("/uploads/file", {}, env as unknown as AppEnv);
     const body = await response.text();
 
     expect(response.status).toBe(500);

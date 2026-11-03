@@ -2,13 +2,14 @@ import { describe, expect, it } from "bun:test";
 
 import { attrOf, attrsOf, elementOf, innerOf } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
 import { createTestBindings } from "../bindings";
 
 const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) } as unknown as Fetcher;
 
-const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as Env;
+const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
 
 const NOINDEX = '<meta name="robots" content="noindex">';
 
@@ -27,7 +28,7 @@ describe("Layout — the auth slice's page descriptor", () => {
   // The mount writes the title and the `noindex`; this app never restates either.
   it("renders forge's sign-in page descriptor through the shell", async () => {
     // The auth group rate-limits its reads, keyed on the caller's address, so both have to be present.
-    const env = { ...MINIMUM_ENV, RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as Env;
+    const env = { ...MINIMUM_ENV, RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;
     const res = await app.request("/auth/signin", { headers: { "CF-Connecting-IP": "203.0.113.1" } }, env);
     const text = await res.text();
     expect(elementOf(text, "title")).toBe("<title>Sign in — Forge Studio</title>");

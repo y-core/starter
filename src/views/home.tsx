@@ -14,7 +14,7 @@ interface HomeViewProps {
 
 export function HomeView({ content, ctas, sections }: HomeViewProps) {
   return (
-    <main id='main-content'>
+    <div>
       <section id='home' class='mx-auto grid max-w-7xl items-center gap-12 px-6 py-16 lg:grid-cols-2 lg:px-10 lg:py-24'>
         <div class='space-y-8'>
           <p class='text-sm font-semibold tracking-eyebrow text-primary uppercase'>Digital Product Studio</p>
@@ -40,6 +40,6 @@ export function HomeView({ content, ctas, sections }: HomeViewProps) {
         </div>
       </section>
       {sections}
-    </main>
+    </div>
   );
 }

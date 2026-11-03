@@ -57,7 +57,7 @@ const MINIMUM_ENV = {
   // Present because an absent `RATE_LIMITER` is a 503 on the production entry rather than a skipped
   // guard; the cases that judge the limiter replace it.
   RATE_LIMITER: { limit: async () => ({ success: true }) },
-} as unknown as Env;
+} as unknown as AppEnv;
 
 /** The address every POST arrives from, unless a case is measuring the key or its absence. */
 const CALLER_IP = "203.0.113.1";
@@ -523,14 +523,14 @@ describe("POST /api/contact — Turnstile verification", () => {
 });
 
 describe("POST /api/contact — Cloudflare's Turnstile testing secret", () => {
-  const TESTING_ENV = { ...MINIMUM_ENV, TURNSTILE_SECRET_KEY: TESTING_SECRET } as unknown as Env;
+  const TESTING_ENV = { ...MINIMUM_ENV, TURNSTILE_SECRET_KEY: TESTING_SECRET } as unknown as AppEnv;
 
   const siteverifyElsewhere = async (url: URL | RequestInfo) => {
     if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: DEV_HOSTNAME }));
     return new Response(null, { status: 202 });
   };
 
-  async function submit(env: Env): Promise<Response> {
+  async function submit(env: AppEnv): Promise<Response> {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = siteverifyElsewhere as typeof globalThis.fetch;
 
@@ -567,7 +567,7 @@ describe("POST /api/contact — rate limiting", () => {
     const response = await app.request(
       "/api/contact",
       { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
-      env as unknown as Env,
+      env as unknown as AppEnv,
     );
 
     expect(response.status).toBe(503);
@@ -724,7 +724,7 @@ describe("POST /api/contact — email delivery failure", () => {
       const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() }, {
         ...MINIMUM_ENV,
         LOGS_KV: kv,
-      } as unknown as Env);
+      } as unknown as AppEnv);
       expect(response.status).toBe(expectStatus);
     } finally {
       globalThis.fetch = savedFetch;

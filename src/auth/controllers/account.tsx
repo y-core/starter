@@ -45,9 +45,9 @@ export const accountController = definePage<AppEnv, AppConfig, AccountData>({
   view: (c, _config, state) =>
     renderShell(
       c,
-      <main id='main-content' class='mx-auto flex w-full max-w-xl flex-col gap-8 px-6 py-16'>
+      <div class='mx-auto flex w-full max-w-xl flex-col gap-8 px-6 py-16'>
         <AccountView {...state.data} />
-      </main>,
+      </div>,
       { mount: "app", page: "account", meta: { title: "Your account", robots: "noindex" } },
     ),
 });

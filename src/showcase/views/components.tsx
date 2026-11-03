@@ -2088,7 +2088,7 @@ export const ShowcaseContent: FC<{ data: ShowcaseData; page?: ShowcasePage | und
           aria-label='Showcase pages'
         />
       </Resumable>
-      <main id='main-content' class='mx-auto max-w-4xl min-w-0 flex-1 space-y-12 px-6 py-10 lg:px-10'>
+      <div class='mx-auto max-w-4xl min-w-0 flex-1 space-y-12 px-6 py-10 lg:px-10'>
         <div>
           <h1 class='text-3xl font-bold text-balance text-foreground'>UI Component Showcase — {label}</h1>
           <p class='mt-2 text-muted-foreground'>{needs}</p>
@@ -2097,7 +2097,7 @@ export const ShowcaseContent: FC<{ data: ShowcaseData; page?: ShowcasePage | und
         <Body turnstile={turnstile} />
 
         <FlashContainer />
-      </main>
+      </div>
       <Resumable
         name={SHOW_SCOPES.toc}
         class='w-64 shrink-0 border-s border-border has-[[data-slot~=navbar]:not([open])]:w-auto has-[[data-slot~=navbar]:not([open])]:self-start has-[[data-slot~=navbar]:not([open])]:border-s-0 max-md:w-auto'>

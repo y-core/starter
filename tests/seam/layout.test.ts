@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { assets } from "@assets";
 import { attrOf, attrsOf, classesOf, elementOf, tagOf } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../src/app/types";
 import { app } from "../../src/worker";
 import { CONFIG_ENV } from "../env";
 import { createTestBindings } from "./bindings";
@@ -12,7 +13,7 @@ const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) } as 
 /** The 404 page only renders once the asset binding has declined the path. */
 const MOCK_ASSETS_404 = { fetch: async () => new Response("Not Found", { status: 404 }) } as unknown as Fetcher;
 
-const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as Env;
+const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
 
 const NOINDEX = '<meta name="robots" content="noindex">';
 
@@ -178,6 +179,12 @@ describe("Layout — skip link", () => {
     expect(skipIdx).toBeGreaterThan(-1);
     expect(headerIdx).toBeGreaterThan(-1);
     expect(skipIdx).toBeLessThan(headerIdx);
+  });
+
+  it("targets the one <main>, which the shell wraps around the page's own markup", async () => {
+    const text = await getHomeHtml();
+    expect(text.match(/<main[\s>][^>]*>/g)).toEqual(['<main id="main-content" class="flex min-h-0 flex-1 flex-col">']);
+    expect(text.indexOf('<main id="main-content"')).toBeLessThan(text.indexOf('<section id="home"'));
   });
 });
 

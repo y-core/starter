@@ -4,6 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { routePaths } from "@y-core/forge/router";
 import { attrOf, elementOf, fakeD1, fakeKV, innerOf, tagOf } from "@y-core/forge/testing";
 
+import type { AppEnv } from "../../../src/app/types";
 import { showcaseRouteMap } from "../../../src/showcase/routes";
 import { app } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
@@ -14,7 +15,7 @@ const MINIMUM_ENV = {
   ...CONFIG_ENV,
   AUTH_KV: fakeKV(),
   DB: fakeD1(),
-} as unknown as Env;
+} as unknown as AppEnv;
 
 describe("the showcase mount", () => {
   it("routes every GET path the slice declares, so one declared and never mounted fails here", async () => {
@@ -106,7 +107,7 @@ describe("the showcase nav entry", () => {
 
   it("offers Components and Theme customiser under UI, resolving to the catalog and the customiser", async () => {
     const text = await (await app.request("/", {}, MINIMUM_ENV)).text();
-    const ui = elementOf(text, "span", `id="${attrOf(text, "commandfor", 'data-slot="menu-submenu-trigger"')}"`);
+    const ui = divOf(text, `id="${attrOf(text, "commandfor", 'data-slot="menu-submenu-trigger"')}"`);
     const items = [...ui.matchAll(/<a [^>]*data-slot="menu-link-item"[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map(([, href, label]) => ({
       href,
       label,

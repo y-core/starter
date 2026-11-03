@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
+import type { AppEnv } from "../../src/app/types";
 import { app } from "../../src/worker";
 import { CONFIG_ENV } from "../env";
 import { createTestBindings } from "./bindings";
@@ -17,8 +18,8 @@ function recordingAssets(): { fetcher: Fetcher; requested: string[] } {
   return { fetcher, requested };
 }
 
-function envWith(assets: Fetcher): Env {
-  return { ASSETS: assets, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as Env;
+function envWith(assets: Fetcher): AppEnv {
+  return { ASSETS: assets, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
 }
 
 function cspDirectives(header: string | null): Map<string, string[]> {

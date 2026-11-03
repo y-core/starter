@@ -63,19 +63,17 @@ function elementSlice(html: string, openTag: string): string {
   return "";
 }
 
-/** The leading rail's markup: everything the shell renders before the page's own `<main>`. */
-const pagesRail = (html: string) => html.slice(0, html.indexOf('id="main-content"'));
+/** The leading rail's markup: everything the page renders before its heading. */
+const pagesRail = (html: string) => html.slice(0, html.indexOf("<h1"));
 
-/** The trailing rail's markup, which the shell renders after `<main>` under its own scope name. */
+/** The trailing rail's markup, rendered after the page's content under its own scope name. */
 const tocRail = (html: string) => html.slice(html.indexOf('data-scope="show-toc"'));
 
 describe("ShowcaseContent", () => {
-  it("renders the shell, the skip target and the page's own prerequisite on every page", async () => {
+  it("renders no landmark of the shell's, and the page's own prerequisite on every page", async () => {
     for (const which of PAGE_ORDER) {
       const out = await page(which);
-      expect(tagWith(out, "id", "main-content")).toBe(
-        '<main id="main-content" class="mx-auto max-w-4xl min-w-0 flex-1 space-y-12 px-6 py-10 lg:px-10">',
-      );
+      expect(out.match(/<main[\s>]/g)).toBeNull();
       expect(headingText(out)).toBe(`UI Component Showcase — ${SHOWCASE_PAGES[which].label}`);
       expect(tagWith(out, "id", "flash-container")).toBe(
         '<section data-slot="toast-container" data-scope="toast-container" data-position="bottom-right" aria-label="Notifications" class="pointer-events-none fixed z-50 flex max-h-dvh w-full max-w-sm flex-col gap-2 p-4 bottom-4 right-4 items-end" id="flash-container">',
@@ -241,9 +239,9 @@ describe("ShowcaseContent", () => {
     const body = await bodyOf("menu");
     expect(openTags(body, "menu-submenu-trigger").map((tag) => attrOf(tag, "commandfor"))).toEqual(["show-file-export"]);
 
-    const filePopup = body.match(/<span id="show-file-menu"[^>]*data-slot="menu-popup"[^>]*>/)?.[0] ?? "";
+    const filePopup = body.match(/<[a-z]+ id="show-file-menu"[^>]*data-slot="menu-popup"[^>]*>/)?.[0] ?? "";
     const nested = elementSlice(body, filePopup);
-    expect([...nested.matchAll(/<span id="([^"]*)"[^>]*data-slot="menu-popup"/g)].map((match) => match[1])).toEqual([
+    expect([...nested.matchAll(/<[a-z]+ id="([^"]*)"[^>]*data-slot="menu-popup"/g)].map((match) => match[1])).toEqual([
       "show-file-menu",
       "show-file-export",
     ]);

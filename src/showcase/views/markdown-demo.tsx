@@ -57,7 +57,7 @@ export const MarkdownTasksFields: FC<{ tasks: ShowcaseTaskList }> = ({ tasks }) 
 
 /** The markdown page body: a source editor beside the preview it refreshes, the same split over a lazily loaded CodeMirror editor, then a task list that posts each tick. @public */
 export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
-  <main id='main-content' class='mx-auto max-w-5xl min-w-0 flex-1 space-y-6 px-6 py-10 lg:px-10'>
+  <div class='mx-auto max-w-5xl min-w-0 flex-1 space-y-6 px-6 py-10 lg:px-10'>
     <h1 class='text-3xl font-bold text-balance text-foreground'>Markdown</h1>
     <CatalogPanel
       id='markdown-preview'
@@ -147,5 +147,5 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
         <MarkdownTasksFields tasks={data.tasks} />
       </form>
     </CatalogPanel>
-  </main>
+  </div>
 );
