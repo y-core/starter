@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { jsx } from "@y-core/forge/render/jsx/jsx-runtime";
-import { attrOf, attrsOf, elementOf, fakeD1, fakeKV, innerOf, mintTestCsrfToken, render } from "@y-core/forge/testing";
+import { attrOf, attrsOf, elementOf, fakeD1, innerOf, mintTestCsrfToken, render } from "@y-core/forge/testing";
 import { Button } from "@y-core/forge/ui/core";
 
 import type { AppEnv } from "../../../src/app/types";
@@ -14,7 +14,6 @@ const MINIMUM_ENV = {
   ASSETS: { fetch: async () => new Response("", { status: 200 }) },
   SITE_ORIGIN,
   ...CONFIG_ENV,
-  AUTH_KV: fakeKV(),
   DB: fakeD1(),
   RATE_LIMITER: { limit: async () => ({ success: true }) },
 } as unknown as AppEnv;

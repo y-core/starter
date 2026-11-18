@@ -1,13 +1,13 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
-import { defineAction, definePage, renderShell } from "@y-core/forge/app";
+import { renderShell } from "@y-core/forge/app";
 import { fragmentResponse } from "@y-core/forge/http";
 import { renderToString } from "@y-core/forge/render/jsx";
 import { createMiddleware } from "@y-core/forge/router";
 import { crossOriginProtection, requireFormContentType } from "@y-core/forge/security";
 import { Alert } from "@y-core/forge/ui/core";
 
-import type { AppConfig, AppEnv } from "../../app/types";
+import { defineAction, definePage } from "../../app/handlers";
 import {
   MARKDOWN_SAMPLE,
   MARKDOWN_TASK_SAMPLE,
@@ -17,7 +17,7 @@ import {
   renderShowcaseTasks,
   tickShowcaseTasks,
 } from "../model/markdown";
-import type { MarkdownDemoData, WikiPages } from "../model/types";
+import type { WikiPages } from "../model/types";
 import { showcaseRouteMap } from "../routes";
 import { MarkdownDemo, MarkdownTasksFields } from "../views/markdown-demo";
 
@@ -28,7 +28,7 @@ const WIKI_PAGES: WikiPages = {
 };
 
 /** The markdown page, opening its editor on the sample and its preview on the sample's rendering, and its task form on the task sample. */
-export const markdownController = definePage<AppEnv, AppConfig, MarkdownDemoData>({
+export const markdownController = definePage(showcaseRouteMap.markdown, {
   loader: () => ({
     source: MARKDOWN_SAMPLE,
     preview: renderShowcaseMarkdown(MARKDOWN_SAMPLE, WIKI_PAGES),
@@ -43,7 +43,7 @@ export const markdownController = definePage<AppEnv, AppConfig, MarkdownDemoData
 export function createMarkdownPreviewController() {
   return {
     middleware: createMiddleware(requireFormContentType(), crossOriginProtection()),
-    handler: defineAction<typeof MarkdownPreviewSchema, AppEnv, AppConfig>({
+    handler: defineAction(showcaseRouteMap.api.markdownPreview, {
       schema: MarkdownPreviewSchema,
       handle: (data) => fragmentResponse(renderShowcaseMarkdown(data.source, WIKI_PAGES)),
     }),
@@ -54,7 +54,7 @@ export function createMarkdownPreviewController() {
 export function createMarkdownTasksController() {
   return {
     middleware: createMiddleware(requireFormContentType(), crossOriginProtection()),
-    handler: defineAction<typeof MarkdownTasksSchema, AppEnv, AppConfig>({
+    handler: defineAction(showcaseRouteMap.api.markdownTasks, {
       schema: MarkdownTasksSchema,
       handle: async (data) => {
         const ticked = tickShowcaseTasks(data.source, data.task);

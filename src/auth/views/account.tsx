@@ -12,6 +12,9 @@ interface AccountViewProps {
   readonly createdAt: number | null;
   readonly factorsPath: string;
   readonly emailChangePath: string;
+  readonly sessionsPath: string;
+  /** `null` where the visitor is not certain to hold an authenticator app to replace. */
+  readonly totpReplacePath: string | null;
   readonly signoutPath: string;
   readonly signoutToken: string;
 }
@@ -33,6 +36,8 @@ export const AccountView: FC<AccountViewProps> = ({
   createdAt,
   factorsPath,
   emailChangePath,
+  sessionsPath,
+  totpReplacePath,
   signoutPath,
   signoutToken,
 }) => (
@@ -66,11 +71,25 @@ export const AccountView: FC<AccountViewProps> = ({
           trip per offered kind, which a landing page should not pay before anyone asks for it. */}
       <AuthFactorsTrigger loadPath={factorsPath} />
       <Separator />
-      <Button asChild tone='neutral' appearance='outline' size='sm' class='self-start'>
-        <a href={emailChangePath} data-ref='account-email-change'>
-          Change your email address
-        </a>
-      </Button>
+      <div class='flex flex-wrap gap-3'>
+        <Button asChild tone='neutral' appearance='outline' size='sm'>
+          <a href={emailChangePath} data-ref='account-email-change'>
+            Change your email address
+          </a>
+        </Button>
+        <Button asChild tone='neutral' appearance='outline' size='sm'>
+          <a href={sessionsPath} data-ref='account-sessions'>
+            Where you're signed in
+          </a>
+        </Button>
+        {totpReplacePath === null ? null : (
+          <Button asChild tone='neutral' appearance='outline' size='sm'>
+            <a href={totpReplacePath} data-ref='account-totp-replace'>
+              Replace your authenticator app
+            </a>
+          </Button>
+        )}
+      </div>
     </Card.Content>
     <Card.Footer>
       <AuthSignout action={signoutPath} csrfToken={signoutToken} />

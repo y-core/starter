@@ -1,26 +1,17 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
-import { definePage, renderShell } from "@y-core/forge/app";
+import { renderShell } from "@y-core/forge/app";
 import { authCtx } from "@y-core/forge/auth/web";
 import { mintCsrf } from "@y-core/forge/form";
 
-import type { AppConfig, AppEnv } from "../../app/types";
+import { definePage } from "../../app/handlers";
 import { authWebPaths, resolveAuthRequestServices } from "../app/auth";
+import { authPageRouteMap } from "../routes";
 import { AccountView } from "../views/account";
 
-interface AccountData {
-  email: string;
-  emailVerifiedAt: number | null;
-  createdAt: number | null;
-  factorsPath: string;
-  emailChangePath: string;
-  signoutPath: string;
-  signoutToken: string;
-}
-
 // Not forge's passkey list: the second factor is a switch here, and a landing page belonging to one
-// factor breaks the moment `AUTH_SECOND_FACTORS` stops naming it.
-export const accountController = definePage<AppEnv, AppConfig, AccountData>({
+// factor breaks the moment `SECOND_FACTOR_REQUIREMENTS` stops naming it.
+export const accountController = definePage(authPageRouteMap.account, {
   cache: "no-store",
   loader: async (c, _config) => {
     const signoutPath = authWebPaths.auth.signout();
@@ -36,6 +27,10 @@ export const accountController = definePage<AppEnv, AppConfig, AccountData>({
       createdAt: user?.createdAt ?? null,
       factorsPath: authWebPaths.account.factors(),
       emailChangePath: authWebPaths.account.emailChange(),
+      sessionsPath: authWebPaths.account.sessions(),
+      // Only a mandatory kind is certain to be held here, since `requireEnrolment` ran ahead of this
+      // route; an optional one would cost the factor read the trigger below defers.
+      totpReplacePath: services.factors.mandatory.includes("totp-app") ? authWebPaths.account.totpReplace() : null,
       signoutPath,
       // Minted for the path it posts to, never borrowed from the page's own: `csrfProtection` binds
       // a token to one path, so a shared one is a guaranteed 403.

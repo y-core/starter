@@ -1,16 +1,18 @@
 import { CoreIcon } from "@assets";
 import type {
   AuthDeferral,
-  AuthFactorOffer,
   AuthFactorRegistry,
-  AuthFactorService,
   AuthNotifier,
+  AuthSecondFactorKind,
+  AuthSecondFactorOffer,
+  AuthSecondFactorService,
   AuthStoreResult,
   UserStore,
 } from "@y-core/forge/auth";
 import {
   AuthStoreError,
   createAdminUserStore,
+  createAuthSessionStore,
   createChallengeStore,
   createCredentialStore,
   createEmailChangeFlow,
@@ -23,6 +25,7 @@ import {
   createPasskeyFactor,
   createRecoveryCodeFactor,
   createRecoveryCodeStore,
+  createSecurityNotices,
   createSigninFlow,
   createSignupFlow,
   createTotpAppFactor,
@@ -43,24 +46,22 @@ import { authEnrolmentPaths, authPaths, defineApproval } from "@y-core/forge/aut
 import type { AppContext as ForgeAppContext, Middleware } from "@y-core/forge/context";
 import { contextVar, getAppContext } from "@y-core/forge/context";
 import { createKeyRingResolver, importKeyRing, type KeyRing } from "@y-core/forge/crypto/keyring";
-import { requestLog } from "@y-core/forge/logging";
+import { createLogger, type Logger, requestLog } from "@y-core/forge/logging";
 import { err, ok } from "@y-core/forge/result";
-import { createSignedCookie, createKVSessionStorage, sessionCtx, sessionMiddleware } from "@y-core/forge/session";
+import { createAnonymousSession, sessionCtx } from "@y-core/forge/session";
 import { createD1Client } from "@y-core/forge/storage/db";
 
 import { configStore, originPolicy, resolveCsrfRing } from "../../app/config";
 import type { AppConfig, AppEnv } from "../../app/types";
 import { rateLimitPolicy } from "../../rate-limit/mod";
 import { accountRouteMap, adminRouteMap, AUTH_APPROVAL_PATH, authPageRouteMap, authRouteMap } from "../routes";
-import { AUTH_SECOND_FACTORS } from "./config";
-import type { StepUpFactor } from "./types";
+import { SECOND_FACTOR_REQUIREMENTS } from "./config";
 
 type AuthStores = ReturnType<typeof authStores>;
 
 /** How recently a step-up must have happened for a mutation on the account or admin pages to stand. */
 const STEP_UP_WINDOW_MS = 900_000;
 
-const SESSION_PREFIX = "sess";
 const CHALLENGE_PREFIX = "chal";
 const NONCE_PREFIX = "nonce";
 
@@ -109,17 +110,14 @@ export function createAuthApproval(): Approval<AppEnv> {
   });
 }
 
-/** The signed session every auth guard and action reads, built per request because its storage is a binding. */
-export const authSessionGuard: Middleware = async (context, next) => {
-  const c = getAppContext<AppEnv, Record<string, string>, AppConfig>(context);
-  const storage = createKVSessionStorage(c.env.AUTH_KV, { prefix: SESSION_PREFIX });
-  const cookie = createSignedCookie("__Host-session", { ring: await resolveSessionRing(c), sameSite: "Lax" });
-  return sessionMiddleware(storage, cookie)(context, next);
-};
+// In the cookie rather than KV: the signed-in identity is an `auth_sessions` row, so the cookie holds
+// only its token and the visitor state a sign-in carries until it completes.
+/** The signed session every auth guard and action reads. */
+export const authSessionGuard: Middleware = createAnonymousSession<AppEnv>({ storage: "cookie", ring: resolveSessionRing });
 
 /** What every identity guard reads, shared between forge's groups and this app's account page. */
 export const authIdentityOptions: AuthGuardOptions<AppEnv> = {
-  users: async (c) => (await resolveAuthRequestServices(c)).users,
+  sessions: async (c) => (await resolveAuthRequestServices(c)).sessions,
   signinPath: authWebPaths.auth.signin(),
   factors: async (c) => (await resolveAuthRequestServices(c)).factors,
   stepUpPath: authWebPaths.auth.verify.show(),
@@ -142,6 +140,7 @@ function authStores(env: AppEnv) {
   const db = createD1Client(env.DB);
   return {
     users: createUserStore(db),
+    sessions: createAuthSessionStore(db),
     adminUsers: createAdminUserStore(db),
     enrolments: createFactorStore(db),
     credentials: createCredentialStore(db),
@@ -153,12 +152,17 @@ function authStores(env: AppEnv) {
   };
 }
 
-// Reclaims space rather than correctness — every read already holds a row against the clock — but it
-// throws, because a scheduled run that silently stopped reclaiming is a disk that silently fills.
-/** Deletes the expired challenge and nonce rows, driven by the worker's scheduled handler. */
+// Throws on a failed run, because a scheduled run that silently stopped reclaiming is a disk that
+// silently fills; a blocked or unfinished one is logged, since its remaining rows wait for the next.
+/** Deletes lapsed challenges, nonces and sessions, aged security events and long-unverified accounts, driven by the worker's scheduled handler. */
 export async function purgeAuthStores(env: AppEnv): Promise<void> {
   const outcome = await purgeAuthEphemera(createD1Client(env.DB), Date.now());
   if (!outcome.ok) throw outcome.error;
+  const { blocked, complete } = outcome.data;
+  if (blocked.length === 0 && complete) return;
+  const logger = createLogger("auth");
+  logger.warn("auth.purge.incomplete", { blocked, complete });
+  await logger.flush();
 }
 
 async function authAddress(users: UserStore, userId: string): Promise<AuthStoreResult<string>> {
@@ -182,6 +186,7 @@ interface AuthFactorOptions {
   readonly sessionId: string;
   /** Delivers every code and link this request issues; one instance, shared by the factors and the flows. */
   readonly notifier: AuthNotifier;
+  readonly logger: Logger;
 }
 
 function authFactors(stores: AuthStores, keys: KeyRing, options: AuthFactorOptions): AuthFactorRegistry {
@@ -191,6 +196,7 @@ function authFactors(stores: AuthStores, keys: KeyRing, options: AuthFactorOptio
     nonces: stores.nonces,
     notifier: options.notifier,
     address: (userId) => authAddress(stores.users, userId),
+    logger: options.logger,
   });
   const passkeyFactor = createPasskeyFactor({
     rpId: options.rpId,
@@ -209,32 +215,20 @@ function authFactors(stores: AuthStores, keys: KeyRing, options: AuthFactorOptio
   const totpFactor = createTotpAppFactor({
     keys,
     factors: stores.enrolments,
+    challenges: stores.challenges,
     issuer: options.rpName,
     account: (userId) => requireAuthAddress(stores.users, userId),
   });
-  const built: Record<StepUpFactor, AuthFactorService> = { "totp-app": totpFactor, passkey: passkeyFactor };
+  const built: Record<AuthSecondFactorKind, AuthSecondFactorService> = { "totp-app": totpFactor, passkey: passkeyFactor };
   // Every page, guard and ceremony forge serves derives from `offered`, so a factor filtered out here
   // is invisible rather than merely unlinked.
-  const seconds = Object.entries(AUTH_SECOND_FACTORS)
-    .filter(([, requirement]) => requirement !== "off")
-    .map<AuthFactorOffer>(([kind, requirement]) => ({
-      service: built[kind as StepUpFactor],
-      role: "second",
-      requirement: requirement as "mandatory" | "optional",
-    }));
-  // forge refuses an authenticator app or a passkey offered without recovery codes beside it, and
-  // recovery codes offered with neither.
-  const recovery: AuthFactorOffer[] =
-    seconds.length > 0
-      ? [
-          {
-            service: createRecoveryCodeFactor({ factors: stores.enrolments, codes: stores.recoveryCodes }),
-            role: "second",
-            requirement: "optional",
-          },
-        ]
-      : [];
-  return createFactorRegistry(stores.enrolments, { offered: [{ service: emailOtp, role: "primary" }, ...seconds, ...recovery] });
+  const offered = Object.entries(SECOND_FACTOR_REQUIREMENTS).flatMap(([kind, requirement]): AuthSecondFactorOffer[] =>
+    requirement === "off" ? [] : [{ service: built[kind as AuthSecondFactorKind], requirement }],
+  );
+  const [first, ...rest] = offered;
+  if (first === undefined) return createFactorRegistry(stores.enrolments, { primary: emailOtp });
+  const recovery = createRecoveryCodeFactor({ factors: stores.enrolments, codes: stores.recoveryCodes });
+  return createFactorRegistry(stores.enrolments, { primary: emailOtp, second: { offered: [first, ...rest], recovery } });
 }
 
 /** The domain services one auth request runs against — the `resolveServices` seam, built once per request. */
@@ -251,18 +245,21 @@ async function buildAuthRequestServices(c: ForgeAppContext<AppEnv>): Promise<Aut
   const keys = await resolveAuthRing(c);
   const stores = authStores(c.env);
   const notifier = authNotifierCtx.get(c);
+  const defer: AuthDeferral = (work) => c.executionCtx.waitUntil(work);
+  const logger = requestLog.get(c);
   const factors = authFactors(stores, keys, {
     rpId: config.site.url.hostname,
     rpName: config.auth.rpName,
     origin: config.site.url.origin,
     sessionId: sessionCtx.get(c).id,
     notifier,
+    logger,
   });
-  const defer: AuthDeferral = (work) => c.executionCtx.waitUntil(work);
-  const logger = requestLog.get(c);
 
   return {
     users: stores.users,
+    sessions: stores.sessions,
+    notices: createSecurityNotices({ notifier, defer, logger }),
     credentials: stores.credentials,
     factors,
     enrolments: stores.enrolments,

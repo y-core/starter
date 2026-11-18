@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import type { D1DatabaseLike, D1PreparedStatement, D1Result } from "@y-core/forge/storage/db";
 
@@ -9,13 +9,17 @@ interface BoundStatement extends D1PreparedStatement {
   readonly values: unknown[];
 }
 
-/** The composed migration this repository deploys, so a fixture database is the deployed schema. */
-const MIGRATION = new URL("../../../config/db/migrations/0001_schema.sql", import.meta.url);
+/** The composed migrations this repository deploys, in order, so a fixture database is the deployed schema. */
+const MIGRATIONS = new URL("../../../config/db/migrations/", import.meta.url);
 
-/** An in-memory SQLite database carrying this repository's own migration, behind the D1 shape the app binds. */
+/** An in-memory SQLite database carrying this repository's own migrations, behind the D1 shape the app binds. */
 export function sqliteD1(): D1DatabaseLike & { rows: <Row = unknown>(sql: string) => Row[]; close: () => void } {
   const db = new Database(":memory:");
-  db.exec(readFileSync(MIGRATION, "utf-8"));
+  for (const name of readdirSync(MIGRATIONS)
+    .filter((file) => file.endsWith(".sql"))
+    .toSorted()) {
+    db.exec(readFileSync(new URL(name, MIGRATIONS), "utf-8"));
+  }
 
   function statement(text: string, values: unknown[]): BoundStatement {
     const prepared = () => db.query(text);

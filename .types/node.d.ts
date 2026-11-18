@@ -18,6 +18,7 @@ declare module "node:process" {
 
 declare module "node:fs" {
   export function readFileSync(path: string | URL, encoding: "utf-8"): string;
+  export function readdirSync(path: string | URL): string[];
   export function writeFileSync(path: string, data: string): void;
   export function rmSync(path: string, options?: { force?: boolean; recursive?: boolean }): void;
 }

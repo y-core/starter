@@ -12,6 +12,12 @@ const EMAIL_CHANGE: AuthMessage = {
   expiresAt: 1_800_000_000_000,
 };
 
+const SECURITY_EVENT: AuthMessage = {
+  kind: "security-event",
+  to: "ada@example.com",
+  notice: { type: "factor-added", factorKind: "totp-app", at: 1_800_000_000_000 },
+};
+
 let captured: string[] = [];
 let originalLog: typeof console.log;
 
@@ -42,6 +48,13 @@ describe("createRevealingConsoleNotifier — the development entry's notifier", 
     const line = await written(EMAIL_CHANGE);
 
     expect(line).toContain("SECRET-TOKEN");
+  });
+
+  it("prints a security notice's type and its address", async () => {
+    const line = await written(SECURITY_EVENT);
+
+    expect(line).toContain('"type":"factor-added"');
+    expect(line).toContain("ada@example.com");
   });
 
   it("reports success", async () => {

@@ -1,20 +1,21 @@
-import { defineAction } from "@y-core/forge/app";
 import { fragmentResponse } from "@y-core/forge/http";
 import { requestLog } from "@y-core/forge/logging";
 import { renderError, renderSuccess } from "@y-core/forge/render/htmx";
 import { createMiddleware } from "@y-core/forge/router";
 import { rateLimit, requireFormContentType } from "@y-core/forge/security";
 
-import type { AppConfig, AppEnv } from "../../app/types";
+import { defineAction } from "../../app/handlers";
+import type { AppEnv } from "../../app/types";
 import { rateLimitPolicy } from "../../rate-limit/mod";
 import { csrfVerifyGuard, htmxOnlyGuard, originGuard } from "../app/middleware";
 import { ContactSchema } from "../model/schema";
+import { contactRouteMap } from "../routes";
 import { sendEnquiry } from "../services/enquiry";
 
 const SUCCESS_MESSAGE = "Thanks. We'll review your note and get back to you soon.";
 
 /** The contact submission, whose `handle` the pipeline reaches only through a passing parse. */
-export const contactAction = defineAction<typeof ContactSchema, AppEnv, AppConfig>({
+export const contactAction = defineAction(contactRouteMap.submit, {
   schema: ContactSchema,
   turnstile: {},
   handle: async (data, c, config) => {

@@ -40,7 +40,7 @@ export function registerAuth(app: Forge<AppEnv>, primaryNav: PrimaryNav, approva
   primaryNav.contribute({
     items: [
       {
-        // Naming a second factor here would advertise one `AUTH_SECOND_FACTORS` may have switched
+        // Naming a second factor here would advertise one `SECOND_FACTOR_REQUIREMENTS` may have switched
         // off, so the entries name only the pages every deployment serves.
         label: "Account",
         items: [

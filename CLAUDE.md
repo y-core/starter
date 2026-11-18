@@ -307,7 +307,7 @@ second copy drifts silently, and this repository has already paid that cost once
 <!-- feature:auth:begin -->
 
 - **`src/auth/`**: sign-in, the account and admin pages, and forge's auth groups; it contributes its
-  `AUTH_KV` binding, the session and its guard groups to the global chain, the Account menu to the
+  cookie session and its guard groups to the global chain, the Account menu to the
   navbar, and its config entries to `src/app/config.ts` by an `Object.assign` statement. The
   first-admin claim sits behind one administrator approval, built once per worker by
   `createAuthApproval` and handed to both its guard groups and the prompt `registerAuth` mounts; its

@@ -7,7 +7,6 @@ export type Env = v.InferOutput<typeof EnvSchema>;
 
 /** The Worker's binding/var surface as a runtime valibot schema. */
 export const EnvSchema = v.object({
-  AUTH_KV: v.custom<KVNamespace>((x) => typeof x === "object" && x !== null, "AUTH_KV must be a KV namespace binding"),
   LOGS_KV: v.custom<KVNamespace>((x) => typeof x === "object" && x !== null, "LOGS_KV must be a KV namespace binding"),
   UPLOADS: v.custom<R2Bucket>((x) => typeof x === "object" && x !== null, "UPLOADS must be an R2 bucket binding"),
   BACKUPS: v.custom<R2Bucket>((x) => typeof x === "object" && x !== null, "BACKUPS must be an R2 bucket binding"),

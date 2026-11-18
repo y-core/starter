@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 
-import { fakeD1, fakeKV } from "@y-core/forge/testing";
+import { fakeD1 } from "@y-core/forge/testing";
 import { COVERAGE_COMPONENTS } from "@y-core/forge/testing/coverage";
 
 import type { AppEnv } from "../../../src/app/types";
@@ -16,7 +16,6 @@ const MINIMUM_ENV = {
   ASSETS: { fetch: async () => new Response("", { status: 200 }) },
   SITE_ORIGIN: "https://example.com",
   ...CONFIG_ENV,
-  AUTH_KV: fakeKV(),
   DB: fakeD1(),
 } as unknown as AppEnv;
 

@@ -15,6 +15,8 @@ const PROPS = {
   createdAt: Date.UTC(2021, 4, 17),
   factorsPath: "/account/factors",
   emailChangePath: "/account/email-change",
+  sessionsPath: "/account/sessions",
+  totpReplacePath: "/account/totp/replace",
   signoutPath: "/auth/signout",
   signoutToken: "token",
 };
@@ -43,6 +45,10 @@ describe("AccountView", () => {
 
   it("says nothing about when the account was created where the store holds no date", async () => {
     expect(ref(await render(<AccountView {...PROPS} createdAt={null} />), "p", "account-created")).toBe("");
+  });
+
+  it("offers no authenticator-app replacement where the page was given no path for one", async () => {
+    expect(ref(await render(<AccountView {...PROPS} totpReplacePath={null} />), "a", "account-totp-replace")).toBe("");
   });
 
   it("renders that line when the store does hold one, so the case above is an absence and not a broken selector", async () => {

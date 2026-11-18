@@ -1,6 +1,5 @@
-import { definePage } from "@y-core/forge/app";
-
-import type { AppConfig, AppEnv } from "../../app/types";
+import { definePage } from "../../app/handlers";
+import { showcaseRouteMap } from "../routes";
 
 const AVATAR_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Portrait">' +
@@ -10,6 +9,6 @@ const AVATAR_SVG =
   "</svg>";
 
 /** Serves the showcase's own avatar portrait, so the catalog never reaches for a remote image. */
-export const avatarController = definePage<AppEnv, AppConfig>({
+export const avatarController = definePage(showcaseRouteMap.api.avatar, {
   view: () => new Response(AVATAR_SVG, { headers: { "content-type": "image/svg+xml" } }),
 });

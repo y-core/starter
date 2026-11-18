@@ -1,5 +1,5 @@
 import { healthCheck } from "@y-core/forge/app";
-import type { RequestHandler } from "@y-core/forge/router";
+import type { RequestHandler } from "@y-core/forge/context";
 
 import type { AppEnv } from "../app/types";
 

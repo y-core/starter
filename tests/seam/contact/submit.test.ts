@@ -52,7 +52,6 @@ const MINIMUM_ENV = {
   ASSETS: MOCK_ASSETS,
   SITE_ORIGIN,
   ...CONFIG_ENV,
-  AUTH_KV: fakeKV(),
   DB: fakeD1(),
   // Present because an absent `RATE_LIMITER` is a 503 on the production entry rather than a skipped
   // guard; the cases that judge the limiter replace it.

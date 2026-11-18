@@ -1,14 +1,12 @@
 import { describe, expect, it } from "bun:test";
 
-import { AUTH_PENDING_SIGNIN_SESSION_KEY, AUTH_SESSION_KEY, AUTH_SIGNED_IN_SESSION_KEY } from "@y-core/forge/auth/web";
-import { importKeyRing } from "@y-core/forge/crypto/keyring";
-import { createKVSessionStorage, createSignedCookie } from "@y-core/forge/session";
-import { attrOf, attrsOf, elementOf, fakeAuthD1, fakeKV, tagOf } from "@y-core/forge/testing";
+import { attrOf, attrsOf, elementOf, fakeAuthD1, tagOf } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
-import { CONFIG_ENV, SESSION_SECRET } from "../../env";
+import { CONFIG_ENV } from "../../env";
 import { createTestBindings } from "../bindings";
+import { anonymousSession, signedInSession } from "./session";
 
 const USER_ID = "01890a5d-ac96-774b-bcce-b302099a8057";
 const USER_EMAIL = "ada@example.com";
@@ -23,43 +21,17 @@ function withoutDisclosures(nav: string): string {
   return rest;
 }
 
-function navEnv(admin = false) {
-  const kv = fakeKV();
-  const db = fakeAuthD1([{ id: USER_ID, email: USER_EMAIL, isAdmin: admin, sessionsInvalidBefore: null, factors: [] }]);
-  const env = {
-    ASSETS: MOCK_ASSETS,
-    SITE_ORIGIN: "https://example.com",
-    ...CONFIG_ENV,
-    ...createTestBindings(),
-    AUTH_KV: kv,
-    DB: db,
-  } as unknown as AppEnv;
-  return { env, kv };
-}
-
-async function session(kv: ReturnType<typeof fakeKV>, values: Record<string, unknown>): Promise<string> {
-  const storage = createKVSessionStorage(kv, { prefix: "sess" });
-  const opened = await storage.read(null);
-  for (const [key, value] of Object.entries(values)) opened.set(key, value);
-  const saved = await storage.save(opened);
-  if (saved === null) throw new Error("session fixture: pass at least one value, or the session is never dirty and no cookie is issued.");
-  const signed = createSignedCookie("__Host-session", { ring: await importKeyRing([SESSION_SECRET]), sameSite: "Lax" });
-  return (await signed.serialize(saved)).split(";")[0] as string;
-}
-
-/** A session that exists but names nobody — what an anonymous visitor mid-sign-in carries. */
-function anonymous(kv: ReturnType<typeof fakeKV>): Promise<string> {
-  return session(kv, { [AUTH_PENDING_SIGNIN_SESSION_KEY]: USER_EMAIL });
-}
-
-function signedIn(kv: ReturnType<typeof fakeKV>): Promise<string> {
-  return session(kv, { [AUTH_SESSION_KEY]: USER_ID, [AUTH_SIGNED_IN_SESSION_KEY]: Date.now() });
+function navEnv(admin = false): AppEnv {
+  const db = fakeAuthD1([{ id: USER_ID, email: USER_EMAIL, isAdmin: admin, factors: [] }]);
+  return { ASSETS: MOCK_ASSETS, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings(), DB: db } as unknown as AppEnv;
 }
 
 /** The home page as this visitor is served it, which is where the shared navbar renders. */
 async function homeFor(cookie?: string, admin = false): Promise<string> {
-  const { env, kv } = navEnv(admin);
-  const headers: Record<string, string> = cookie === undefined ? {} : { cookie: await (cookie === "anonymous" ? anonymous(kv) : signedIn(kv)) };
+  const env = navEnv(admin);
+  const session =
+    cookie === undefined ? undefined : await (cookie === "anonymous" ? anonymousSession(env, USER_EMAIL) : signedInSession(env, USER_ID));
+  const headers: Record<string, string> = session === undefined ? {} : { cookie: session.cookie };
   const res = await app.request("/", { headers }, env);
   expect(res.status).toBe(200);
   return res.text();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { elementOf, fakeD1, fakeKV, tagOf } from "@y-core/forge/testing";
+import { elementOf, fakeD1, tagOf } from "@y-core/forge/testing";
 import { FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/testing/form";
 
 import type { AppEnv } from "../../../src/app/types";
@@ -11,7 +11,6 @@ const MINIMUM_ENV = {
   ASSETS: { fetch: async () => new Response("", { status: 200 }) },
   SITE_ORIGIN: "https://example.com",
   ...CONFIG_ENV,
-  AUTH_KV: fakeKV(),
   DB: fakeD1(),
 } as unknown as AppEnv;
 

@@ -12,6 +12,12 @@ const EMAIL_CHANGE: AuthMessage = {
   expiresAt: 1_800_000_000_000,
 };
 
+const SECURITY_EVENT: AuthMessage = {
+  kind: "security-event",
+  to: "ada@example.com",
+  notice: { type: "factor-added", factorKind: "totp-app", at: 1_800_000_000_000 },
+};
+
 let captured: string[] = [];
 let originalLog: typeof console.log;
 
@@ -51,6 +57,13 @@ describe("createConsoleNotifier — the notifier every entry gets unless the dev
 
     expect(line).toContain("auth.notify");
     expect(line).toContain("otp");
+  });
+
+  it("writes no address for a security notice, only its kind", async () => {
+    const line = await written(SECURITY_EVENT);
+
+    expect(line).not.toContain("ada@example.com");
+    expect(line).toContain("security-event");
   });
 
   it("reports success, so a suppressed credential is not read as a delivery failure", async () => {

@@ -1,6 +1,6 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
-import { defineAction, definePage, renderShell } from "@y-core/forge/app";
+import { renderShell } from "@y-core/forge/app";
 import { type AuthEmailChangeInspect, AuthStoreError } from "@y-core/forge/auth";
 import { EmailChangeConfirmView } from "@y-core/forge/auth/web";
 import type { AppContext } from "@y-core/forge/context";
@@ -11,7 +11,8 @@ import { createMiddleware } from "@y-core/forge/router";
 import { requireFormContentType } from "@y-core/forge/security";
 import { v } from "@y-core/forge/validation";
 
-import type { AppConfig, AppEnv } from "../../../app/types";
+import { defineAction, definePage } from "../../../app/handlers";
+import type { AppEnv } from "../../../app/types";
 import { resolveAuthRequestServices } from "../../app/auth";
 import { authPageRouteMap } from "../../routes";
 
@@ -70,9 +71,9 @@ function refusal(c: AppContext<AppEnv>, error: string | AuthStoreError): EmailCh
 
 // The GET only reads the link: a mail client's scanner opens it before its owner does, so the move
 // waits for the form's POST. The address is rendered to the link's holder by design.
-export const emailChangeConfirmController = definePage<AppEnv, AppConfig, EmailChangeLinkData>({
+export const emailChangeConfirmController = definePage(authPageRouteMap.authEmailConfirm, {
   cache: "no-store",
-  loader: async (c, _config) => {
+  loader: async (c, _config): Promise<EmailChangeLinkData> => {
     const token = c.url.searchParams.get("token");
     if (token === null || token === "") return { outcome: "refused" };
 
@@ -85,7 +86,7 @@ export const emailChangeConfirmController = definePage<AppEnv, AppConfig, EmailC
 });
 
 /** Burns the link the confirmation form posts back, and moves the account or forwards the last link. */
-export const emailChangeConfirmAction = defineAction<typeof EmailChangeConfirmSchema, AppEnv, AppConfig>({
+export const emailChangeConfirmAction = defineAction(authPageRouteMap.authEmailConfirmSubmit, {
   schema: EmailChangeConfirmSchema,
   onValidationError: (_issues, c) => renderEmailChange(c, { outcome: "refused" }),
   handle: async ({ token }, c) => {

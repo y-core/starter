@@ -1,19 +1,14 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
-import { definePage, renderShell } from "@y-core/forge/app";
-import type { AuthViewResolved } from "@y-core/forge/auth/web";
+import { renderShell } from "@y-core/forge/app";
 import { resolveAuthView, SigninView } from "@y-core/forge/auth/web";
-import type { Result } from "@y-core/forge/result";
 
-import type { AppConfig, AppEnv } from "../../app/types";
+import { definePage } from "../../app/handlers";
 import { authWebOptions } from "../app/auth";
-
-interface WelcomeData {
-  signin: Result<AuthViewResolved<"signin">, Response>;
-}
+import { authPageRouteMap } from "../routes";
 
 /** Forge's own sign-in card, with its paths and its path-bound token, on a route this app owns. */
-export const welcomeController = definePage<AppEnv, AppConfig, WelcomeData>({
+export const welcomeController = definePage(authPageRouteMap.welcome, {
   cache: "no-store",
   loader: async (c, _config) => ({ signin: await resolveAuthView(c, authWebOptions, { name: "signin" }) }),
   view: (c, _config, state) => {

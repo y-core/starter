@@ -7,7 +7,7 @@ import { ok } from "@y-core/forge/result";
 export function createConsoleNotifier(): AuthNotifier {
   return {
     send(message) {
-      console.log("auth.notify", { kind: message.kind, expiresAt: message.expiresAt });
+      console.log("auth.notify", message.kind === "security-event" ? { kind: message.kind } : { kind: message.kind, expiresAt: message.expiresAt });
       return Promise.resolve(ok());
     },
   };

@@ -1,4 +1,3 @@
-import { definePage } from "@y-core/forge/app";
 import { routePaths } from "@y-core/forge/router";
 import {
   defineSiteConfig,
@@ -9,7 +8,7 @@ import {
   type RobotsConfig,
 } from "@y-core/forge/site";
 
-import type { AppConfig, AppEnv } from "../app/types";
+import { definePage } from "../app/handlers";
 import { routes } from "../routes";
 
 const PLAIN_TEXT = "text/plain; charset=utf-8";
@@ -31,13 +30,13 @@ export function resolveSite(pages: readonly string[], origin: string, indexable:
 }
 
 /** The `robots.txt` route, rendered for the configured origin and indexability. */
-export const robotsController = definePage<AppEnv, AppConfig>({
+export const robotsController = definePage(routes.robots, {
   headers: { "content-type": PLAIN_TEXT },
   view: (_c, config) => new Response(renderRobotsTxt(resolveSite(PAGES, config.site.url.origin, config.site.indexable))),
 });
 
 /** The sitemap route, listing the core's static GET pages under the configured origin. */
-export const sitemapController = definePage<AppEnv, AppConfig>({
+export const sitemapController = definePage(routes.sitemap, {
   headers: { "content-type": XML },
   view: (_c, config) => new Response(renderSitemapXml(resolveSite(PAGES, config.site.url.origin, config.site.indexable))),
 });

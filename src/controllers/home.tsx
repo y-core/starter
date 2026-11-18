@@ -1,13 +1,15 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
-import { definePage, renderShell } from "@y-core/forge/app";
+import { renderShell } from "@y-core/forge/app";
 import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
 import type { JSXNode } from "@y-core/forge/render/jsx";
 
+import { definePage } from "../app/handlers";
 import type { AppConfig, AppEnv } from "../app/types";
 import { content } from "../model/home.content";
 import { site } from "../model/site.content";
-import type { HeroCta, HomeContent } from "../model/types";
+import type { HeroCta } from "../model/types";
+import { routes } from "../routes";
 import { HomeView } from "../views/home";
 
 /** What one feature adds to the home page: hero calls to action, and a section rendered per request. @public */
@@ -20,12 +22,6 @@ export interface HomeContribution {
 export interface HomeSlots {
   contribute: (contribution: HomeContribution) => void;
   contributions: () => readonly HomeContribution[];
-}
-
-interface HomeData {
-  content: HomeContent;
-  ctas: readonly HeroCta[];
-  sections: JSXNode[];
 }
 
 /** Creates the home page's empty contribution points, one set per app. @public */
@@ -41,7 +37,7 @@ export function createHomeSlots(): HomeSlots {
 
 /** The home page, a plain hero until a contribution adds calls to action and sections. */
 export function createHomeController(slots: HomeSlots) {
-  return definePage<AppEnv, AppConfig, HomeData>({
+  return definePage(routes.home, {
     cache: "no-store",
     loader: async (c, config) => {
       const contributions = slots.contributions();

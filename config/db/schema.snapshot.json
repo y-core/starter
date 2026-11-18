@@ -1,7 +1,7 @@
 {
   "version": 6,
   "desired": {
-    "@y-core/forge/auth/schema.sql": "62a2ea36a463139ff43321c8caf316cc7dab2b05451511354e047782a5618808"
+    "@y-core/forge/auth/schema.sql": "49ba5926af53b2ce814d170916da51e89d5f8361275ae10de1cefcb228f823ce"
   },
   "declared": {
     "@y-core/forge/auth/schema.sql": [
@@ -23,11 +23,19 @@
       "auth_otp_state",
       "auth_recovery_codes",
       "auth_recovery_codes_user_hash",
+      "auth_security_events",
+      "auth_security_events_at",
+      "auth_security_events_user_id",
+      "auth_sessions",
+      "auth_sessions_expires_at",
+      "auth_sessions_id",
+      "auth_sessions_user_id",
       "auth_users",
+      "auth_users_active_admin",
       "auth_users_email_key",
-      "auth_users_is_admin",
+      "auth_users_unverified_created_at",
       "auth_users_webauthn_id"
     ]
   },
-  "migrationsDigest": "02322143620debe5db09d0d96466726c2f8c5342d3615f82c00eac434cc57eff"
+  "migrationsDigest": "d3269fc04238a55bc0a2485e2da148242ee9fa8056e07222152fc5d0f9f78fee"
 }

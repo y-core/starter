@@ -1,12 +1,14 @@
+import type { AuthSecondFactorKind, AuthSecondFactorRequirement } from "@y-core/forge/auth";
 import { env } from "@y-core/forge/config";
 import { v } from "@y-core/forge/validation";
 
-import type { StepUpFactor } from "./types";
-
 // Total rather than partial: a partial record admits `{ passkey: undefined }`, which TypeScript does
-// not catch and which reaches forge's `demanded()` as a TypeError on every guarded page.
+// not catch and which `createFactorRegistry` throws on in every request that builds auth services.
 /** What this deployment demands of each second factor, `"off"` included. A developer edits this; nothing else does. */
-export const AUTH_SECOND_FACTORS: Record<StepUpFactor, "mandatory" | "optional" | "off"> = { "totp-app": "mandatory", passkey: "optional" };
+export const SECOND_FACTOR_REQUIREMENTS: Record<AuthSecondFactorKind, AuthSecondFactorRequirement | "off"> = {
+  "totp-app": "mandatory",
+  passkey: "optional",
+};
 
 /** Comma-joined hex root secrets, newest first, each an even number of characters and at least 64. */
 const HexKeyRingSchema = v.pipe(

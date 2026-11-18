@@ -15,12 +15,12 @@ import { createConsoleNotifier } from "../services/auth.notify";
 import { authEnrolmentOptions, authIdentityOptions, authNotifierGuard, authSessionGuard } from "./auth";
 
 // The navbar shows a signed-in visitor different destinations, so the identity is needed on the
-// unguarded routes too. `/api/` renders none, and would pay a user-store read for nothing.
+// unguarded routes too. `/api/` renders none, and would pay a session-store read for nothing.
 /** Establishes the identity for every request that can render the shared navbar. */
 export const navIdentityGuard: Middleware = (context, next) => {
   const c = getAppContext<AppEnv, Record<string, string>, AppConfig>(context);
   if (c.url.pathname.startsWith("/api/")) return next();
-  return resolveAuth<AppEnv>({ users: authIdentityOptions.users })(context, next);
+  return resolveAuth<AppEnv>({ sessions: authIdentityOptions.sessions })(context, next);
 };
 
 // Dropping `requireEnrolment` would leave a visitor who still owes the mandatory factor sitting on
@@ -51,10 +51,9 @@ export function authGuardGroups(approval: Approval<AppEnv>): MiddlewareGuardGrou
   });
 }
 
-/** Auth's part of the global chain: its KV binding, the session, the notifier, the navbar identity and every auth route group's guards. */
+/** Auth's part of the global chain: the cookie session, the notifier, the navbar identity and every auth route group's guards. */
 export function createAuthMiddleware(approval: Approval<AppEnv>, notifier: AuthNotifier = createConsoleNotifier()): MiddlewareContribution {
   return {
-    bindings: [{ name: "AUTH_KV", methods: ["get", "put"], label: "the auth KV binding" }],
     session: authSessionGuard,
     // The notifier first: the navbar identity builds this request's auth services, which read it.
     globals: [authNotifierGuard(notifier), navIdentityGuard],

@@ -77,9 +77,6 @@
     { "binding": "BACKUPS", "bucket_name": "forge-starter-backups" }, // feature:db
   ],
   "kv_namespaces": [
-    // feature:auth:begin
-    { "binding": "AUTH_KV", "id": "auth_kv_local", "preview_id": "auth_kv_local" },
-    // feature:auth:end
     { "binding": "LOGS_KV", "id": "logs_kv_local", "preview_id": "logs_kv_local" },
   ],
   // Every binding, var and secret is non-inheritable, so `dev` restates them under the same names that
@@ -124,7 +121,6 @@
         { "binding": "BACKUPS", "bucket_name": "forge-starter-backups" }, // feature:db
       ],
       "kv_namespaces": [
-        { "binding": "AUTH_KV", "id": "auth_kv_local", "preview_id": "auth_kv_local" }, // feature:auth
         { "binding": "LOGS_KV", "id": "logs_kv_local", "preview_id": "logs_kv_local" },
       ],
     },

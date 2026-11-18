@@ -1,6 +1,5 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
-import { defineAction } from "@y-core/forge/app";
 import { fragmentResponse } from "@y-core/forge/http";
 import { requestLog, serializeError } from "@y-core/forge/logging";
 import { renderError } from "@y-core/forge/render/htmx";
@@ -9,7 +8,8 @@ import { createMiddleware } from "@y-core/forge/router";
 import { rateLimit, requireFormContentType } from "@y-core/forge/security";
 import { createSignedObjectUrl } from "@y-core/forge/storage/r2";
 
-import type { AppConfig, AppEnv } from "../../app/types";
+import { defineAction } from "../../app/handlers";
+import type { AppEnv } from "../../app/types";
 import { rateLimitPolicy } from "../../rate-limit/mod";
 import { uploadCsrfGuard, uploadOriginGuard } from "../app/middleware";
 import { resolveUploadRing } from "../app/signing";
@@ -20,7 +20,7 @@ import { saveUpload } from "../services/objects";
 import { UploadLink } from "../views/upload-link";
 
 /** The upload submission, answering a signed download link for the object it stored. */
-export const uploadAction = defineAction<typeof UploadSchema, AppEnv, AppConfig>({
+export const uploadAction = defineAction(uploadsRouteMap.submit, {
   schema: UploadSchema,
   turnstile: {},
   maxBytes: UPLOAD_BODY_MAX_BYTES,

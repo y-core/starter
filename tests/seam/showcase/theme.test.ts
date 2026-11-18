@@ -1,7 +1,7 @@
 /** The theme customiser as this app serves it: inside the shell, kept out of the index, and read entirely off its URL. */
 import { describe, expect, it } from "bun:test";
 
-import { attrOf, elementOf, fakeD1, fakeKV, innerOf, tagOf } from "@y-core/forge/testing";
+import { attrOf, elementOf, fakeD1, innerOf, tagOf } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { app } from "../../../src/worker";
@@ -11,7 +11,6 @@ const MINIMUM_ENV = {
   ASSETS: { fetch: async () => new Response("", { status: 200 }) },
   SITE_ORIGIN: "https://example.com",
   ...CONFIG_ENV,
-  AUTH_KV: fakeKV(),
   DB: fakeD1(),
 } as unknown as AppEnv;
 

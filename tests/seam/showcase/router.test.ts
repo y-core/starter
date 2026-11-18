@@ -2,7 +2,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { routePaths } from "@y-core/forge/router";
-import { attrOf, elementOf, fakeD1, fakeKV, innerOf, tagOf } from "@y-core/forge/testing";
+import { attrOf, elementOf, fakeD1, innerOf, tagOf } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { showcaseRouteMap } from "../../../src/showcase/routes";
@@ -13,7 +13,6 @@ const MINIMUM_ENV = {
   ASSETS: { fetch: async () => new Response("", { status: 200 }) },
   SITE_ORIGIN: "https://example.com",
   ...CONFIG_ENV,
-  AUTH_KV: fakeKV(),
   DB: fakeD1(),
 } as unknown as AppEnv;
 
