@@ -1,7 +1,6 @@
 import "../showcase/client/scopes"; /* feature:showcase */
 import "../contact/client/result"; /* feature:contact */
-import "../uploads/client/result"; /* feature:uploads */
-// Side-effect-imports `ui/core/client` since forge 0.0.73.
+// Side-effect-imports `ui/core/client`.
 import "@y-core/forge/ui/chrome/client";
 import "@y-core/forge/auth/client"; /* feature:auth */
 import { resume } from "@y-core/forge/ui/client";

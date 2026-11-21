@@ -13,18 +13,12 @@ import {
   COPY_SCOPE,
   COPY_TARGET_ATTR,
   COPY_TARGETS,
-  type CopyTarget,
   CRITERION,
   CUSTOMISE_SCOPE,
-  type Dial,
-  type DialValues,
   dialQuery,
-  type GeneratedTheme,
   HEX_ATTR,
-  type LiveRatio,
   leverRows,
   liveRatios,
-  type Mode,
   matchPreset,
   PRESET_ACTION,
   PRESET_CUSTOM,
@@ -33,18 +27,17 @@ import {
   SCALE_ROW_ATTR,
   SCALE_ROWS,
   SCHEME_PRESETS,
-  type Scale,
-  type ScalePair,
   STEP_SEGMENTS,
   scalePairs,
   schemeCss,
 } from "@y-core/forge/ui/contracts/theme";
+import type { CopyTarget, Dial, DialValues, GeneratedTheme, LiveRatio, Mode, Scale, ScalePair } from "@y-core/forge/ui/contracts/theme";
 import { Slider } from "@y-core/forge/ui/controls";
 import { Button, cn, fieldId, Label, Select } from "@y-core/forge/ui/core";
 import { Resumable } from "@y-core/forge/ui/server";
 
+import { SHOWCASE_PATHS } from "../model/paths";
 import type { CustomiseData } from "../model/types";
-import { showcaseRouteMap } from "../routes";
 import { CompositionsSection } from "./compositions";
 
 /** The row template: family, then a (label, slider) pair per dial. */
@@ -311,7 +304,7 @@ const OutputSection: FC<{ theme: GeneratedTheme; dials: DialValues }> = ({ theme
       <Resumable name={COPY_SCOPE} class='space-y-4'>
         <div class='flex flex-wrap items-center gap-3'>
           <p class='text-sm text-muted-foreground'>
-            Shareable at <code data-share-url>{`${showcaseRouteMap.theme.href()}?${query}`}</code> — the URL is this page's only state.
+            Shareable at <code data-share-url>{`${SHOWCASE_PATHS.theme}?${query}`}</code> — the URL is this page's only state.
           </p>
           <CopyButton target={copyTarget("url")} />
         </div>

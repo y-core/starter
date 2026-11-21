@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { TURNSTILE_TEST_KEYS } from "@y-core/forge/testing/form";
 
 const MAIN = "#main-content";
 const PAGES_RAIL = "#showcase-pages";
@@ -235,8 +236,45 @@ test.describe("the showcase's inline-validation demo", () => {
   });
 });
 
+test.describe("the showcase's htmx pattern demos", () => {
+  test("a dialog trigger opens the dialog natively and loads the topic's body into it", async ({ page }) => {
+    await page.goto("/showcase/ui/htmx");
+
+    await page.locator(`${MAIN} [aria-controls='show-async-dialog']`, { hasText: "target" }).click();
+
+    await expect(page.locator("#show-async-dialog")).toBeVisible();
+    await expect(page.locator("#show-async-dialog-body h3")).toHaveText("Only the body changes");
+  });
+
+  test("scrolling the feed to its last row appends the next page", async ({ page }) => {
+    await page.goto("/showcase/ui/htmx");
+
+    await page.locator("#show-feed li", { hasText: "Item 8" }).scrollIntoViewIfNeeded();
+
+    await expect(page.locator("#show-feed li", { hasText: "Item 16" })).toHaveCount(1);
+  });
+
+  test("a failed form swaps in its 422 messages", async ({ page }) => {
+    await page.goto("/showcase/ui/htmx");
+
+    await page.locator("#validate-form-name").fill("A");
+    await page.locator("#validate-form-email").fill("nope");
+    await page.locator(`${MAIN} #demo-validation-errors button[type='submit']`).click();
+
+    await expect(page.locator("#show-validate-form-result li")).toHaveText(["Name must be at least 2 characters.", "Enter a valid email address."]);
+  });
+
+  test("one out-of-band response appends to the log and replaces the badge", async ({ page }) => {
+    await page.goto("/showcase/ui/htmx");
+
+    await page.locator(`${MAIN} #demo-oob button`, { hasText: "gamma" }).click();
+
+    await expect(page.locator("#show-oob-log li")).toHaveText(["Added gamma"]);
+    await expect(page.locator("#show-oob-badge")).toHaveText("Last added: gamma");
+  });
+});
+
 const TURNSTILE_SCRIPT_PREFIX = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-const TURNSTILE_TEST_KEY = "1x00000000000000000000AA";
 const TURNSTILE_FORM = `${MAIN} form:has([data-scope='turnstile'])`;
 const TURNSTILE_FOCUS_FIELDS = ["turnstile-email", "turnstile-email-compact", "turnstile-email-flexible", "turnstile-email-resilient"];
 
@@ -323,7 +361,7 @@ test.describe("the showcase's Turnstile page", () => {
       .poll(() => renderSignatures(page))
       .toEqual(["compact/render", "flexible/render", "normal/execute", "normal/render", "normal/render", "normal/render"]);
     expect(scriptRequests).toBe(1);
-    expect(await renderKeys(page)).toEqual([`${TURNSTILE_TEST_KEY}/light`]);
+    expect(await renderKeys(page)).toEqual([`${TURNSTILE_TEST_KEYS.site.pass}/light`]);
   });
 
   test("puts the widget between the field and the submit control", async ({ page }) => {

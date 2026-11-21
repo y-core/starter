@@ -1,31 +1,25 @@
 /** The showcase slice as mounted on this app: its reachability, this app's headers on it, and its nav entry. */
 import { describe, expect, it } from "bun:test";
 
-import { routePaths } from "@y-core/forge/router";
-import { attrOf, elementOf, fakeD1, innerOf, tagOf } from "@y-core/forge/testing";
+import { createHref, routePaths } from "@y-core/forge/router";
+import { attrOf, elementOf, innerOf, tagOf } from "@y-core/forge/testing";
 
-import type { AppEnv } from "../../../src/app/types";
 import { showcaseRouteMap } from "../../../src/showcase/routes";
-import { app } from "../../../src/worker";
-import { CONFIG_ENV } from "../../env";
+import { app } from "../app";
+import { createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = {
-  ASSETS: { fetch: async () => new Response("", { status: 200 }) },
-  SITE_ORIGIN: "https://example.com",
-  ...CONFIG_ENV,
-  DB: fakeD1(),
-} as unknown as AppEnv;
+const MINIMUM_ENV = createMinimumEnv();
 
 describe("the showcase mount", () => {
   it("routes every GET path the slice declares, so one declared and never mounted fails here", async () => {
-    for (const path of routePaths(showcaseRouteMap, { method: "GET" })) {
+    for (const path of routePaths(showcaseRouteMap, { method: "GET" }).map((pattern) => createHref(pattern))) {
       const { status } = await app.request(path, {}, MINIMUM_ENV);
       expect([path, status === 404]).toEqual([path, false]);
     }
   });
 
   it("routes every POST path the slice declares", async () => {
-    for (const path of routePaths(showcaseRouteMap, { method: "POST" })) {
+    for (const path of routePaths(showcaseRouteMap, { method: "POST" }).map((pattern) => createHref(pattern))) {
       const { status } = await app.request(path, { method: "POST" }, MINIMUM_ENV);
       expect([path, status === 404]).toEqual([path, false]);
     }
@@ -83,58 +77,88 @@ function divOf(html: string, selector: string): string {
   return "";
 }
 
-const SUBMENU_TRIGGER = /<button[^>]*data-slot="menu-submenu-trigger"[^>]*>[\s\S]*?<\/button>/g;
+type MenuEntry = { label: string; href: string } | { label: string; items: MenuEntry[] };
 
-function showcasePopup(html: string): string {
-  return divOf(html, `id="${attrOf(html, "commandfor", 'data-slot="menu-trigger"')}"`);
+const MENU_ENTRY =
+  /<button[^>]*data-slot="menu-submenu-trigger"[^>]*>[\s\S]*?<\/button>|<a [^>]*data-slot="menu-link-item"[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g;
+
+/** The popup `id` names as an ordered tree, each submenu read from its own popup and skipped in its parent's. */
+function menuTree(html: string, id: string): MenuEntry[] {
+  const popup = divOf(html, `id="${id}"`);
+  const entries: MenuEntry[] = [];
+  const matcher = new RegExp(MENU_ENTRY.source, "g");
+  matcher.lastIndex = popup.indexOf(">") + 1;
+  for (let match = matcher.exec(popup); match !== null; match = matcher.exec(popup)) {
+    const [entry, href, label] = match;
+    if (href !== undefined) {
+      entries.push({ label: label ?? "", href });
+      continue;
+    }
+    const childId = attrOf(entry, "commandfor");
+    const child = divOf(popup, `id="${childId}"`);
+    entries.push({ label: innerOf(elementOf(entry, "span")), items: menuTree(popup, childId) });
+    matcher.lastIndex = popup.indexOf(child) + child.length;
+  }
+  return entries;
 }
 
 describe("the showcase nav entry", () => {
-  it("leads the bar with the Forge Showcase menu, and the production bar carries no Logs entry", async () => {
+  it("leads the bar with the Forge Showcase menu, and the production bar carries no Logs or Uploads entry", async () => {
     const labels = barLabels(await (await app.request("/", {}, MINIMUM_ENV)).text());
 
     expect(labels[0]).toBe("Forge Showcase");
-    expect(labels.filter((label) => label === "Logs")).toEqual([]);
+    expect(labels.filter((label) => label === "Logs" || label === "Uploads")).toEqual([]);
   });
 
-  it("nests UI then Render submenus inside the Forge Showcase menu", async () => {
+  it("nests UI, then Render with its PDF submenu, then Platform, inside the Forge Showcase menu, each entry resolving to its page", async () => {
     const text = await (await app.request("/", {}, MINIMUM_ENV)).text();
-    const triggers = [...showcasePopup(text).matchAll(SUBMENU_TRIGGER)].map(([button]) => innerOf(elementOf(button, "span")));
 
-    expect(triggers).toEqual(["UI", "Render"]);
-  });
-
-  it("offers Components and Theme customiser under UI, resolving to the catalog and the customiser", async () => {
-    const text = await (await app.request("/", {}, MINIMUM_ENV)).text();
-    const ui = divOf(text, `id="${attrOf(text, "commandfor", 'data-slot="menu-submenu-trigger"')}"`);
-    const items = [...ui.matchAll(/<a [^>]*data-slot="menu-link-item"[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map(([, href, label]) => ({
-      href,
-      label,
-    }));
-
-    expect(items).toEqual([
-      { href: "/showcase/ui", label: "Components" },
-      { href: "/showcase/ui/theme", label: "Theme customiser" },
+    expect(menuTree(text, attrOf(text, "commandfor", 'data-slot="menu-trigger"'))).toEqual([
+      {
+        label: "UI",
+        items: [
+          { label: "Components", href: "/showcase/ui" },
+          { label: "Interactive", href: "/showcase/ui/interactive" },
+          { label: "Runtime", href: "/showcase/ui/runtime" },
+          { label: "HTMX", href: "/showcase/ui/htmx" },
+          { label: "Chrome", href: "/showcase/ui/chrome" },
+          { label: "Turnstile", href: "/showcase/ui/turnstile" },
+          { label: "Theme customiser", href: "/showcase/ui/theme" },
+        ],
+      },
+      {
+        label: "Render",
+        items: [
+          { label: "Markdown", href: "/showcase/markdown" },
+          {
+            label: "PDF",
+            items: [
+              { label: "Invoice", href: "/showcase/pdf" },
+              { label: "Report", href: "/showcase/pdf/report" },
+              { label: "Agreement", href: "/showcase/pdf/agreement" },
+              { label: "Attachments", href: "/showcase/pdf/attachments" },
+            ],
+          },
+        ],
+      },
+      {
+        label: "Platform",
+        items: [
+          { label: "KV cache", href: "/showcase/platform/kv" },
+          { label: "R2 objects", href: "/showcase/platform/r2" },
+          { label: "D1 queries", href: "/showcase/platform/d1" },
+          { label: "Signing and sealing", href: "/showcase/platform/signing" },
+          { label: "Context &amp; logging", href: "/showcase/platform/context" },
+        ],
+      },
     ]);
-    // Once in the menu popup and once in its collapsed disclosure twin.
-    expect(text.split('href="/showcase/ui"').length).toBe(3);
-    expect(text.split('href="/showcase/ui/theme"').length).toBe(3);
   });
 
-  it("offers Markdown then the PDF invoice under Render, resolving to /showcase/markdown and /showcase/pdf", async () => {
+  it("repeats every showcase link once in the collapsed disclosure twin", async () => {
     const text = await (await app.request("/", {}, MINIMUM_ENV)).text();
-    const render = [...showcasePopup(text).matchAll(SUBMENU_TRIGGER)].find(([button]) => innerOf(elementOf(button, "span")) === "Render");
-    const submenu = divOf(text, `id="${attrOf(render?.[0] ?? "", "commandfor")}"`);
-    const items = [...submenu.matchAll(/<a [^>]*data-slot="menu-link-item"[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map(([, href, label]) => ({
-      href,
-      label,
-    }));
 
-    expect(items).toEqual([
-      { href: "/showcase/markdown", label: "Markdown" },
-      { href: "/showcase/pdf", label: "PDF invoice" },
-    ]);
-    // Once in the menu popup and once in its collapsed disclosure twin.
-    expect(text.split('href="/showcase/markdown"').length).toBe(3);
+    for (const href of ["/showcase/ui", "/showcase/ui/interactive", "/showcase/ui/theme", "/showcase/markdown", "/showcase/pdf"]) {
+      expect([href, text.split(`href="${href}"`).length]).toEqual([href, 3]);
+    }
   });
 });

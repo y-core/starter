@@ -3,12 +3,11 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { render } from "@y-core/forge/testing";
+import { attrOf, attrsOf, elementsOf, render, tagOf, tagsOf } from "@y-core/forge/testing";
 import { fieldId } from "@y-core/forge/ui/core";
 
-import { CONTROLS_DEMO_SCOPE, CONTROLS_DEMO_STATE, controlsReadout } from "../../../src/showcase/model/controls-demo-contract";
 import type { ControlsDemoState } from "../../../src/showcase/model/types";
-import { SECTIONS } from "../../../src/showcase/views/components";
+import { SECTIONS } from "../../../src/showcase/views/catalog";
 import { ControlsDemos } from "../../../src/showcase/views/controls-demos";
 import { DEMO_COVERAGE, sectionBodies } from "./coverage.fixture";
 
@@ -16,9 +15,6 @@ const html = await render(<ControlsDemos />);
 const bodies = sectionBodies(html);
 
 const body = (id: string): string => bodies.get(id) ?? "";
-const tags = (source: string, pattern: RegExp): string[] => [...source.matchAll(pattern)].map((match) => match[0]);
-const attr = (tag: string, name: string): string | null => new RegExp(`${name}="([^"]*)"`).exec(tag)?.[1] ?? null;
-const boundTag = (field: string): string => tags(html, new RegExp(`<[a-z]+ [^>]*data-field="${field}"[^>]*>`, "g"))[0] ?? "";
 
 const BOUND_FIELD: Record<string, keyof ControlsDemoState> = {
   "controls-input": "text",
@@ -35,28 +31,51 @@ const BOUND_FIELD: Record<string, keyof ControlsDemoState> = {
   "controls-file-input": "avatar",
 };
 
+const STATE = {
+  text: "Ada Lovelace",
+  email: "",
+  unit: "mm",
+  precision: "in",
+  level: 40,
+  zoom: 100,
+  enabled: true,
+  notifications: false,
+  notes: "Two lines of notes.",
+  summary: "",
+  align: "center",
+  weight: "bold",
+  mirror: "type here",
+  count: 3,
+  bold: true,
+  plan: "standard",
+  toppings: ["olives", "basil"],
+  avatar: "",
+  code: "",
+  pin: "1234",
+};
+
 // Two per control, in render order: the default instance, then the second one in another state.
-const READOUT_ORDER: (keyof ControlsDemoState)[] = [
-  "mirror",
-  "text",
-  "email",
-  "unit",
-  "precision",
-  "level",
-  "zoom",
-  "enabled",
-  "notifications",
-  "notes",
-  "summary",
-  "align",
-  "weight",
-  "bold",
-  "count",
-  "code",
-  "pin",
-  "plan",
-  "toppings",
-  "avatar",
+const READOUTS: [keyof ControlsDemoState, string][] = [
+  ["mirror", "type here"],
+  ["text", "Ada Lovelace"],
+  ["email", "(empty)"],
+  ["unit", "mm"],
+  ["precision", "in"],
+  ["level", "40"],
+  ["zoom", "100"],
+  ["enabled", "on"],
+  ["notifications", "off"],
+  ["notes", "Two lines of notes."],
+  ["summary", "(empty)"],
+  ["align", "center"],
+  ["weight", "bold"],
+  ["bold", "on"],
+  ["count", "3"],
+  ["code", "(empty)"],
+  ["pin", "1234"],
+  ["plan", "standard"],
+  ["toppings", "olives, basil"],
+  ["avatar", "(empty)"],
 ];
 
 const READOUT_CLASS = "text-sm text-muted-foreground tabular-nums";
@@ -64,8 +83,8 @@ const LABEL_CLASS = "flex w-fit items-center gap-2 text-sm leading-snug font-med
 
 describe("ControlsDemos", () => {
   it("stamps exactly one resumable scope carrying the whole band state", () => {
-    const state = JSON.stringify(CONTROLS_DEMO_STATE).replaceAll('"', "&quot;");
-    expect(tags(html, new RegExp(`<div data-scope="${CONTROLS_DEMO_SCOPE}"[^>]*>`, "g"))).toEqual([
+    const state = JSON.stringify(STATE).replaceAll('"', "&quot;");
+    expect(tagsOf(html, 'data-scope="show-controls"')).toEqual([
       `<div data-scope="show-controls" data-island-state="${state}" class="space-y-10">`,
     ]);
   });
@@ -85,15 +104,19 @@ describe("ControlsDemos", () => {
 
   it("paints the text and slider controls from the shared state", () => {
     expect(
-      [boundTag("text"), boundTag("level")].map((tag) => ({ slot: attr(tag, "data-slot"), value: attr(tag, "value"), id: attr(tag, "id") })),
+      [tagOf(html, 'data-field="text"'), tagOf(html, 'data-field="level"')].map((tag) => ({
+        slot: attrOf(tag, "data-slot"),
+        value: attrOf(tag, "value"),
+        id: attrOf(tag, "id"),
+      })),
     ).toEqual([
-      { slot: "input", value: CONTROLS_DEMO_STATE.text, id: fieldId("text") },
-      { slot: "slider", value: String(CONTROLS_DEMO_STATE.level), id: fieldId("level") },
+      { slot: "input", value: "Ada Lovelace", id: fieldId("text") },
+      { slot: "slider", value: "40", id: fieldId("level") },
     ]);
   });
 
   it("selects the state's unit and no other option", () => {
-    expect(tags(body("controls-select"), /<option[^>]*>[^<]*<\/option>/g)).toEqual([
+    expect(elementsOf(body("controls-select"), "option")).toEqual([
       '<option data-slot="select-option" value="mm" selected>Millimetres</option>',
       '<option data-slot="select-option" value="cm">Centimetres</option>',
       '<option data-slot="select-option" value="in">Inches</option>',
@@ -103,34 +126,29 @@ describe("ControlsDemos", () => {
   });
 
   it("checks the switch input the state enables", () => {
-    expect(boundTag("enabled")).toBe(
+    expect(tagOf(html, 'data-field="enabled"')).toBe(
       '<input data-slot="switch-input" type="checkbox" role="switch" class="peer sr-only" checked data-field="enabled" id="field-enabled" name="enabled">',
     );
   });
 
   it("renders the notes as the textarea's own text", () => {
-    expect(/<textarea[^>]*>([\s\S]*?)<\/textarea>/.exec(body("controls-textarea"))?.[1]).toBe(CONTROLS_DEMO_STATE.notes);
+    expect(/<textarea[^>]*>([\s\S]*?)<\/textarea>/.exec(body("controls-textarea"))?.[1]).toBe("Two lines of notes.");
   });
 
   it("checks exactly the radio the state aligns to", () => {
-    const items = tags(body("controls-toggle-group"), /<input[^>]*data-slot="toggle-group-input"[^>]*>/g);
-    expect(items.map((item) => attr(item, "data-value"))).toEqual(["left", "center", "right", "regular", "medium", "bold"]);
-    expect(items.filter((item) => item.includes(" checked")).map((item) => attr(item, "data-value"))).toEqual([
-      CONTROLS_DEMO_STATE.align,
-      CONTROLS_DEMO_STATE.weight,
-    ]);
+    const items = tagsOf(body("controls-toggle-group"), 'data-slot="toggle-group-input"');
+    expect(items.map((item) => attrOf(item, "data-value"))).toEqual(["left", "center", "right", "regular", "medium", "bold"]);
+    expect(items.filter((item) => item.includes(" checked")).map((item) => attrOf(item, "data-value"))).toEqual(["center", "bold"]);
   });
 
   it("renders one readout per bound field, formatted by the contract", () => {
-    expect(tags(html, /<output[^>]*>[^<]*<\/output>/g)).toEqual(
-      READOUT_ORDER.map(
-        (field) => `<output data-bind-text="${field}" class="${READOUT_CLASS}">${controlsReadout(CONTROLS_DEMO_STATE[field])}</output>`,
-      ),
+    expect(elementsOf(html, "output")).toEqual(
+      READOUTS.map(([field, readout]) => `<output data-bind-text="${field}" class="${READOUT_CLASS}">${readout}</output>`),
     );
   });
 
   it("points every standalone label at the control it names", () => {
-    expect(tags(html, /<label data-slot="label"[^>]*>/g)).toEqual(
+    expect(tagsOf(html, 'data-slot="label"')).toEqual(
       ["native-name", "mirror", "text", "email", "unit", "precision", "level", "zoom", "notes", "summary", "count", "code", "pin", "avatar"].map(
         (field) => `<label data-slot="label" for="${fieldId(field)}" class="${LABEL_CLASS}">`,
       ),
@@ -139,7 +157,7 @@ describe("ControlsDemos", () => {
 
   it("names the switch from the label wrapping it, with no separate one", () => {
     const switchBody = body("controls-switch");
-    expect(tags(switchBody, /<label[^>]*>/g)).toEqual([
+    expect(elementsOf(switchBody, "label").map((label) => tagOf(label))).toEqual([
       '<label data-slot="switch" data-orientation="horizontal" data-label-position="after" data-size="md" class="group/switch state-busy inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid">',
       '<label data-slot="switch" data-orientation="horizontal" data-label-position="before" data-size="md" class="group/switch state-busy inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid flex-row-reverse">',
     ]);
@@ -152,18 +170,18 @@ describe("ControlsDemos", () => {
 
     // Each item is its own `<label>` wrapping a radio — that is what makes the group work with no
     // script. What must not appear is a *standalone* `Label`, which would name a control twice.
-    expect(tags(groupBody, /<label data-slot="label"[^>]*>/g)).toEqual([]);
-    expect(tags(groupBody, /<label data-slot="toggle-group-item"[^>]*>/g)).toHaveLength(6);
-    expect(tags(groupBody, /<fieldset[^>]*>/g).map((tag) => attr(tag, "aria-label"))).toEqual(["Text alignment", "Font weight"]);
+    expect(tagsOf(groupBody, 'data-slot="label"')).toEqual([]);
+    expect(tagsOf(groupBody, 'data-slot="toggle-group-item"')).toHaveLength(6);
+    expect(elementsOf(groupBody, "fieldset").map((fieldset) => attrOf(fieldset, "aria-label"))).toEqual(["Text alignment", "Font weight"]);
   });
 
   it("shows the same control twice, native beside bound", () => {
     const section = body("native-and-reactive");
-    expect(tags(section, /<h3[^>]*>[^<]*<\/h3>/g)).toEqual([
+    expect(elementsOf(section, "h3")).toEqual([
       '<h3 class="text-sm font-semibold text-foreground">Native SSR</h3>',
       '<h3 class="text-sm font-semibold text-foreground">Bound</h3>',
     ]);
-    expect(tags(section, /<input [^>]*data-slot="input"[^>]*>/g).map((tag) => attr(tag, "data-field"))).toEqual([null, "mirror"]);
+    expect(tagsOf(section, 'data-slot="input"').map((tag) => attrsOf(tag)["data-field"])).toEqual([undefined, "mirror"]);
   });
 
   it("lists every band section in the catalog under one group", () => {

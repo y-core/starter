@@ -7,6 +7,7 @@ import {
   MarkdownTasksSchema,
   renderShowcaseMarkdown,
   renderShowcaseTasks,
+  renderShowcaseViewportHtml,
   tickShowcaseTasks,
 } from "../../../src/showcase/model/markdown";
 
@@ -197,5 +198,13 @@ describe("MarkdownPreviewSchema", () => {
   it("trims the source and normalises CRLF to LF", () => {
     const result = v.safeParse(MarkdownPreviewSchema, { source: "  a\r\nb  " });
     expect(result.success ? result.output : null).toEqual({ source: "a\nb" });
+  });
+});
+
+describe("renderShowcaseViewportHtml", () => {
+  it("anchors each top-level block to its source line, as the viewport's html rendering keeps the reader's place by", () => {
+    expect(renderShowcaseViewportHtml("# Title\n\nSee [[Markdown]].", { markdown: "/m" })).toBe(
+      '<h2 data-line="1">Title</h2>\n<p data-line="3">See <a href="/m" class="wiki-link">Markdown</a>.</p>',
+    );
   });
 });

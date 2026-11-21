@@ -1,16 +1,21 @@
 import { parseMarkdown, walkMarkdown } from "@y-core/forge/render/markdown";
-import { type DialectSpan, mountMarkdownViewport, type ViewportRendering } from "@y-core/forge/render/markdown/editor/client";
+import { mountMarkdownViewport } from "@y-core/forge/render/markdown/editor/client";
+import type { DialectSpan, ViewportRendering } from "@y-core/forge/render/markdown/editor/client";
 
+import { renderShowcaseViewportHtml } from "../model/markdown";
 import {
   CALLOUT_KINDS,
   MARKDOWN_VIEWPORT_HOST_REF,
+  MARKDOWN_VIEWPORT_HTML_REF,
   MARKDOWN_VIEWPORT_PAGES_ATTR,
+  MARKDOWN_VIEWPORT_SAVED_REF,
   MARKDOWN_VIEWPORT_STYLED_REF,
   MARKDOWN_VIEWPORT_SCROLLER_REF,
   MARKDOWN_VIEWPORT_SOURCE_REF,
 } from "../model/markdown-contract";
 import { resolveWikiPage, SHOWCASE_SYNTAX } from "../model/markdown-syntax";
 import type { WikiPages } from "../model/types";
+import { createDraftAutosave } from "./markdown-autosave";
 
 const byRef = <T extends Element>(root: Element, ref: string) => root.querySelector<T>(`[data-ref='${ref}']`);
 
@@ -47,13 +52,16 @@ export function mountShowcaseViewport(pane: Element): () => void {
   const scroller = byRef<HTMLElement>(pane, MARKDOWN_VIEWPORT_SCROLLER_REF);
   const host = byRef<HTMLElement>(pane, MARKDOWN_VIEWPORT_HOST_REF);
   const styled = byRef<HTMLInputElement>(pane, MARKDOWN_VIEWPORT_STYLED_REF);
-  if (!source || !scroller || !host || !styled) return () => {};
+  const html = byRef<HTMLInputElement>(pane, MARKDOWN_VIEWPORT_HTML_REF);
+  const saved = byRef<HTMLOutputElement>(pane, MARKDOWN_VIEWPORT_SAVED_REF);
+  if (!source || !scroller || !host || !styled || !html || !saved) return () => {};
 
   const pages = readPages(pane);
   // Shown before the mount, so the viewport measures a laid-out scroller.
   scroller.hidden = false;
   source.hidden = true;
-  const rendering = (): ViewportRendering => (styled.checked ? "styled" : "raw");
+  const autosave = createDraftAutosave({ read: () => source.value, status: saved, timers: window, now: () => new Date() });
+  const rendering = (): ViewportRendering => (html.checked ? "html" : styled.checked ? "styled" : "raw");
   const viewport = mountMarkdownViewport(host, {
     markdown: source.value,
     mode: "edit",
@@ -63,17 +71,31 @@ export function mountShowcaseViewport(pane: Element): () => void {
     onChange: () => {
       source.value = viewport.getMarkdown();
       source.dispatchEvent(new Event("input", { bubbles: true }));
+      autosave.touch();
     },
-    dialect: { spans: (text) => wikiLinkSpans(text, pages), calloutKinds: CALLOUT_KINDS },
+    dialect: {
+      spans: (text) => wikiLinkSpans(text, pages),
+      calloutKinds: CALLOUT_KINDS,
+      html: (markdown) => renderShowcaseViewportHtml(markdown, pages),
+    },
   });
 
-  const onStyled = () => viewport.setRendering(rendering());
-  styled.addEventListener("change", onStyled);
-  styled.disabled = false;
+  const onRendering = () => viewport.setRendering(rendering());
+  for (const toggle of [styled, html]) {
+    toggle.addEventListener("change", onRendering);
+    toggle.disabled = false;
+  }
+  const onFocusOut = () => autosave.flush();
+  host.addEventListener("focusout", onFocusOut);
 
   return () => {
-    styled.removeEventListener("change", onStyled);
-    styled.disabled = true;
+    host.removeEventListener("focusout", onFocusOut);
+    autosave.flush();
+    autosave.dispose();
+    for (const toggle of [styled, html]) {
+      toggle.removeEventListener("change", onRendering);
+      toggle.disabled = true;
+    }
     viewport.destroy();
     scroller.hidden = true;
     source.hidden = false;

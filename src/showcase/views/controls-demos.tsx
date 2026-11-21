@@ -22,7 +22,7 @@ import { Button, fieldId, Form, Input as InputPrimitive, Label } from "@y-core/f
 import { Resumable } from "@y-core/forge/ui/server";
 
 import { CONTROLS_DEMO_SCOPE, CONTROLS_DEMO_STATE, controlsReadout } from "../model/controls-demo-contract";
-import { CatalogGroup, CatalogNote, CatalogSection } from "./components";
+import { CatalogGroup, CatalogNote, CatalogSection } from "./catalog";
 
 const Readout: FC<{ field: string; value: unknown }> = ({ field, value }) => (
   <output {...bindTextAttr(field)} class='text-sm text-muted-foreground tabular-nums'>

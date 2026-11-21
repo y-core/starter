@@ -1,17 +1,18 @@
 import { describe, expect, it } from "bun:test";
 
-import { attrOf, elementOf, mockExecutionContext, tagOf } from "@y-core/forge/testing";
+import { assets } from "@assets";
+import { createController, get, route } from "@y-core/forge/router";
+import { attrOf, attrValuesOf, buildRequest, captureLogs, elementOf, mockExecutionContext, tagOf } from "@y-core/forge/testing";
 
+import { securityHeaders } from "../../src/app/config";
 import type { AppEnv } from "../../src/app/types";
 import { routes } from "../../src/routes";
-import worker, { app } from "../../src/worker";
-import { CONFIG_ENV } from "../env";
-import { createTestBindings } from "./bindings";
+import { createWorker } from "../../src/worker";
+import { app, worker } from "./app";
+import { SITE_ORIGIN, createMinimumEnv } from "./bindings";
+import { PRODUCTION_CSP, normalisedCsp } from "./headers";
 
-const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) } as unknown as Fetcher;
-const MOCK_ASSETS_404 = { fetch: async () => new Response("Not Found", { status: 404 }) } as unknown as Fetcher;
-
-const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
+const MINIMUM_ENV = createMinimumEnv();
 
 const NOT_FOUND_HEADING =
   '<h1 data-slot="empty-state-title" class="font-semibold font-serif text-4xl text-balance text-foreground">Page not found</h1>';
@@ -22,7 +23,7 @@ describe("the worker module", () => {
   });
 
   it("serves a request through the named app", async () => {
-    const res = await worker.fetch(new Request("https://example.com/"), MINIMUM_ENV, mockExecutionContext());
+    const res = await worker.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), MINIMUM_ENV, mockExecutionContext());
     expect(res.status).toBe(200);
   });
 });
@@ -35,7 +36,7 @@ describe("GET /", () => {
 
   it("returns text/html content-type", async () => {
     const res = await app.request("/", {}, MINIMUM_ENV);
-    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
   });
 
   it("includes the page title", async () => {
@@ -48,13 +49,13 @@ describe("GET /", () => {
     const res = await app.request("/", {}, MINIMUM_ENV);
     const text = await res.text();
     const script = tagOf(text, 'type="application/ld+json"');
-    expect(attrOf(script, "nonce")).not.toBe("");
+    expect(attrOf(script, "nonce")).toMatch(/^[A-Za-z0-9_-]{22}$/);
     expect(script.replace(/ nonce="[^"]*"/, "")).toBe('<script type="application/ld+json">');
   });
 
   it("includes required security headers", async () => {
     const res = await app.request("/", {}, MINIMUM_ENV);
-    expect(res.headers.get("content-security-policy")).not.toBeNull();
+    expect(normalisedCsp(res)).toBe(PRODUCTION_CSP);
     expect(res.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
@@ -70,26 +71,26 @@ describe("GET /", () => {
 
 describe("GET /* (404 catch-all)", () => {
   it("returns 404 status when ASSETS returns 404", async () => {
-    const res = await app.request("/unknown-page", {}, { ...MINIMUM_ENV, ASSETS: MOCK_ASSETS_404 });
+    const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
     expect(res.status).toBe(404);
   });
 
   it("renders the 'Page not found' heading", async () => {
-    const res = await app.request("/unknown-page", {}, { ...MINIMUM_ENV, ASSETS: MOCK_ASSETS_404 });
+    const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
     const text = await res.text();
     expect(elementOf(text, "h1")).toBe(NOT_FOUND_HEADING);
   });
 
   it("includes a 'Return home' link pointing to /", async () => {
-    const res = await app.request("/unknown-page", {}, { ...MINIMUM_ENV, ASSETS: MOCK_ASSETS_404 });
+    const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
     const link = elementOf(await res.text(), "a", 'data-slot="button"');
     expect(attrOf(link, "href")).toBe("/");
     expect(link.endsWith(">Return home</a>")).toBe(true);
   });
 
   it("includes required security headers on the 404 response", async () => {
-    const res = await app.request("/unknown-page", {}, { ...MINIMUM_ENV, ASSETS: MOCK_ASSETS_404 });
-    expect(res.headers.get("content-security-policy")).not.toBeNull();
+    const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
+    expect(normalisedCsp(res)).toBe(PRODUCTION_CSP);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
@@ -101,31 +102,93 @@ describe("GET /* (404 catch-all)", () => {
     expect(elementOf(await res.text(), "h1")).toBe(NOT_FOUND_HEADING);
   });
 
-  it("renders the same page for a non-GET unmatched URL", async () => {
-    const res = await app.request("/unknown-page", { method: "PUT" }, { ...MINIMUM_ENV, ASSETS: MOCK_ASSETS_404 });
-    expect(res.status).toBe(404);
-    expect(elementOf(await res.text(), "h1")).toBe(NOT_FOUND_HEADING);
+  it("refuses a token-less non-GET to an unmatched URL with 403, since the app's CSRF policy covers every path", async () => {
+    const res = await app.request("/unknown-page", { method: "PUT" }, MINIMUM_ENV);
+    expect(res.status).toBe(403);
   });
 
   it("never echoes the request path", async () => {
-    const res = await app.request("/unknown-page-echo-probe", {}, { ...MINIMUM_ENV, ASSETS: MOCK_ASSETS_404 });
+    const res = await app.request("/unknown-page-echo-probe", {}, MINIMUM_ENV);
     expect(await res.text()).not.toContain("unknown-page-echo-probe");
   });
 
   // This app declines `methodMismatch: "advertise"`, so the property under test is that the two
   // answers are indistinguishable — a prober learns no URL from the difference.
   it("answers a wrong method on a registered URL exactly as it answers an unregistered URL", async () => {
-    const env = { ...MINIMUM_ENV, ASSETS: MOCK_ASSETS_404 };
-    const mismatch = await app.request(routes.health.href(), { method: "DELETE" }, env);
-    const unregistered = await app.request("/no-such-url", { method: "DELETE" }, env);
+    const mismatch = await app.request(routes.health.href(), { method: "DELETE" }, MINIMUM_ENV);
+    const unregistered = await app.request("/no-such-url", { method: "DELETE" }, MINIMUM_ENV);
 
     // The per-request CSP nonce is the one byte-level difference a prober can already see on any
     // two responses, so it is normalized out rather than weakening the comparison to a substring.
     const withoutNonce = (html: string) => html.replaceAll(/nonce="[^"]*"/g, 'nonce=""');
 
-    expect(mismatch.status).toBe(404);
+    expect(mismatch.status).toBe(403);
     expect(mismatch.status).toBe(unregistered.status);
     expect(mismatch.headers.get("allow")).toBeNull();
     expect(withoutNonce(await mismatch.text())).toBe(withoutNonce(await unregistered.text()));
+  });
+});
+
+describe("an unhandled error", () => {
+  const throwingRouteMap = route({ boom: get("/fixture/boom") });
+  const capture = captureLogs();
+  const throwingApp = createWorker(securityHeaders, () => [capture.channel]);
+  throwingApp.map(
+    throwingRouteMap,
+    createController(throwingRouteMap, {
+      actions: {
+        boom: () => {
+          throw new Error("fixture failure");
+        },
+      },
+    }),
+  );
+
+  it("renders forge's error page with the app stylesheet and the request id to quote", async () => {
+    const res = await throwingApp.request(throwingRouteMap.boom.href(), {}, MINIMUM_ENV);
+    const body = await res.text();
+
+    expect(res.status).toBe(500);
+    expect(attrValuesOf(body, "href", 'rel="stylesheet"')).toEqual([assets.path("css/main.css")]);
+    const requestId = res.headers.get("x-request-id");
+    expect(requestId?.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, "<uuid>")).toBe("<uuid>");
+    expect(elementOf(body, "p", 'class="mt-4 text-sm"')).toBe(`<p class="mt-4 text-sm">Reference: ${requestId}</p>`);
+  });
+
+  // The boundary writes `Unhandled error` before any `onError` runs, so the page `createErrorPage`
+  // renders still leaves one record, which the capture channel receiving shows took the app's channels.
+  it("logs one Unhandled error, carrying the request id, through the app's channels", async () => {
+    const mark = capture.records.length;
+    const res = await throwingApp.request(throwingRouteMap.boom.href(), {}, MINIMUM_ENV);
+    const requestId = res.headers.get("x-request-id");
+    const errors = capture.records.slice(mark).filter((record) => record.level === "error");
+
+    const unhandled = errors.filter((record) => record.message === "Unhandled error");
+    expect(unhandled).toHaveLength(1);
+    expect(unhandled[0]?.data?.requestId).toBe(requestId);
+    expect(unhandled[0]?.data?.error).toMatchObject({ detail: "fixture failure" });
+    expect(
+      errors.filter((record) => record.message === "request.completed").map((record) => [record.data?.status, record.data?.requestId]),
+    ).toEqual([[500, requestId]]);
+  });
+});
+
+// After the chain rather than in a group (`UPGRADING.md` §6a), so this is the one spec that sees it.
+describe("CORS on /api/*", () => {
+  const preflight = (origin: string) =>
+    app.request("/api/contact", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST" } }, MINIMUM_ENV);
+
+  it("answers a preflight from the site's origin with 204, allowing that origin", async () => {
+    const res = await preflight(SITE_ORIGIN);
+
+    expect(res.status).toBe(204);
+    expect(res.headers.get("access-control-allow-origin")).toBe(SITE_ORIGIN);
+    expect(res.headers.get("access-control-allow-methods")).toContain("POST");
+  });
+
+  it("allows no other origin", async () => {
+    const res = await preflight("https://evil.com");
+
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
   });
 });

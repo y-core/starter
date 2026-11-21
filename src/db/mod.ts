@@ -1,2 +1,2 @@
-export { registerDatabase } from "./app/db";
+export { database, databaseHealth } from "./app/db";
 export { createDatabaseMiddleware } from "./app/middleware";

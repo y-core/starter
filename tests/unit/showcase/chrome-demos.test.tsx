@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { render } from "@y-core/forge/testing";
+import { attrOf, attrsOf, classesOf, render, tagsOf } from "@y-core/forge/testing";
 
 import { TURNSTILE_DEMO_DEFAULTS } from "../../../src/showcase/model/turnstile";
 import { ShowcaseContent } from "../../../src/showcase/views/components";
@@ -13,14 +13,8 @@ const page = () => render(<ShowcaseContent data={{ turnstile: TURNSTILE_DEMO_DEF
 
 const bodyOf = async (id: string) => sectionBodies(await page()).get(id) ?? "";
 
-const slotTags = (html: string, slot: string) =>
-  [...html.matchAll(new RegExp(`<[a-z]+[^>]*data-slot="[^"]*(?<![-\\w])${slot}(?![-\\w])[^"]*"[^>]*>`, "g"))].map((match) => match[0]);
-
-const attrOf = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1] ?? null;
-
-const hasFlag = (tag: string, name: string) => new RegExp(`\\s${name}(?=[\\s>])`).test(tag);
-
-const classTokens = (tag: string) => (attrOf(tag, "class") ?? "").split(/\s+/).filter(Boolean);
+/** Every opening tag whose `data-slot` carries `slot` as one of its space-separated tokens. */
+const slotTags = (html: string, slot: string) => tagsOf(html, "data-slot").filter((tag) => attrOf(tag, "data-slot").split(" ").includes(slot));
 
 /** Each rail's own markup, cut at the next rail's id — the rails are siblings in placement order. */
 function rails(body: string): Record<"rail" | "top" | "right" | "bottom", string> {
@@ -58,11 +52,11 @@ describe("ChromeToolbarSection", () => {
   it("routes the reset item through the invoker command and the others through the scope click channel", async () => {
     const tags = slotTags(await bodyOf("chrome-toolbar"), "toolbar-action");
     const routing = [
-      ["fit", null, "fit"],
-      ["toggle", null, "toggle"],
-      ["reset", "--reset", null],
+      ["fit", undefined, "fit"],
+      ["toggle", undefined, "toggle"],
+      ["reset", "--reset", undefined],
     ];
-    expect(tags.map((tag) => [attrOf(tag, "data-ref"), attrOf(tag, "command"), attrOf(tag, "data-on-click")])).toEqual([
+    expect(tags.map((tag) => attrsOf(tag)).map((attrs) => [attrs["data-ref"], attrs.command, attrs["data-on-click"]])).toEqual([
       ...routing,
       ...routing,
       ...routing,
@@ -97,7 +91,7 @@ describe("ChromeToolbarSection", () => {
   it("dispatches the flyout's close through the scope and keeps it out of the roving item set", async () => {
     const title = slotTags(await bodyOf("chrome-toolbar"), "toolbar-title-action");
     const expected = ["closeOptions", "Close panel options", false];
-    expect(title.map((tag) => [attrOf(tag, "data-on-click"), attrOf(tag, "aria-label"), hasFlag(tag, "data-toolbar-item")])).toEqual([
+    expect(title.map((tag) => [attrOf(tag, "data-on-click"), attrOf(tag, "aria-label"), attrsOf(tag)["data-toolbar-item"] === ""])).toEqual([
       expected,
       expected,
       expected,
@@ -114,7 +108,7 @@ describe("ChromeToolbarSection", () => {
 describe("ChromeNavbarSection", () => {
   it("renders all four placements and pins every demo bar into the page flow, not to the viewport", async () => {
     const bars = slotTags(await bodyOf("chrome-navbar"), "navbar");
-    expect(bars.map((tag) => [attrOf(tag, "id"), classTokens(tag).includes("static"), classTokens(tag).includes("sticky")])).toEqual([
+    expect(bars.map((tag) => [attrOf(tag, "id"), classesOf(tag).includes("static"), classesOf(tag).includes("sticky")])).toEqual([
       ["show-navbar-top", true, false],
       ["show-navbar-rail", true, false],
       ["show-navbar-drawer", true, false],
@@ -148,12 +142,18 @@ describe("ChromeNavbarSection", () => {
 
   it("starts the filtered Admin link hidden and leaves the unfiltered links untouched", async () => {
     const links = slotTags(await bodyOf("chrome-navbar"), "navbar-link");
-    const unfiltered = (n: number) => Array.from({ length: n }, () => [null, false]);
+    const unfiltered = (n: number) => Array.from({ length: n }, () => [undefined, false]);
     // Overview, the Sections menu's four links in its disclosure, the megamenu's five in the popover
     // and again in its disclosure, then Admin; the rail renders the disclosures only.
     const bar = [...unfiltered(1 + 4 + 5 + 5), ["admin", true]];
     const rail = [...unfiltered(1 + 4 + 5), ["admin", true]];
-    expect(links.map((tag) => [attrOf(tag, "data-filter"), hasFlag(tag, "hidden")])).toEqual([...bar, ...rail, ...bar, ...bar, ...bar]);
+    expect(links.map((tag) => attrsOf(tag)).map((attrs) => [attrs["data-filter"], attrs.hidden === ""])).toEqual([
+      ...bar,
+      ...rail,
+      ...bar,
+      ...bar,
+      ...bar,
+    ]);
   });
 
   it("resolves the slot key into the caller's badge, leaving the key itself out of the markup", async () => {
@@ -181,6 +181,6 @@ describe("ChromeNavbarSection", () => {
 
   it("offers the three filter tokens as buttons dispatching one shared scope action", async () => {
     const buttons = [...(await bodyOf("chrome-navbar")).matchAll(/<button[^>]*data-on-click="setFilters"[^>]*>/g)].map((match) => match[0]);
-    expect(buttons.map((tag) => attrOf(tag, "data-filters"))).toEqual(["", "user", "user admin"]);
+    expect(buttons.map((tag) => attrsOf(tag)["data-filters"])).toEqual(["", "user", "user admin"]);
   });
 });

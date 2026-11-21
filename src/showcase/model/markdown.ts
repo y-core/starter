@@ -1,12 +1,10 @@
-import { type SafeHtml, rawHtml } from "@y-core/forge/html";
+import { rawHtml } from "@y-core/forge/html";
+import type { SafeHtml } from "@y-core/forge/html";
 import {
   codeBlockText,
   createUrlPolicy,
-  type ElementRule,
-  type HtmlSchema,
   listTasks,
   MARKDOWN_ELEMENTS,
-  type MarkdownNodeHandlers,
   parseMarkdown,
   renderMarkdownHtml,
   sanitizeSvg,
@@ -15,6 +13,7 @@ import {
   SVG_TAGS,
   writeSvg,
 } from "@y-core/forge/render/markdown";
+import type { ElementRule, HtmlSchema, MarkdownNodeHandlers } from "@y-core/forge/render/markdown";
 import type { Result } from "@y-core/forge/result";
 import { formMultilineText, v } from "@y-core/forge/validation";
 
@@ -104,6 +103,11 @@ const RENDER_OPTIONS = { schema: SCHEMA, links: { rel: "nofollow noopener" }, he
 /** Renders a showcase markdown source through the page's allowlist, resolving wiki links against `pages`. @public */
 export function renderShowcaseMarkdown(source: string, pages: WikiPages): SafeHtml {
   return rawHtml(renderMarkdownHtml(parseMarkdown(source, SHOWCASE_SYNTAX), { ...RENDER_OPTIONS, handlers: createHandlers(pages) }));
+}
+
+/** Renders a showcase markdown source as the CodeMirror viewport's `html` rendering, each top-level block anchored to its source line. @public */
+export function renderShowcaseViewportHtml(source: string, pages: WikiPages): string {
+  return renderMarkdownHtml(parseMarkdown(source, SHOWCASE_SYNTAX), { ...RENDER_OPTIONS, handlers: createHandlers(pages), lineAnchors: true });
 }
 
 /** Renders a showcase markdown source with each task box a `task` field, counting the boxes and the ticked ones. @public */

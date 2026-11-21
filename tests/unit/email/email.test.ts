@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 
+import type { Logger } from "@y-core/forge/logging";
 import { nullLogger } from "@y-core/forge/testing";
 
-import { type EmailConfig, type EmailMessage, sendEmail } from "../../../src/email/mod";
+import { sendEmail } from "../../../src/email/mod";
+import type { EmailConfig, EmailMessage } from "../../../src/email/mod";
 
 const EMAIL_API_URL = "https://api.mailchannels.net/tx/v1/send";
 
@@ -98,13 +100,13 @@ describe("sendEmail — response handling", () => {
   it("returns the status as the reason on a 503 response", async () => {
     mockStatus = 503;
     const result = await sendEmail(MESSAGE, BASE_EMAIL, nullLogger);
-    expect(result).toEqual({ ok: false, reason: "http-503" });
+    expect(result).toEqual({ ok: false, error: "http-503" });
   });
 
   it("returns the status as the reason on a 400 response", async () => {
     mockStatus = 400;
     const result = await sendEmail(MESSAGE, BASE_EMAIL, nullLogger);
-    expect(result).toEqual({ ok: false, reason: "http-400" });
+    expect(result).toEqual({ ok: false, error: "http-400" });
   });
 
   it("returns network-error reason when fetch throws", async () => {
@@ -114,7 +116,25 @@ describe("sendEmail — response handling", () => {
     };
     try {
       const result = await sendEmail(MESSAGE, BASE_EMAIL, nullLogger);
-      expect(result).toEqual({ ok: false, reason: "network-error" });
+      expect(result).toEqual({ ok: false, error: "network-error" });
+    } finally {
+      globalThis.fetch = savedFetch;
+    }
+  });
+
+  it("logs the thrown value serialized, keeping its type, detail and stack", async () => {
+    const savedFetch = globalThis.fetch;
+    const thrown = new TypeError("Network failure");
+    const records: Array<{ message: string; data: Record<string, unknown> | undefined }> = [];
+    const logger: Logger = { ...nullLogger, error: (message, data) => records.push({ message, data }) };
+    globalThis.fetch = async () => {
+      throw thrown;
+    };
+    try {
+      await sendEmail(MESSAGE, BASE_EMAIL, logger);
+      expect(records).toEqual([
+        { message: "Email delivery failed", data: { error: { type: "TypeError", detail: "Network failure", stack: thrown.stack } } },
+      ]);
     } finally {
       globalThis.fetch = savedFetch;
     }
@@ -127,7 +147,7 @@ describe("sendEmail — response handling", () => {
     };
     try {
       const result = await sendEmail(MESSAGE, BASE_EMAIL, nullLogger);
-      expect(result).toEqual({ ok: false, reason: "network-error" });
+      expect(result).toEqual({ ok: false, error: "network-error" });
     } finally {
       globalThis.fetch = savedFetch;
     }

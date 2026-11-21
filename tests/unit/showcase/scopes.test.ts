@@ -29,7 +29,7 @@ describe("showcase client scope registration", () => {
     expect(state?.query).toBeDefined();
   });
 
-  for (const scope of ["show-roving-focus", "show-nav-drawer"]) {
+  for (const scope of ["show-roving-focus", "show-nav-drawer", "show-after-transitions"]) {
     it(`registers the '${scope}' scope so it resumes, and its setup tolerates a root without its anchor`, () => {
       expect(resumeScope(fakeStatelessRoot(scope))).toBeDefined();
     });

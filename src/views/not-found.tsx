@@ -2,9 +2,7 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { Button, EmptyState } from "@y-core/forge/ui/core";
 
-import { routes } from "../routes";
-
-export function NotFoundView() {
+export function NotFoundView({ homeHref }: { homeHref: string }) {
   return (
     <div class='mx-auto w-full max-w-2xl px-6 py-24'>
       <EmptyState>
@@ -16,7 +14,7 @@ export function NotFoundView() {
         <EmptyState.Description class='text-lg'>The page you are looking for does not exist.</EmptyState.Description>
         <EmptyState.Actions>
           <Button asChild={true} size='lg'>
-            <a href={routes.home.href()}>Return home</a>
+            <a href={homeHref}>Return home</a>
           </Button>
         </EmptyState.Actions>
       </EmptyState>

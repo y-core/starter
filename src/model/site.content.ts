@@ -1,12 +1,12 @@
 import type { PageMeta } from "@y-core/forge/app";
 
-const foundingYear = 2015;
+const FOUNDING_YEAR = 2015;
 
 export const site = {
   title: "Forge Studio",
   description:
     "Forge Studio crafts digital products with purpose — from discovery through design to delivery, we build experiences that connect and endure.",
-  footer: { copyrightStart: foundingYear, entity: "Forge Studio" },
+  footer: { copyrightStart: FOUNDING_YEAR, entity: "Forge Studio" },
 } as const;
 
 // The origin is a parameter rather than a read: `canonical` and `og.image` must be absolute and

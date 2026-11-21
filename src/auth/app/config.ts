@@ -1,5 +1,6 @@
 import type { AuthSecondFactorKind, AuthSecondFactorRequirement } from "@y-core/forge/auth";
 import { env } from "@y-core/forge/config";
+import { KeyRingSecretSchema, parseKeyRingSecrets } from "@y-core/forge/crypto/keyring";
 import { v } from "@y-core/forge/validation";
 
 // Total rather than partial: a partial record admits `{ passkey: undefined }`, which TypeScript does
@@ -10,20 +11,15 @@ export const SECOND_FACTOR_REQUIREMENTS: Record<AuthSecondFactorKind, AuthSecond
   passkey: "optional",
 };
 
-/** Comma-joined hex root secrets, newest first, each an even number of characters and at least 64. */
-const HexKeyRingSchema = v.pipe(
-  v.string(),
-  v.transform((raw) => raw.split(",").map((key) => key.trim()) as [string, ...string[]]),
-  v.check((keys) => keys.every((key) => /^(?:[0-9a-f]{2}){32,}$/.test(key))),
-);
+const KeyRingSchema = v.pipe(KeyRingSecretSchema, v.transform(parseKeyRingSecrets));
 
 /** The auth slice's entries in `AppConfigSchema`, spread into it by the core config. @public */
 export const AuthConfigEntries = {
   // `rpId` and `origin` are absent by design: both derive from `site.url`, so a second dev origin
   // needs no further declaration site. `.dev.vars.example` names the three `SITE_ORIGIN` has.
   auth: v.object({
-    keyRing: HexKeyRingSchema,
-    sessionSecret: HexKeyRingSchema,
+    keyRing: KeyRingSchema,
+    sessionSecret: KeyRingSchema,
     // Required: without it forge answers 404 on the approval prompt and both elevate routes, the
     // only path to the administrator role, leaving `/admin/*` mounted but unreachable.
     approvalCode: v.pipe(v.string(), v.minLength(32)),

@@ -1,4 +1,6 @@
+import { serializeError } from "@y-core/forge/logging";
 import type { Logger } from "@y-core/forge/logging";
+import { err, ok } from "@y-core/forge/result";
 
 import type { EmailConfig } from "../app/types";
 import type { EmailMessage } from "../model/types";
@@ -22,9 +24,9 @@ export async function sendEmail(message: EmailMessage, config: EmailConfig, logg
         content: [{ type: "text/html", value: message.html }],
       }),
     });
-  } catch (err) {
-    logger.error("Email delivery failed", { error: String(err) });
-    return { ok: false, reason: "network-error" };
+  } catch (thrown) {
+    logger.error("Email delivery failed", { error: serializeError(thrown) });
+    return err("network-error");
   }
 
   if (!res.ok) {
@@ -32,8 +34,8 @@ export async function sendEmail(message: EmailMessage, config: EmailConfig, logg
     // Structurally, never interpolated: a rejection routinely echoes `reply_to` back, and redaction
     // inspects `record.data` alone — an address inside the message string is unreachable (§4b).
     logger.error("Email API error", { status: res.status, body: text });
-    return { ok: false, reason: `http-${res.status}` };
+    return err(`http-${res.status}`);
   }
 
-  return { ok: true };
+  return ok();
 }

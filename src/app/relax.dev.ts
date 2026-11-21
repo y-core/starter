@@ -1,7 +1,7 @@
 import { isDevBuildArmed, whenArmed } from "@y-core/forge/relax";
 
 import { createRevealingConsoleNotifier } from "../auth/services/auth.notify.dev"; /* feature:auth */
-import { mountLogViewer } from "../controllers/logs.dev";
+import { logsNav, mountLogViewer } from "../controllers/logs.dev";
 import { devWiring as strictDevWiring } from "./relax.strict";
 import type { DevWiring } from "./types";
 
@@ -11,8 +11,8 @@ const WRANGLER_LIVE_RELOAD_HASH = "'sha256-g5a3SrOYIecCloZ8S7M4xdT1pbYi6e7mjHrmw
 
 /** The wiring an armed build answers with: the live-reload hash, the log viewer and the revealing notifier. */
 export function createDevWiring(): DevWiring {
-  const wiring: DevWiring = { csp: { scriptSrc: [WRANGLER_LIVE_RELOAD_HASH] }, mount: mountLogViewer };
-  wiring.notifier = createRevealingConsoleNotifier(); /* feature:auth */
+  const wiring: DevWiring = { csp: { scriptSrc: [WRANGLER_LIVE_RELOAD_HASH] }, mount: mountLogViewer, nav: logsNav };
+  wiring.notifier = createRevealingConsoleNotifier; /* feature:auth */
   return wiring;
 }
 

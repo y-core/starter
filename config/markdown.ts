@@ -2,7 +2,7 @@
 
 import type { MarkdownCheckConfig } from "@y-core/forge/tooling/gate";
 
-export default {
+export const MARKDOWN = {
   sources: ["README.md", "CLAUDE.md", "AGENTS.md"],
   rules: {
     // 148 is `.oxfmtrc.json`'s `printWidth`, so prose and TypeScript wrap at the same column.

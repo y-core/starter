@@ -1,0 +1,99 @@
+import type { MiddlewareContribution } from "@y-core/forge/app";
+import { contextVar } from "@y-core/forge/context";
+import type { AppContext, Middleware } from "@y-core/forge/context";
+import { createKeyRingResolver, importKeyRing, parseKeyRingSecrets } from "@y-core/forge/crypto/keyring";
+import type { KeyRingResolver } from "@y-core/forge/crypto/keyring";
+import { requestLogger } from "@y-core/forge/logging";
+import type { LogChannel, LogRecord } from "@y-core/forge/logging";
+import { forMethod } from "@y-core/forge/router";
+import { createWebhookSigningResolver, parseWebhookSecrets, requireFormContentType, routeKeySuffix } from "@y-core/forge/security";
+import type { RateLimitOptions, WebhookSigning } from "@y-core/forge/security";
+
+import { configStore, originPolicy } from "../../app/config";
+import type { AppCsrfScope, AppEnv } from "../../app/types";
+import { SHOWCASE_PATHS } from "../model/paths";
+
+/** The key ring every R2 objects link is signed and verified with. */
+export const objectLinkRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(parseKeyRingSecrets(configStore.get(env).showcase.signedUrlKeyRing));
+
+/** `objectLinkRing`, imported once per env. */
+export const resolveObjectLinkRing = createKeyRingResolver(objectLinkRing);
+
+/** The signing page's webhook receiver, and a sender whose clock runs ten minutes behind it. @public */
+export interface ShowcaseWebhooks {
+  webhooks: WebhookSigning;
+  staleWebhooks: WebhookSigning;
+}
+
+const STALE_SENDER_LAG_MS = 10 * 60_000;
+
+const webhookSecrets = (env: AppEnv) => parseWebhookSecrets(configStore.get(env).showcase.webhookSecret);
+const resolveWebhooks = createWebhookSigningResolver<AppEnv>((env) => ({ secrets: webhookSecrets(env) }));
+const resolveStaleWebhooks = createWebhookSigningResolver<AppEnv>((env) => ({
+  secrets: webhookSecrets(env),
+  now: () => Date.now() - STALE_SENDER_LAG_MS,
+}));
+
+/** One receiver and one 10-minute-stale sender per env, built on first use. */
+export async function resolveShowcaseWebhooks(c: AppContext<AppEnv>): Promise<ShowcaseWebhooks> {
+  const [webhooks, staleWebhooks] = await Promise.all([resolveWebhooks(c), resolveStaleWebhooks(c)]);
+  return { webhooks, staleWebhooks };
+}
+
+// The live preview posts on every pause in typing, so its budget is its own binding's looser window
+// rather than the shared one every contact and auth POST spends.
+/** The showcase POSTs' budget on `SHOWCASE_RATE_LIMITER`, keyed `<ip>:<route pattern>` so one demo's limit is not another's. */
+export const showcaseLimitPolicy = {
+  binding: "SHOWCASE_RATE_LIMITER",
+  keySuffix: routeKeySuffix,
+  methods: ["POST"],
+} satisfies RateLimitOptions<AppEnv>;
+
+const STATE_CHANGING_POSTS = [
+  SHOWCASE_PATHS.api.flash,
+  SHOWCASE_PATHS.r2ObjectsWrite,
+  SHOWCASE_PATHS.d1QueriesWrite,
+  SHOWCASE_PATHS.api.turnstileVerify,
+];
+// The previews render the posted source and store nothing, and a token guards state change (`BOUNDARIES.md` §2b, `INPUT_VALIDATION.md` §3a).
+const RENDER_ONLY_POSTS = [SHOWCASE_PATHS.api.markdownPreview, SHOWCASE_PATHS.api.markdownTasks];
+
+// The showcase reads no session, so a token bound to one would make the slice depend on auth.
+/** The showcase POSTs' place in the app's CSRF policy. */
+export const showcaseCsrf: AppCsrfScope = { unboundPaths: STATE_CHANGING_POSTS, exclude: RENDER_ONLY_POSTS };
+
+/** The showcase's part of the global chain: its POSTs' shape, origin and rate-limit guards, on the optional `SHOWCASE_RATE_LIMITER` whose absence they answer with 503. */
+export function createShowcaseMiddleware(): MiddlewareContribution<AppEnv> {
+  return {
+    bindings: [{ name: "SHOWCASE_RATE_LIMITER", methods: ["limit"], label: "a rate-limiter binding", optional: true }],
+    guards: [
+      {
+        paths: [...STATE_CHANGING_POSTS, ...RENDER_ONLY_POSTS],
+        shape: [forMethod("POST", requireFormContentType())],
+        origin: originPolicy,
+        rateLimit: showcaseLimitPolicy,
+      },
+    ],
+  };
+}
+
+/** The value the context page's own middleware publishes for its handler to read. */
+export const contextStampCtx = contextVar<string>("showcaseContextStamp");
+
+/** The records the context page's logger has written during this request, in order. */
+export const contextRecordsCtx = contextVar<readonly LogRecord[]>("showcaseContextRecords");
+
+/** Publishes a fixed value on `contextStampCtx` before the context page's handler runs. */
+export const stampContext: Middleware = (context, next) => {
+  contextStampCtx.set(context, "Set by the route's stampContext middleware");
+  return next();
+};
+
+/** A request logger for the context page whose only channel holds this request's records in memory. */
+export const contextRequestLogger = requestLogger<AppEnv>({ prefix: "showcase-context", channels: (c) => [memoryChannelOn(c)] });
+
+function memoryChannelOn(c: AppContext<AppEnv>): LogChannel {
+  const records: LogRecord[] = [];
+  contextRecordsCtx.set(c, records);
+  return { write: (record) => void records.push(record) };
+}

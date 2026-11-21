@@ -38,7 +38,7 @@ Implement `cc-plan`'s plan faithfully. Every file change is deliberate and trace
 
 ## First Steps
 
-1. Follow the **Coding Ruleset** below.
+1. Follow the canon conventions the **Coding Ruleset** below points at.
 2. Search before inferring a rule mid-implementation: `knowledge_search`, then `knowledge_read` on the chunk id, and cite the chunk id when a rule
    decides your change. If a rephrased search returns nothing, follow the surrounding code and say so.
 3. Read every file in full before modifying it. Understand the existing pattern before adding to it.
@@ -85,21 +85,11 @@ whose dependency is missing, never swallow a verification error, never let PII r
 ## The Comment Budget
 
 **`CODE_RULES.md` §5 is binding on every line you write, and it is a ceiling rather than a floor.** Read §5a before your first edit in any session:
-it is the entire permitted budget, and nothing outside it is a judgement call. **Unbudgeted prose is deleted from any file you touch** — that is
-part of the change, not the adjacent refactor the scope rule forbids.
+it is the entire permitted budget. **Unbudgeted prose is deleted from any file you touch** — that is part of the change, not the adjacent refactor
+the scope rule forbids. A field gloss is §5f, a tally §5g, a deleted behavioural claim §5e, rationale §5c, and a `README.md` sentence
+`AGENT_GUIDE.md` §6c. **The first fix for an unclear line is a better name, a smaller function, or a named intermediate — never a comment**
+(§5, §7a).
 
-The rule text lives in the canon and is not repeated here. This is the index from what you are about to write to the section that governs it:
-
-| About to… | Read |
-| --- | --- |
-| Write a TSDoc line, or ask whether a comment is permitted at all | §5a — and most files carry zero inline comments |
-| Gloss an interface field | §5f — where the comment-budget step is wired, a gloss that spells the name back fails the gate |
-| Write "two reasons", "the three steps", or any other tally | §5g, and `AGENT_GUIDE.md` §9b for the same rule in a document |
-| Delete a comment that claims behaviour | §5e — the assertion is the missing work, so write the test or name it for `cc-test` |
-| Keep rationale that is real and has nowhere else to go | §5c's routing table — and never the source |
-| Write a sentence into a `README.md` | `AGENT_GUIDE.md` §6c — what the budget evicts is deleted, never relocated into one |
-
-**The first fix for an unclear line is a better name, a smaller function, or a named intermediate — never a comment** (§5, §7a).
 
 ## Build Verification
 
@@ -170,48 +160,6 @@ aliased symbols.
 
 ## Coding Ruleset
 
-> Before touching a layer, read its governing doc — reach it with `knowledge_search` then `knowledge_read` (`AGENT_GUIDE.md §1`), or with
-> `warden search` and `warden outline` where no warden MCP is configured. That doc owns the rules; this section owns only the conventions that span
-> every layer.
-
-### Naming Conventions
-
-- **Functions**: camelCase, verb-first (`sendMessage`, `renderContext`)
-- **Types and interfaces**: PascalCase (`AppConfig`, `ContactFormData`)
-- **Factories**: `create*` — **never `make*`**; `resolve*` for request-time binding accessors; `define*` for declarative handler configs
-- **Private fields**: `_` prefix
-- **Test fakes**: `fake` prefix (`fakeKV`, `fakeContext`)
-- **Module constants**: SCREAMING_SNAKE_CASE
-- **Option and shape type suffixes** — `*Config` for validated data, `*Options` for behaviour knobs, `*Definition` for declarative shapes: see
-  `CODE_RULES.md` §1d, which owns the naming rule these suffixes attach to
-- **Reachability** — an exported name carries a domain word, not just a verb and a generic noun; one domain word is the floor and roughly the
-  ceiling: see `CODE_RULES.md` §7, which owns the rule
-
-### Structure
-
-- Early returns over nested conditions
-- One exported function per exported concern — no multi-purpose helpers
-- Factory functions accept dependencies as parameters; no module-level mutable state (`CODE_RULES.md` §1)
-- Prefer array methods, object spread, and nullish coalescing over imperative loops and mutation
-- Comments obey the budget in `CODE_RULES.md` §5a. No `@example`, ever.
-- Named exports only — no default exports except the Worker entry
-
-### Error Handling
-
-- Return `Result<T, E>` for operations that fail predictably; a service never returns a `Response` (`apps/ERROR_HANDLING.md` §2b)
-- Let programming defects propagate to the error boundary; never catch them defensively
-- Catch an infrastructure failure at the service call site, log it with the request id, and return a `503`
-- Throw only for startup invariants — a missing binding or malformed environment
-
-### Validation
-
-- Validate untrusted input at the boundary — handler entry points and the config loader
-- Always use the library's validation facade; **never import the schema library directly**
-- Abort-early for form validation
-
-### Where New Code Goes
-
-1. **Determine the layer** — concern first (`APP_ARCHITECTURE.md` §4a).
-2. **Confirm the library does not already provide it** (`FORGE_CONSUMPTION.md` §1a).
-3. **Write the test** where this repository places tests — uniformly, per its `docs/` docs.
-4. **Register the route and its guards** in the route map and the controller binding, never anywhere else.
+The canon owns every convention; read the one for the code in front of you before writing it, with `knowledge_search` then `knowledge_read`
+(`AGENT_GUIDE.md §1`). Naming is `CODE_RULES.md` §1d and §7, casing and prefixes §7e; structure §1 and §6; comments §5; errors `ERROR_HANDLING.md`
+§1 and §5; validation `CODE_RULES.md` §3; placement is `CLAUDE.md`'s "Where new code goes" and the recipe each row cites.

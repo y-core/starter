@@ -1,14 +1,13 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { renderShell } from "@y-core/forge/app";
-import { type AuthEmailChangeInspect, AuthStoreError } from "@y-core/forge/auth";
+import { AuthStoreError } from "@y-core/forge/auth";
+import type { AuthEmailChangeInspect } from "@y-core/forge/auth";
 import { EmailChangeConfirmView } from "@y-core/forge/auth/web";
 import type { AppContext } from "@y-core/forge/context";
 import { mintCsrf } from "@y-core/forge/form";
 import { requestLog } from "@y-core/forge/logging";
 import type { JSXNode } from "@y-core/forge/render/jsx";
-import { createMiddleware } from "@y-core/forge/router";
-import { requireFormContentType } from "@y-core/forge/security";
 import { v } from "@y-core/forge/validation";
 
 import { defineAction, definePage } from "../../../app/handlers";
@@ -27,7 +26,7 @@ const MOVED = "Your email address has been changed. Sign in again to continue.";
 const UNAVAILABLE = "Something went wrong on our side. Try the link again in a few minutes.";
 const REFUSED = "That confirmation link is no longer valid. Request the change again from your account.";
 
-const EmailChangeConfirmSchema = v.strictObject({ token: v.string() });
+const EmailChangeConfirmSchema = v.strictObject({ token: v.pipe(v.string(), v.nonEmpty()) });
 
 function copy(data: EmailChangeOutcome): string {
   if (data.outcome === "moved") return MOVED;
@@ -74,8 +73,10 @@ function refusal(c: AppContext<AppEnv>, error: string | AuthStoreError): EmailCh
 export const emailChangeConfirmController = definePage(authPageRouteMap.authEmailConfirm, {
   cache: "no-store",
   loader: async (c, _config): Promise<EmailChangeLinkData> => {
-    const token = c.url.searchParams.get("token");
-    if (token === null || token === "") return { outcome: "refused" };
+    // The token alone: a mail client may append tracking parameters a strict parse of the whole query would refuse.
+    const query = v.safeParse(EmailChangeConfirmSchema, { token: c.url.searchParams.get("token") ?? undefined });
+    if (!query.success) return { outcome: "refused" };
+    const { token } = query.output;
 
     const services = await resolveAuthRequestServices(c);
     const link = await services.emailChange.inspect(token, Date.now());
@@ -98,5 +99,5 @@ export const emailChangeConfirmAction = defineAction(authPageRouteMap.authEmailC
   },
 });
 
-/** The confirmation form's POST; CSRF, origin and the rate limit ride on the global auth groups. */
-export const emailChangeConfirmSubmitController = { middleware: createMiddleware(requireFormContentType()), handler: emailChangeConfirmAction };
+/** The confirmation form's POST; content type, origin, the rate limit and CSRF ride on the global auth groups. */
+export const emailChangeConfirmSubmitController = emailChangeConfirmAction;

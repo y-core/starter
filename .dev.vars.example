@@ -13,10 +13,6 @@ SITE_ORIGIN=https://starter.devbox.test:8443
 # is what WORKERS_PLATFORM.md §4e asks for. Forge's `extraOrigins` escape hatch is for allowing a
 # second origin at once, and no case here needs one.
 
-# Set to DEBUG to unlock the /logs viewer. Error details in 500 responses are no longer this
-# variable's: src/worker.dev.ts grants them, so no production environment can switch them on.
-LOG_LEVEL=DEBUG
-
 # feature:email:begin
 # EMAIL_FROM and EMAIL_TO are plain-text vars declared in wrangler.jsonc, so they need no line here.
 # Set one below only to override it for `bun run dev`; the schema refuses an empty value either way.
@@ -40,8 +36,8 @@ EMAIL_API_KEY=dev-placeholder-api-key
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 TURNSTILE_SITE_KEY=1x00000000000000000000AA
 # The testing keys make siteverify answer a fixed hostname whatever origin the widget ran on, which
-# an app pinning its own hostname refuses. src/worker.dev.ts grants the allowance that skips that
-# comparison, and only under one of these three published secrets — so there is nothing to set here.
+# an app pinning its own hostname refuses. A `forge cf dev` build skips that comparison, and only
+# under one of these three published secrets — so there is nothing to set here.
 
 # feature:turnstile:end
 # feature:auth:begin
@@ -62,11 +58,16 @@ SESSION_SECRET=your-64-char-hex-session-secret
 ADMIN_APPROVAL_CODE=your-64-char-hex-admin-approval-code
 # feature:auth:end
 
-# feature:uploads:begin
-# Signed download links — the key ring that signs each `/uploads/file` link, comma-joined lowercase hex
-# secrets, newest first, each >= 64 chars. Rotation is prepending a secret; a link lives 15 minutes, so
-# drop the old one 15 minutes after the deploy that demoted it, or at once if it leaked.
+# feature:showcase:begin
+# Showcase signed links — the key ring that signs each R2 objects download link, comma-joined lowercase
+# hex secrets, newest first, each >= 64 chars. Rotation is prepending a secret; a link lives 15 minutes,
+# so drop the old one 15 minutes after the deploy that demoted it, or at once if it leaked.
 # Generate with: openssl rand -hex 32
 # forge:ring
-SIGNED_URL_KEY_RING=your-64-char-hex-signed-url-secret
-# feature:uploads:end
+SHOWCASE_SIGNED_URL_KEY_RING=your-64-char-hex-signed-url-secret
+
+# Showcase webhook signing — the Standard Webhooks secret the signing page signs and verifies its sample
+# webhook with: "whsec_" then base64 of at least 32 random bytes.
+# Generate with: echo "whsec_$(openssl rand -base64 32)"
+SHOWCASE_WEBHOOK_SECRET=whsec_your-base64-32-byte-webhook-secret
+# feature:showcase:end

@@ -1,14 +1,9 @@
 import { Field, Heading, Note, Table, Text } from "@y-core/forge/render/pdf";
+import type { PdfAttachment } from "@y-core/forge/render/pdf";
 
+import { formatEuro } from "../model/invoice";
 import type { InvoiceSummary } from "../model/types";
 import type { InvoicePdf } from "./types";
-
-function formatEuro(cents: number): string {
-  const whole = Math.floor(cents / 100)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `€${whole}.${(cents % 100).toString().padStart(2, "0")}`;
-}
 
 /** The showcase invoice as a PDF document, with the base-14 options it is rendered and audited under. @public */
 export function invoicePdf(summary: InvoiceSummary): InvoicePdf {
@@ -41,4 +36,10 @@ export function invoicePdf(summary: InvoiceSummary): InvoicePdf {
     },
     options: { metadata: "standard", info: { title }, lang: "en-GB", maxPages: 1 },
   };
+}
+
+/** The showcase invoice as a PDF carrying one data file as an attachment. @public */
+export function attachedInvoicePdf(summary: InvoiceSummary, data: PdfAttachment): InvoicePdf {
+  const { document, options } = invoicePdf(summary);
+  return { document, options: { ...options, attachments: [data] } };
 }

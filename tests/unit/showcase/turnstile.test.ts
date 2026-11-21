@@ -1,12 +1,26 @@
 import { describe, expect, it } from "bun:test";
 
-import { loadTurnstileOptions, TURNSTILE_DEMO_DEFAULTS, TURNSTILE_TEST_KEYS } from "../../../src/showcase/model/turnstile";
+import { TURNSTILE_TEST_KEYS as CLOUDFLARE_TEST_KEYS } from "@y-core/forge/testing/form";
+
+import { loadTurnstileOptions, TURNSTILE_TEST_KEYS } from "../../../src/showcase/model/turnstile";
 
 const params = (query: string) => new URLSearchParams(query);
 
+const UNSET = {
+  key: "pass",
+  size: "normal",
+  load: "eager",
+  challenge: "render",
+  appearance: "always",
+  action: "",
+  cData: "",
+  language: "auto",
+  tabindex: null,
+};
+
 describe("loadTurnstileOptions", () => {
   it("defaults every option when the query string says nothing", () => {
-    expect(loadTurnstileOptions(params(""))).toEqual(TURNSTILE_DEMO_DEFAULTS);
+    expect(loadTurnstileOptions(params(""))).toEqual(UNSET);
   });
 
   it("reads every option the panel can set", () => {
@@ -28,9 +42,7 @@ describe("loadTurnstileOptions", () => {
   });
 
   it("falls back to the default for a value no control could produce", () => {
-    expect(loadTurnstileOptions(params("key=hostile&size=huge&load=later&challenge=maybe&appearance=never&language=xx"))).toEqual(
-      TURNSTILE_DEMO_DEFAULTS,
-    );
+    expect(loadTurnstileOptions(params("key=hostile&size=huge&load=later&challenge=maybe&appearance=never&language=xx"))).toEqual(UNSET);
   });
 
   it("drops an action outside Cloudflare's charset rather than forwarding it", () => {
@@ -56,10 +68,10 @@ describe("loadTurnstileOptions", () => {
 describe("TURNSTILE_TEST_KEYS", () => {
   it("offers only keys Cloudflare publishes as test keys", () => {
     expect(TURNSTILE_TEST_KEYS.map((key) => key.siteKey)).toEqual([
-      "1x00000000000000000000AA",
-      "2x00000000000000000000AB",
-      "3x00000000000000000000FF",
-      "1x00000000000000000000BB",
+      CLOUDFLARE_TEST_KEYS.site.pass,
+      CLOUDFLARE_TEST_KEYS.site.block,
+      CLOUDFLARE_TEST_KEYS.site.interactive,
+      CLOUDFLARE_TEST_KEYS.site.invisible,
     ]);
   });
 });

@@ -81,7 +81,7 @@ test("releasing the Style markdown toggle shows the CodeMirror editor's raw mark
   await page.goto("/showcase/markdown");
   await page.locator("#markdown-editor").scrollIntoViewIfNeeded();
   const styled = page.getByLabel("Style markdown");
-  const toggle = page.locator("#markdown-editor [data-slot='toggle']");
+  const toggle = page.locator("#markdown-editor [data-slot='toggle']", { hasText: "Style markdown" });
   await expect(styled).toBeEnabled();
   await expect(styled).toBeChecked();
   await toggle.click();

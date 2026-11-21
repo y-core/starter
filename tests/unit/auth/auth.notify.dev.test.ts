@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import type { AuthMessage } from "@y-core/forge/auth";
+import { captureLogs, quietChannel } from "@y-core/forge/testing";
 
 import { createRevealingConsoleNotifier } from "../../../src/auth/services/auth.notify.dev";
 
@@ -18,22 +19,10 @@ const SECURITY_EVENT: AuthMessage = {
   notice: { type: "factor-added", factorKind: "totp-app", at: 1_800_000_000_000 },
 };
 
-let captured: string[] = [];
-let originalLog: typeof console.log;
-
-beforeEach(() => {
-  captured = [];
-  originalLog = console.log;
-  console.log = (...args: unknown[]) => captured.push(args.map((arg) => JSON.stringify(arg) ?? String(arg)).join(" "));
-});
-
-afterEach(() => {
-  console.log = originalLog;
-});
-
 async function written(message: AuthMessage): Promise<string> {
-  await createRevealingConsoleNotifier().send(message, new AbortController().signal);
-  return captured.join("\n");
+  const capture = captureLogs();
+  await createRevealingConsoleNotifier([capture.channel]).send(message, new AbortController().signal);
+  return JSON.stringify(capture.records);
 }
 
 describe("createRevealingConsoleNotifier — the development entry's notifier", () => {
@@ -58,7 +47,7 @@ describe("createRevealingConsoleNotifier — the development entry's notifier", 
   });
 
   it("reports success", async () => {
-    const result = await createRevealingConsoleNotifier().send(OTP, new AbortController().signal);
+    const result = await createRevealingConsoleNotifier([quietChannel()]).send(OTP, new AbortController().signal);
 
     expect(result.ok).toBe(true);
   });

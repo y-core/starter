@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 /** The showcase pages as a visitor loads them, driven through the scopes `src/client/main.ts` bundles. */
 

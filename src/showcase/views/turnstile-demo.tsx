@@ -8,10 +8,10 @@ import { formSubmit, SWAP } from "@y-core/forge/render/htmx";
 import type { FC } from "@y-core/forge/render/jsx";
 import { Alert, Button, Form, FormField, Input, Select, Turnstile } from "@y-core/forge/ui/core";
 
+import { SHOWCASE_PATHS } from "../model/paths";
 import { CHALLENGES, LANGUAGES, LOADS, SIZES, TURNSTILE_APPEARANCES, TURNSTILE_PASS_KEY, TURNSTILE_TEST_KEYS } from "../model/turnstile";
 import type { TurnstileDemoOptions, TurnstileVerdict } from "../model/types";
-import { showcaseRouteMap } from "../routes";
-import { CatalogPanel, CatalogRow } from "./components";
+import { CatalogPanel, CatalogRow } from "./catalog";
 
 /** Where the verdict fragment lands, so the form and the action never drift. @public */
 export const SHOW_TURNSTILE_VERDICT_ID = "show-turnstile-verdict";
@@ -55,7 +55,7 @@ const options = <T extends string>(values: readonly T[], selected: T) =>
 
 /** The option panel: a plain GET form, so the whole configuration is the URL. */
 const OptionsForm: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
-  <Form method='get' action={showcaseRouteMap.turnstile.href()} class='grid gap-4 sm:grid-cols-2'>
+  <Form method='get' action={SHOWCASE_PATHS.turnstile} class='grid gap-4 sm:grid-cols-2'>
     <FormField class={OPTION_FIELD}>
       <FormField.Label name='key'>Test sitekey</FormField.Label>
       <Select name='key' icon={CoreIcon} field={{ name: "key" }}>
@@ -102,19 +102,20 @@ const OptionsForm: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
         Render widget
       </Button>
       <Button tone='neutral' appearance='outline' asChild>
-        <a href={showcaseRouteMap.turnstile.href()}>Reset</a>
+        <a href={SHOWCASE_PATHS.turnstile}>Reset</a>
       </Button>
     </div>
   </Form>
 );
 
 /** The configured widget, in the form it is meant to live in. */
-const PlaygroundWidget: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
+const PlaygroundWidget: FC<{ data: TurnstileDemoOptions; csrfToken?: string | undefined }> = ({ data, csrfToken }) => (
   <Form
-    action={showcaseRouteMap.api.turnstileVerify.href()}
+    action={SHOWCASE_PATHS.api.turnstileVerify}
     method='post'
+    csrfToken={csrfToken}
     class='w-full max-w-sm space-y-3'
-    {...formSubmit({ post: showcaseRouteMap.api.turnstileVerify.href(), target: `#${SHOW_TURNSTILE_VERDICT_ID}`, swap: SWAP.innerHtml })}>
+    {...formSubmit({ post: SHOWCASE_PATHS.api.turnstileVerify, target: `#${SHOW_TURNSTILE_VERDICT_ID}`, swap: SWAP.innerHtml })}>
     <FormField>
       <FormField.Label name='email'>Email</FormField.Label>
       <Input type='email' name='email' placeholder='you@example.com' field={{ name: "email" }} />
@@ -134,7 +135,7 @@ const PlaygroundWidget: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
   </Form>
 );
 
-const PlaygroundSection: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
+const PlaygroundSection: FC<{ data: TurnstileDemoOptions; csrfToken?: string | undefined }> = ({ data, csrfToken }) => (
   // Not `turnstile`: the DOM publishes every `id` on `window`, and Cloudflare's `api.js` reads
   // `window.turnstile`'s truthiness to decide it has already loaded.
   <CatalogPanel
@@ -144,7 +145,7 @@ const PlaygroundSection: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
     <div class='grid gap-6 lg:grid-cols-2'>
       <OptionsForm data={data} />
       <div class='space-y-4'>
-        <PlaygroundWidget data={data} />
+        <PlaygroundWidget data={data} csrfToken={csrfToken} />
         <pre class='overflow-x-auto rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground'>
           <code>{turnstileSnippet(data)}</code>
         </pre>
@@ -289,15 +290,15 @@ const VerifySection: FC = () => (
     </pre>
     <p class='mt-3 text-sm text-muted-foreground'>
       A real route answers every refusal the same way, so a bot cannot read the guard off the response. This one names it, because the point of the
-      page is to show which guard spoke. The endpoint is <code class='font-mono text-xs'>{showcaseRouteMap.api.turnstileVerify.href()}</code>.
+      page is to show which guard spoke. The endpoint is <code class='font-mono text-xs'>{SHOWCASE_PATHS.api.turnstileVerify}</code>.
     </p>
   </CatalogPanel>
 );
 
 /** The whole Turnstile page body. @public */
-export const TurnstileDemos: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
+export const TurnstileDemos: FC<{ data: TurnstileDemoOptions; csrfToken?: string | undefined }> = ({ data, csrfToken }) => (
   <div class='space-y-10'>
-    <PlaygroundSection data={data} />
+    <PlaygroundSection data={data} csrfToken={csrfToken} />
     <VariantsSection />
     <ResilienceSection />
     <VerifySection />

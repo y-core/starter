@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { render } from "@y-core/forge/testing";
+import { attrOf, attrValuesOf, elementOf, elementsOf, innerOf, render, tagOf, tagsOf } from "@y-core/forge/testing";
 
 import { CollectionSurface, CompositionsSection, FeedbackSurface, SettingsSurface } from "../../../src/showcase/views/compositions";
 
@@ -16,17 +16,8 @@ const SKELETON_ROW = [
   '<div data-slot="skeleton" aria-hidden="true" class="rounded-field bg-muted motion-safe:animate-pulse h-4 w-1/2">',
 ];
 
-const attrsOf = (html: string, tag: string, attr: string) =>
-  [...html.matchAll(new RegExp(`<${tag}\\b[^>]*\\b${attr}="([^"]*)"`, "g"))].map(([, value]) => value);
-
-const openTagWithId = (html: string, id: string) => new RegExp(`<[a-z]+\\b[^>]*\\bid="${id}"[^>]*>`).exec(html)?.[0] ?? "";
-
-const openTagsOfSlot = (html: string, slot: string) => [...html.matchAll(new RegExp(`<[a-z]+ data-slot="${slot}"[^>]*>`, "g"))].map(([tag]) => tag);
-
-const textsOf = (html: string, tag: string) =>
-  [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>[^]*?([^<>]*)</${tag}>`, "g"))].map(([, text]) => text);
-
-const slotText = (html: string, slot: string) => new RegExp(`data-slot="${slot}"[^>]*>([^<>]*)</`).exec(html)?.[1] ?? "";
+/** Each element's closing text run — a label's or a button's name after any icon or control it wraps. */
+const textsOf = (html: string, tag: string) => elementsOf(html, tag).map((element) => innerOf(element).replace(/^[^]*>/, ""));
 
 const cardOf = (html: string, title: string) =>
   html.split('<div data-slot="card" ').find((chunk) => new RegExp(`<div data-slot="card-title"[^>]*>${title}</div>`).test(chunk)) ?? "";
@@ -37,7 +28,12 @@ const pinnedRows = (html: string) =>
 describe("CompositionsSection", () => {
   it("renders the band anchor the table of contents links to", async () => {
     const out = await render(<CompositionsSection />);
-    expect(attrsOf(out, "section", "id")).toEqual(["compositions", "composition-collection", "composition-form", "composition-feedback"]);
+    expect(elementsOf(out, "section").map((section) => attrOf(section, "id"))).toEqual([
+      "compositions",
+      "composition-collection",
+      "composition-form",
+      "composition-feedback",
+    ]);
   });
 });
 
@@ -61,8 +57,8 @@ describe("CollectionSurface", () => {
 
   it("shows the loading state as a skeleton in the row shape, never a spinner", async () => {
     const out = await render(<CollectionSurface />);
-    expect(openTagsOfSlot(out, "skeleton")).toEqual([...Array(5)].flatMap(() => SKELETON_ROW));
-    expect(openTagsOfSlot(out, "spinner")).toEqual([]);
+    expect(tagsOf(out, 'data-slot="skeleton"')).toEqual([...Array(5)].flatMap(() => SKELETON_ROW));
+    expect(tagsOf(out, 'data-slot="spinner"')).toEqual([]);
   });
 
   it("names the failure in a destructive Alert and offers the way out", async () => {
@@ -85,18 +81,18 @@ describe("SettingsSurface", () => {
 
   it("wires each validated control through FormField rather than by hand", async () => {
     const out = await render(<SettingsSurface />);
-    expect(attrsOf(out, "label", "for")).toEqual(["field-rows-per-page", "field-row-height"]);
-    expect(openTagWithId(out, "field-rows-per-page")).toBe(
+    expect(attrValuesOf(out, "for")).toEqual(["field-rows-per-page", "field-row-height"]);
+    expect(tagOf(out, 'id="field-rows-per-page"')).toBe(
       '<select data-slot="select" data-size="md" class="state-busy state-invalid field-chrome appearance-none pe-10 focus-ring h-control-md text-sm" name="rows-per-page" id="field-rows-per-page" aria-describedby="field-rows-per-page-description">',
     );
-    expect(openTagWithId(out, "field-row-height")).toBe(
+    expect(tagOf(out, 'id="field-row-height"')).toBe(
       '<input data-slot="slider" type="range" data-size="md" class="state-disabled state-busy state-invalid w-full appearance-none rounded-full bg-transparent focus-ring cursor-pointer h-control-md text-sm max-w-xs" data-on-input="sync" name="row-height" min="32" max="64" step="4" value="40" id="field-row-height">',
     );
   });
 
   it("names the unvalidated settings row from the control itself", async () => {
     const out = await render(<SettingsSurface />);
-    expect(openTagsOfSlot(out, "switch")).toEqual([
+    expect(tagsOf(out, 'data-slot="switch"')).toEqual([
       '<label data-slot="switch" data-orientation="horizontal" data-label-position="after" data-size="md" class="group/switch state-busy inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid">',
     ]);
     expect(textsOf(out, "label")).toEqual(["Rows per page", "Row height", "Show subpath"]);
@@ -106,21 +102,21 @@ describe("SettingsSurface", () => {
 describe("FeedbackSurface", () => {
   it("puts Alert and Toast side by side with the line that decides between them", async () => {
     const pair = cardOf(await render(<FeedbackSurface />), "Alert or Toast");
-    expect(openTagsOfSlot(pair, "alert")).toEqual([
+    expect(tagsOf(pair, 'data-slot="alert"')).toEqual([
       '<div data-slot="alert" data-tone="warning" data-appearance="soft" class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-warning)] [--tone-fg:var(--color-warning-foreground)] [--tone-text:var(--color-warning-text)] [--tone-soft:var(--color-status-warning-subtle)] [--tone-soft-fg:var(--color-status-warning-subtle-foreground)] [--tone-soft-border:var(--color-status-warning-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]">',
     ]);
-    expect(openTagsOfSlot(pair, "toast")).toEqual([
+    expect(tagsOf(pair, 'data-slot="toast"')).toEqual([
       '<div data-slot="toast" data-tone="success" data-appearance="soft" class="pointer-events-auto relative flex w-full items-start gap-3 rounded-box border-field py-4 ps-4 pe-4 shadow-lg [--tone:var(--color-success)] [--tone-fg:var(--color-success-foreground)] [--tone-text:var(--color-success-text)] [--tone-soft:var(--color-status-success-subtle)] [--tone-soft-fg:var(--color-status-success-subtle-foreground)] [--tone-soft-border:var(--color-status-success-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]">',
     ]);
-    expect(slotText(pair, "card-description")).toBe(
+    expect(innerOf(elementOf(pair, "div", 'data-slot="card-description"'))).toBe(
       "The condition on the left is still true until someone dismisses it, so it stays. The one on the right already happened, so it announces itself and clears.",
     );
   });
 
   it("scopes the Spinner to the control in flight and the Skeleton to the known shape", async () => {
     const busy = cardOf(await render(<FeedbackSurface />), "Spinner or Skeleton");
-    expect(openTagsOfSlot(busy, "spinner")).toEqual(['<span data-slot="spinner" class="inline-flex items-center justify-center">']);
-    expect(openTagsOfSlot(busy, "skeleton")).toEqual([
+    expect(tagsOf(busy, 'data-slot="spinner"')).toEqual(['<span data-slot="spinner" class="inline-flex items-center justify-center">']);
+    expect(tagsOf(busy, 'data-slot="skeleton"')).toEqual([
       '<div data-slot="skeleton" aria-hidden="true" class="rounded-field bg-muted motion-safe:animate-pulse h-4 w-3/4">',
       '<div data-slot="skeleton" aria-hidden="true" class="rounded-field bg-muted motion-safe:animate-pulse h-4 w-full">',
     ]);

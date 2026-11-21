@@ -15,3 +15,15 @@ export interface InvoicePdf {
   document: PdfDocument;
   options: PdfRendererOptions;
 }
+
+/** The report and the renderer options it is audited and rendered with. @public */
+export interface ReportPdf {
+  document: PdfDocument;
+  options: PdfRendererOptions;
+}
+
+/** The agreement and the renderer options it is audited and rendered with. @public */
+export interface AgreementPdf {
+  document: PdfDocument;
+  options: PdfRendererOptions;
+}

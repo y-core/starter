@@ -1,6 +1,8 @@
 .DS_Store
 
-.codex
+# Personal Codex configuration; the example beside it is synced from warden and committed.
+.codex/*
+!.codex/config.toml.example
 .claude/scheduled_tasks.lock
 
 .dev.vars
@@ -42,7 +44,6 @@ tmp/
 .claude/launch.json
 .claude/routines
 .claude/scheduled_tasks.json
-.claude/settings.json
 # Local skills stay untracked, but warden's synced ones are tracked exactly as `.claude/agents/` is:
 # the drift step fails on a missing file, so an ignored sync target is a red gate on a fresh clone.
 # `/*` rather than the bare directory, because git does not reconsider a negation inside an
@@ -52,3 +53,5 @@ tmp/
 !.claude/skills/handoff/
 !.claude/skills/review-handoff/
 .claude/workflows
+# Personal Claude Code approvals and choices — team policy is the synced .claude/settings.json.
+.claude/settings.local.json

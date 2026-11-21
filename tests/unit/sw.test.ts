@@ -1,52 +1,70 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { assets } from "@assets";
-
-import { createFakeScope, type FakeScope, SpecRequest } from "./service-worker.fixture";
+import type { ExtendableEventLike, ServiceWorkerScope } from "@y-core/forge/assets/client";
+import { fakeCacheStorage } from "@y-core/forge/testing";
 
 const ORIGIN = "https://app.example.com";
 const BUILT_WORKER = new URL("../../public/sw.js", import.meta.url).href;
 
-const NativeRequest = globalThis.Request;
 const NativeSelf = globalThis.self;
 
-async function installBuiltWorker(): Promise<FakeScope> {
-  const scope = createFakeScope(ORIGIN, async () => new Response("from the network"));
-  Object.assign(globalThis, { self: scope.scope });
-  await import(BUILT_WORKER);
-  await scope.install();
-  return scope;
+const caches = fakeCacheStorage({ baseUrl: ORIGIN, fetch: async (request) => new Response(request.url) });
+
+const lifecycle = new Map<string, ((event: ExtendableEventLike) => void)[]>();
+
+/** Dispatches `type` to every listener the built worker added for it and awaits what they extended. */
+async function dispatchLifecycle(type: "install" | "activate"): Promise<void> {
+  const waited: Promise<unknown>[] = [];
+  for (const listener of lifecycle.get(type) ?? []) listener({ waitUntil: (promise) => waited.push(promise) });
+  if (waited.length === 0) throw new Error(`the built worker extended no ${type}`);
+  await Promise.all(waited);
 }
 
-let scope: FakeScope;
+/** Imports the built worker against a scope at `ORIGIN` and runs its install handler to completion. */
+async function installBuiltWorker(): Promise<void> {
+  const scope: ServiceWorkerScope = {
+    caches,
+    clients: { claim: async () => {} },
+    registration: { scope: `${ORIGIN}/` },
+    location: { href: `${ORIGIN}/sw.js` },
+    fetch: async () => new Response("from the network"),
+    addEventListener(type: string, listener: (event: never) => void) {
+      lifecycle.set(type, [...(lifecycle.get(type) ?? []), listener as (event: ExtendableEventLike) => void]);
+    },
+  };
+  Object.assign(globalThis, { self: scope });
+  await import(BUILT_WORKER);
+  await dispatchLifecycle("install");
+}
 
-beforeAll(async () => {
-  globalThis.Request = SpecRequest;
-  scope = await installBuiltWorker();
-});
+beforeAll(installBuiltWorker);
 
 afterAll(() => {
-  globalThis.Request = NativeRequest;
   Object.assign(globalThis, { self: NativeSelf });
 });
 
 describe("the built public/sw.js", () => {
-  it("precaches the stylesheet, the main bundle and the sprite sheet the manifest maps", async () => {
-    const [name] = scope.caches.opened;
-    const [urls] = scope.caches.cache(name ?? "").addedAll;
-    expect(urls).toContain(assets.path("css/main.css"));
-    expect(urls).toContain(assets.path("js/main.js"));
-    expect(urls).toContain(assets.path("svg/sprite.svg"));
+  it("installs one cache, named after the build's SHA-256 digest of what it deploys", async () => {
+    const names = await caches.keys();
+    expect(names).toHaveLength(1);
+    expect(names[0]).toMatch(/ [0-9a-f]{64}$/);
   });
 
-  it("adds the offline page as a credential-free request at the scope's origin", async () => {
-    const [name] = scope.caches.opened;
-    const added = scope.caches.cache(name ?? "").added;
-    expect(added.map((request) => [request.url, request.credentials])).toEqual([["https://app.example.com/offline", "omit"]]);
+  it("precaches the stylesheet, the main bundle, the sprite sheet the manifest maps, and the offline page", async () => {
+    const [name] = await caches.keys();
+    const cache = await caches.open(name ?? "");
+    for (const path of [assets.path("css/main.css"), assets.path("js/main.js"), assets.path("svg/sprite.svg"), "/offline"]) {
+      expect(await cache.match(`${ORIGIN}${path}`)).toBeDefined();
+    }
   });
 
-  it("names its cache after a non-empty build version", async () => {
-    expect(scope.caches.opened).toHaveLength(1);
-    expect(scope.caches.opened[0]).not.toBe("");
+  it("deletes the previous worker's bare-digest cache on activate and keeps the forge-precache caches", async () => {
+    const [installed] = await caches.keys();
+    const otherScope = `forge-precache ${ORIGIN}/admin/ v1`;
+    await caches.open("0123456789abcdef0123456789abcdef");
+    await caches.open(otherScope);
+    await dispatchLifecycle("activate");
+    expect((await caches.keys()).toSorted()).toEqual([installed ?? "", otherScope].toSorted());
   });
 });

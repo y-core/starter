@@ -7,14 +7,14 @@ import { securityHeaders } from "../../../src/app/config";
 import type { AppEnv } from "../../../src/app/types";
 import { rateLimitPolicy } from "../../../src/rate-limit/mod";
 import { createWorker } from "../../../src/worker";
-import { CONFIG_ENV } from "../../env";
-import { createTestBindings } from "../bindings";
+import { quietChannels } from "../app";
+import { createMinimumEnv } from "../bindings";
 
 const probeRouteMap = route({ probe: get("/fixture/rate-limit") });
 
 /** A fresh app carrying one fixture route behind the shared policy, so the limiter is judged apart from any slice that uses it. */
 function createProbeApp() {
-  const probed = createWorker(securityHeaders);
+  const probed = createWorker(securityHeaders, quietChannels);
   probed.map(
     probeRouteMap,
     createController(probeRouteMap, {
@@ -27,7 +27,7 @@ function createProbeApp() {
 const CALLER_IP = "203.0.113.1";
 
 function limiterEnv(limiter?: unknown): AppEnv {
-  const env: Record<string, unknown> = { SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() };
+  const env: Record<string, unknown> = { ...createMinimumEnv() };
   if (limiter !== undefined) env.RATE_LIMITER = limiter;
   return env as unknown as AppEnv;
 }
@@ -74,7 +74,7 @@ describe("the shared rate-limit policy on the production entry", () => {
     const res = await probe(app, limiterEnv(admitting(keys)), {});
 
     expect(res.status).toBe(503);
-    expect(await res.text()).toBe("Service unavailable");
+    expect(await res.text()).toBe("Service Unavailable");
     expect(keys).toEqual([]);
   });
 
@@ -82,7 +82,7 @@ describe("the shared rate-limit policy on the production entry", () => {
     const res = await probe(app, limiterEnv());
 
     expect(res.status).toBe(503);
-    expect(await res.text()).toBe("Service unavailable");
+    expect(await res.text()).toBe("Service Unavailable");
   });
 
   it("refuses to serve when the RATE_LIMITER binding is present but malformed", async () => {

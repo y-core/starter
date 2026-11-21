@@ -1,6 +1,7 @@
 /** The contrast exemptions `validate-contrast` measures this app's palette against. */
 
-import { ACCEPTED_CONTRAST, type AcceptedContrastRow } from "@y-core/forge/ui/contracts/theme";
+import { ACCEPTED_CONTRAST } from "@y-core/forge/ui/contracts/theme";
+import type { AcceptedContrastRow } from "@y-core/forge/ui/contracts/theme";
 
 // Re-derived with forge's own `contrastRatio` over each step's resolved sRGB, in both modes, against
 // every surface `--border` is drawn on — the figures below are measured, never carried over.

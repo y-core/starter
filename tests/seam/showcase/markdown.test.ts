@@ -1,18 +1,15 @@
 import { describe, expect, it } from "bun:test";
 
-import { elementOf, fakeD1, tagOf } from "@y-core/forge/testing";
+import { attrsOf, elementOf, tagOf } from "@y-core/forge/testing";
 import { FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/testing/form";
 
 import type { AppEnv } from "../../../src/app/types";
-import { app } from "../../../src/worker";
-import { CONFIG_ENV } from "../../env";
+import { app } from "../app";
+import { createShowcaseEnv, limiterAnswering } from "./env";
 
-const MINIMUM_ENV = {
-  ASSETS: { fetch: async () => new Response("", { status: 200 }) },
-  SITE_ORIGIN: "https://example.com",
-  ...CONFIG_ENV,
-  DB: fakeD1(),
-} as unknown as AppEnv;
+const MINIMUM_ENV = createShowcaseEnv();
+
+const CALLER = { "CF-Connecting-IP": "203.0.113.1" };
 
 const PAGE_URL = "https://example.com/showcase/markdown";
 const PREVIEW_URL = "https://example.com/showcase/markdown/preview";
@@ -23,7 +20,7 @@ const NOINDEX = '<meta name="robots" content="noindex">';
 const URLENCODED = { "Content-Type": "application/x-www-form-urlencoded" };
 
 const postTo = (url: string, body: BodyInit, headers: Record<string, string> = {}) =>
-  app.request(url, { method: "POST", body, headers: { "Sec-Fetch-Site": "same-origin", ...headers } }, MINIMUM_ENV);
+  app.request(url, { method: "POST", body, headers: { "Sec-Fetch-Site": "same-origin", ...CALLER, ...headers } }, MINIMUM_ENV);
 
 const post = (body: BodyInit, headers: Record<string, string> = {}) => postTo(PREVIEW_URL, body, headers);
 
@@ -37,11 +34,18 @@ const form = (fields: Record<string, string | readonly string[]>) => {
 
 const answer = async (res: Response) => ({ status: res.status, body: await res.text() });
 
-const dangerBox = (inner: string) =>
-  `<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground">${inner}</div>`;
+const TOO_LARGE = "The submitted form is too large. Please reduce its size and try again.";
+
+/** Forge's danger banner, marked with the lead `announced` that its client runtime speaks. */
+const dangerBox = (announced: string, inner: string) =>
+  `<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="${announced}">${inner}</div>`;
 
 /** The whole refusal body forge's pipeline renders for a declined submission: one `<li>` naming the failing field and nothing else. */
-const refusal = (field: string) => dangerBox(`<p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5"><li>${field}</li></ul>`);
+const refusal = (field: string) =>
+  dangerBox(
+    "Please correct the following fields.",
+    `<p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5"><li>${field}</li></ul>`,
+  );
 
 const pagePreview = async () => elementOf(await (await app.request(PAGE_URL, {}, MINIMUM_ENV)).text(), "div", 'id="show-markdown-preview"');
 
@@ -53,7 +57,7 @@ describe("the markdown page", () => {
     expect(res.status).toBe(200);
     expect(elementOf(text, "title")).toBe("<title>Markdown — Forge Studio</title>");
     expect(elementOf(text, "meta", 'name="robots"')).toBe(NOINDEX);
-    expect(tagOf(text, 'id="primary-nav"')).not.toBe("");
+    expect(attrsOf(text, 'id="primary-nav"')).toEqual({ "data-slot": "navbar", id: "primary-nav", "data-navbar-drawer": "", "data-side": "top" });
   });
 
   it("opens the preview on the sample rendered, with a titled note callout", async () => {
@@ -158,10 +162,7 @@ describe("the markdown preview action", () => {
 
   it("refuses a body over the form cap with 413", async () => {
     const res = await post(`source=${"a".repeat(FORM_MAX_BYTES_DEFAULT)}`, URLENCODED);
-    expect(await answer(res)).toEqual({
-      status: 413,
-      body: dangerBox("<p>The submitted form is too large. Please reduce its size and try again.</p>"),
-    });
+    expect(await answer(res)).toEqual({ status: 413, body: dangerBox(TOO_LARGE, `<p>${TOO_LARGE}</p>`) });
   });
 });
 
@@ -182,8 +183,60 @@ describe("the markdown preview action's guards", () => {
   });
 
   it("refuses a post carrying no Fetch Metadata with 403, failing closed", async () => {
-    const res = await app.request(PREVIEW_URL, { method: "POST", body: form({ source: "a" }) }, MINIMUM_ENV);
+    const res = await app.request(PREVIEW_URL, { method: "POST", body: form({ source: "a" }), headers: CALLER }, MINIMUM_ENV);
     expect(await answer(res)).toEqual({ status: 403, body: "Forbidden" });
+  });
+
+  it("answers 503 to a post carrying no CF-Connecting-IP, since the limiter has no caller to key on", async () => {
+    const res = await app.request(
+      PREVIEW_URL,
+      { method: "POST", body: form({ source: "a" }), headers: { "Sec-Fetch-Site": "same-origin" } },
+      MINIMUM_ENV,
+    );
+    expect(await answer(res)).toEqual({ status: 503, body: "Service Unavailable" });
+  });
+
+  it("refuses a post the limiter has no budget for with 429", async () => {
+    const env = { ...MINIMUM_ENV, SHOWCASE_RATE_LIMITER: limiterAnswering(false) } as unknown as AppEnv;
+    const res = await app.request(
+      PREVIEW_URL,
+      { method: "POST", body: form({ source: "a" }), headers: { "Sec-Fetch-Site": "same-origin", ...CALLER } },
+      env,
+    );
+    expect(res.status).toBe(429);
+  });
+
+  it("spends the showcase limiter under <ip>:<route pattern>, never the shared one contact and auth spend", async () => {
+    const showcaseKeys: string[] = [];
+    const sharedKeys: string[] = [];
+    const record = (keys: string[]) => ({ limit: async ({ key }: { key: string }) => (keys.push(key), { success: true }) });
+    const env = { ...MINIMUM_ENV, SHOWCASE_RATE_LIMITER: record(showcaseKeys), RATE_LIMITER: record(sharedKeys) } as unknown as AppEnv;
+
+    const res = await app.request(
+      PREVIEW_URL,
+      { method: "POST", body: form({ source: "a" }), headers: { "Sec-Fetch-Site": "same-origin", ...CALLER } },
+      env,
+    );
+
+    expect([res.status, showcaseKeys, sharedKeys]).toEqual([200, ["203.0.113.1:/showcase/markdown/preview"], []]);
+  });
+
+  it("answers 503 when SHOWCASE_RATE_LIMITER is absent, though the shared RATE_LIMITER is bound", async () => {
+    const { SHOWCASE_RATE_LIMITER: _absent, ...rest } = MINIMUM_ENV as unknown as Record<string, unknown>;
+    const env = { ...rest, RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;
+
+    const res = await app.request(
+      PREVIEW_URL,
+      { method: "POST", body: form({ source: "a" }), headers: { "Sec-Fetch-Site": "same-origin", ...CALLER } },
+      env,
+    );
+
+    expect(await answer(res)).toEqual({ status: 503, body: "Service Unavailable" });
+  });
+
+  it("renders a post carrying no CSRF token, since a preview changes no state", async () => {
+    const res = await post(form({ source: "a" }));
+    expect(await answer(res)).toEqual({ status: 200, body: "<p>a</p>" });
   });
 });
 
@@ -234,10 +287,7 @@ describe("the markdown task action", () => {
 
   it("refuses a body over the form cap with 413", async () => {
     const res = await postTasks(`source=${"a".repeat(FORM_MAX_BYTES_DEFAULT)}`, URLENCODED);
-    expect(await answer(res)).toEqual({
-      status: 413,
-      body: dangerBox("<p>The submitted form is too large. Please reduce its size and try again.</p>"),
-    });
+    expect(await answer(res)).toEqual({ status: 413, body: dangerBox(TOO_LARGE, `<p>${TOO_LARGE}</p>`) });
   });
 });
 
@@ -258,7 +308,21 @@ describe("the markdown task action's guards", () => {
   });
 
   it("refuses a post carrying no Fetch Metadata with 403, failing closed", async () => {
-    const res = await app.request(TASKS_URL, { method: "POST", body: form({ source: "a" }) }, MINIMUM_ENV);
+    const res = await app.request(TASKS_URL, { method: "POST", body: form({ source: "a" }), headers: CALLER }, MINIMUM_ENV);
     expect(await answer(res)).toEqual({ status: 403, body: "Forbidden" });
+  });
+
+  it("answers 503 to a post carrying no CF-Connecting-IP, since the limiter has no caller to key on", async () => {
+    const res = await app.request(
+      TASKS_URL,
+      { method: "POST", body: form({ source: "a" }), headers: { "Sec-Fetch-Site": "same-origin" } },
+      MINIMUM_ENV,
+    );
+    expect(await answer(res)).toEqual({ status: 503, body: "Service Unavailable" });
+  });
+
+  it("answers a post carrying no CSRF token, since ticking a box stores nothing", async () => {
+    const res = await postTasks(form({ source: "- [ ] a", task: "1" }));
+    expect([res.status, tagOf(await res.text(), 'name="source"')]).toEqual([200, '<input type="hidden" name="source" value="- [x] a">']);
   });
 });

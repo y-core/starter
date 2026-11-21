@@ -6,17 +6,25 @@ export default defineFeatures({
   features: {
     // feature:showcase:begin
     showcase: {
-      directories: ["src/showcase/", "tests/unit/showcase/", "tests/seam/showcase/", "tests/browser/showcase/"],
+      directories: ["src/showcase/", "tests/unit/showcase/", "tests/seam/showcase/", "tests/browser/showcase/", "tests/workerd/showcase/"],
       seams: [
         "src/worker.ts",
+        "src/app/config.ts",
         "src/client/main.ts",
+        "config/assets.config.ts",
+        "config/db.config.ts",
+        "config/db.schema.sql",
         "config/site.config.ts",
         "config/steps.config.ts",
+        "wrangler.jsonc",
         ".oxlintrc.json",
-        "tests/unit/config/site.test.ts",
+        ".dev.vars.example",
+        "tests/env.ts",
+        "tests/unit/site.config.test.ts",
+        "tests/seam/layout.test.ts",
         "CLAUDE.md",
       ],
-      requires: ["turnstile"],
+      requires: ["turnstile", "db"],
     },
     // feature:showcase:end
     // feature:contact:begin
@@ -28,7 +36,7 @@ export default defineFeatures({
         "config/assets.config.ts",
         "config/site.config.ts",
         "config/steps.config.ts",
-        "tests/unit/config/site.test.ts",
+        "tests/unit/site.config.test.ts",
         "CLAUDE.md",
       ],
       requires: ["email", "turnstile", "rate-limit"],
@@ -61,8 +69,8 @@ export default defineFeatures({
         "wrangler.jsonc",
         ".dev.vars.example",
         "tests/env.ts",
-        "tests/unit/config/site.test.ts",
-        "tests/unit/app/relax.dev.test.ts",
+        "tests/unit/site.config.test.ts",
+        "tests/unit/relax.dev.test.ts",
         "tests/workerd/dev.workerd.ts",
         "README.md",
         "CLAUDE.md",
@@ -74,19 +82,17 @@ export default defineFeatures({
     db: {
       directories: ["src/db/", "config/db/", "tests/seam/db/"],
       files: ["config/db.config.ts"],
-      scripts: [
-        "db:backup",
-        "db:compose",
-        "db:lint",
-        "db:migrate",
-        "db:migrate:remote",
-        "db:reset",
-        "db:restore",
-        "db:schema:check",
-        "db:seed",
-        "db:status",
+      scripts: ["db:backup", "db:compose", "db:lint", "db:migrate", "db:reset", "db:restore", "db:schema:check", "db:seed", "db:status"],
+      seams: [
+        "src/worker.ts",
+        "src/app/config.ts",
+        "config/steps.config.ts",
+        "wrangler.jsonc",
+        "tests/env.ts",
+        "tests/seam/bindings.ts",
+        "README.md",
+        "CLAUDE.md",
       ],
-      seams: ["src/worker.ts", "config/steps.config.ts", "wrangler.jsonc", "tests/seam/bindings.ts", "README.md", "CLAUDE.md"],
       regenerate: { remove: ["config/db/migrations/", "config/db/schema.snapshot.json"], run: ["forge", "db", "migrate", "compose"] },
     },
     // feature:db:end
@@ -96,26 +102,6 @@ export default defineFeatures({
       seams: ["src/worker.ts", "config/steps.config.ts", "wrangler.jsonc", "CLAUDE.md"],
     },
     // feature:rate-limit:end
-    // feature:uploads:begin
-    uploads: {
-      directories: ["src/uploads/", "tests/unit/uploads/", "tests/seam/uploads/", "tests/browser/uploads/", "tests/workerd/uploads/"],
-      seams: [
-        "src/worker.ts",
-        "src/app/config.ts",
-        "src/client/main.ts",
-        "config/site.config.ts",
-        "config/steps.config.ts",
-        "wrangler.jsonc",
-        ".dev.vars.example",
-        "tests/env.ts",
-        "tests/seam/bindings.ts",
-        "tests/unit/config/site.test.ts",
-        "README.md",
-        "CLAUDE.md",
-      ],
-      requires: ["rate-limit", "turnstile"],
-    },
-    // feature:uploads:end
   },
   // A dropped feature's marked bindings leave `wrangler.jsonc`, and the env schema is derived from it.
   regenerate: { run: ["forge", "cf", "gen", "env"] },

@@ -1,5 +1,6 @@
 import { mountMarkdownTextarea } from "@y-core/forge/render/markdown/editor/textarea/client";
 import {
+  afterTransitions,
   announce,
   bindAttr,
   bindControls,
@@ -17,8 +18,8 @@ import {
   ownerWindow,
   registerScope,
   resumeScope,
-  type SignalRecord,
 } from "@y-core/forge/ui/client";
+import type { SignalRecord } from "@y-core/forge/ui/client";
 import { NAVBAR_FILTERS_EVENT, NAVBAR_SCOPE } from "@y-core/forge/ui/contracts";
 import {
   buildTheme,
@@ -30,7 +31,6 @@ import {
   COPY_TARGETS,
   CUSTOMISE_SCOPE,
   DIALS,
-  type DialValues,
   dialQuery,
   HEX_ATTR,
   liveRatios,
@@ -46,6 +46,7 @@ import {
   schemeCss,
   shapeVars,
 } from "@y-core/forge/ui/contracts/theme";
+import type { DialValues } from "@y-core/forge/ui/contracts/theme";
 
 import { CONTROLS_DEMO_SCOPE, controlsReadout } from "../model/controls-demo-contract";
 import {
@@ -67,6 +68,16 @@ import {
 import { MARKDOWN_VIEWPORT_REF } from "../model/markdown-contract";
 import { SHOW_SCOPES } from "../model/scope-contract";
 import { TOAST_CYCLE_GAP, TOAST_CYCLE_SCOPE } from "../model/toast-contract";
+import {
+  TRANSITION_DEMO_SCOPE,
+  TRANSITION_FADED_ATTR,
+  TRANSITION_PANEL_REF,
+  TRANSITION_RUNNING,
+  TRANSITION_SETTLED_IN,
+  TRANSITION_SETTLED_OUT,
+  TRANSITION_STATUS_REF,
+  TRANSITION_TOGGLE,
+} from "../model/transition-contract";
 
 /** A `<select>` reduced to the one member this page reads and writes. */
 type ValueControl = Element & { value?: string | undefined };
@@ -475,5 +486,21 @@ registerScope(LAZY_DEMO_SCOPE, {
       stopDemo();
       stopRetry();
     };
+  },
+});
+
+// Lazy: the button stamps `data-on-click`, which is exactly what a lazy scope resumes on.
+registerScope(TRANSITION_DEMO_SCOPE, {
+  on: {
+    [TRANSITION_TOGGLE]: ({ root }) => {
+      const panel = root.querySelector(`[data-ref='${TRANSITION_PANEL_REF}']`);
+      const status = root.querySelector(`[data-ref='${TRANSITION_STATUS_REF}']`);
+      if (panel === null || status === null) return;
+      panel.toggleAttribute(TRANSITION_FADED_ATTR);
+      status.textContent = TRANSITION_RUNNING;
+      afterTransitions(panel, () => {
+        status.textContent = panel.hasAttribute(TRANSITION_FADED_ATTR) ? TRANSITION_SETTLED_OUT : TRANSITION_SETTLED_IN;
+      });
+    },
   },
 });

@@ -1,17 +1,11 @@
 import { describe, expect, it } from "bun:test";
 
-import { fakeD1 } from "@y-core/forge/testing";
+import { attrOf } from "@y-core/forge/testing";
 
-import type { AppEnv } from "../../../src/app/types";
-import { app } from "../../../src/worker";
-import { CONFIG_ENV } from "../../env";
+import { app } from "../app";
+import { createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = {
-  ASSETS: { fetch: async () => new Response("", { status: 200 }) },
-  SITE_ORIGIN: "https://example.com",
-  ...CONFIG_ENV,
-  DB: fakeD1(),
-} as unknown as AppEnv;
+const MINIMUM_ENV = createMinimumEnv();
 
 describe("avatar endpoint", () => {
   it("serves the portrait as SVG from this app, so the catalog never fetches a remote image", async () => {
@@ -21,7 +15,7 @@ describe("avatar endpoint", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/svg+xml");
     expect(body.startsWith("<svg ")).toBe(true);
-    expect(/^<svg\b[^>]*>/.exec(body)?.[0]?.includes('aria-label="Portrait"')).toBe(true);
+    expect(attrOf(body, "aria-label")).toBe("Portrait");
   });
 
   it("sets no cache header, neither from the controller nor from this app's middleware", async () => {

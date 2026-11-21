@@ -2,15 +2,17 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
 
 import { assets } from "@assets";
-import { render } from "@y-core/forge/testing";
+import { attrOf, attrsOf, classesOf, elementOf, elementsOf, innerOf, render, tagOf, tagsOf } from "@y-core/forge/testing";
 import { TONES } from "@y-core/forge/ui/contracts";
 import { Flash } from "@y-core/forge/ui/server";
 
 import { TOAST_CYCLE_SCOPE } from "../../../src/showcase/model/toast-contract";
 import { TURNSTILE_DEMO_DEFAULTS } from "../../../src/showcase/model/turnstile";
-import { PAGE_ORDER, SECTIONS, SHOWCASE_PAGES, ShowcaseContent } from "../../../src/showcase/views/components";
+import { SECTIONS } from "../../../src/showcase/views/catalog";
+import { PAGE_ORDER, ShowcaseContent } from "../../../src/showcase/views/components";
 import type { ShowcasePage } from "../../../src/showcase/views/types";
 import { sectionBodies } from "./coverage.fixture";
 
@@ -21,47 +23,16 @@ const pageOf = (id: string): ShowcasePage => SECTIONS.find((section) => section.
 /** One section's markup, rendered from whichever page the catalog declares it on. */
 const bodyOf = async (id: string) => sectionBodies(await page(pageOf(id))).get(id) ?? "";
 
-const openTags = (html: string, slot: string) =>
-  [...html.matchAll(new RegExp(`<[a-z]+[^>]*data-slot="${slot}"[^>]*>`, "g"))].map((match) => match[0]);
-
-const attrOf = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1] ?? null;
-
-const hasFlag = (tag: string, name: string) => new RegExp(`\\s${name}(?=[\\s>])`).test(tag);
-
-/** The opening tag of the element carrying `attr="value"`, so an attribute is pinned to its element. */
-const tagWith = (html: string, attr: string, value: string) => html.match(new RegExp(`<[a-z]+[^>]*\\s${attr}="${value}"[^>]*>`))?.[0] ?? null;
-
 // Read off the manifest rather than spelled out, because the sprite path carries a content hash.
 const SPRITE = assets.path("svg/sprite.svg");
 
 /** Each rail's collapse toggle draws the panel pair ahead of its links. */
 const RAIL_TOGGLE_REFS = [`${SPRITE}#icon-panel-open`, `${SPRITE}#icon-panel-close`];
 
-const navTag = (html: string) => html.match(/<nav\b[^>]*>/)?.[0] ?? null;
+const badgeChips = (html: string) => elementsOf(html, "span", 'data-slot="badge"').map((chip) => ({ tag: tagOf(chip), label: innerOf(chip) }));
 
-const headingText = (html: string) => html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? null;
-
-const badgeChips = (html: string) =>
-  [...html.matchAll(/<span [^>]*data-slot="badge"[^>]*>([\s\S]*?)<\/span>/g)].map((match) => ({
-    tag: match[0].slice(0, match[0].indexOf(">") + 1),
-    label: match[1] ?? "",
-  }));
-
-const axesOf = (html: string, slot: string) => openTags(html, slot).map((tag) => [attrOf(tag, "data-side"), attrOf(tag, "data-align")]);
-
-function elementSlice(html: string, openTag: string): string {
-  const start = html.indexOf(openTag);
-  const name = /^<([a-z]+)/.exec(openTag)?.[1] ?? "div";
-  const close = `</${name}>`;
-  let depth = 0;
-  for (const tag of html.matchAll(new RegExp(`<${name}\\b|</${name}>`, "g"))) {
-    const at = tag.index ?? 0;
-    if (at < start) continue;
-    depth += tag[0] === close ? -1 : 1;
-    if (depth === 0) return html.slice(start, at + close.length);
-  }
-  return "";
-}
+const axesOf = (html: string, slot: string) =>
+  tagsOf(html, `data-slot="${slot}"`).map((tag) => [attrOf(tag, "data-side"), attrOf(tag, "data-align")]);
 
 /** The leading rail's markup: everything the page renders before its heading. */
 const pagesRail = (html: string) => html.slice(0, html.indexOf("<h1"));
@@ -69,13 +40,22 @@ const pagesRail = (html: string) => html.slice(0, html.indexOf("<h1"));
 /** The trailing rail's markup, rendered after the page's content under its own scope name. */
 const tocRail = (html: string) => html.slice(html.indexOf('data-scope="show-toc"'));
 
+const PAGE_LABELS: Record<ShowcasePage, string> = {
+  index: "Catalog",
+  interactive: "Interactive",
+  runtime: "Runtime",
+  htmx: "HTMX",
+  turnstile: "Turnstile",
+  chrome: "Chrome",
+};
+
 describe("ShowcaseContent", () => {
   it("renders no landmark of the shell's, and the page's own prerequisite on every page", async () => {
     for (const which of PAGE_ORDER) {
       const out = await page(which);
       expect(out.match(/<main[\s>]/g)).toBeNull();
-      expect(headingText(out)).toBe(`UI Component Showcase — ${SHOWCASE_PAGES[which].label}`);
-      expect(tagWith(out, "id", "flash-container")).toBe(
+      expect(innerOf(elementOf(out, "h1"))).toBe(`UI Component Showcase — ${PAGE_LABELS[which]}`);
+      expect(tagOf(out, 'id="flash-container"')).toBe(
         '<section data-slot="toast-container" data-scope="toast-container" data-position="bottom-right" aria-label="Notifications" class="pointer-events-none fixed z-50 flex max-h-dvh w-full max-w-sm flex-col gap-2 p-4 bottom-4 right-4 items-end" id="flash-container">',
       );
     }
@@ -87,8 +67,8 @@ describe("ShowcaseContent", () => {
       const groupsIn = (html: string) => html.split('data-slot="navbar-group"').length - 1;
       const bands = new Set(SECTIONS.filter((section) => section.page === which).map((section) => section.group));
       expect({ page: which, pages: groupsIn(pagesRail(out)), toc: groupsIn(tocRail(out)) }).toEqual({ page: which, pages: 1, toc: bands.size });
-      expect(navTag(pagesRail(out))).toBe('<nav aria-label="Showcase pages" class="h-full">');
-      expect(navTag(tocRail(out))).toBe('<nav aria-label="On this page" class="h-full">');
+      expect(tagOf(elementOf(pagesRail(out), "nav"))).toBe('<nav aria-label="Showcase pages" class="h-full">');
+      expect(tagOf(elementOf(tocRail(out), "nav"))).toBe('<nav aria-label="On this page" class="h-full">');
     }
   });
 
@@ -166,10 +146,10 @@ describe("ShowcaseContent", () => {
   });
 
   it("serves each band from the page its prerequisite names", async () => {
-    expect(tagWith(await page("index"), "id", "button")).toBe('<section id="button" class="scroll-mt-24 space-y-4">');
-    expect(tagWith(await page("htmx"), "id", "htmx-demos")).toBe('<section id="htmx-demos" class="scroll-mt-24 space-y-6">');
-    expect(tagWith(await page("chrome"), "id", "theme")).toBe('<section id="theme" class="scroll-mt-24 space-y-4">');
-    expect(tagWith(await page("runtime"), "data-scope", "show-filter")).toBe(
+    expect(tagOf(await page("index"), 'id="button"')).toBe('<section id="button" class="scroll-mt-24 space-y-4">');
+    expect(tagOf(await page("htmx"), 'id="htmx-demos"')).toBe('<section id="htmx-demos" class="scroll-mt-24 space-y-6">');
+    expect(tagOf(await page("chrome"), 'id="theme"')).toBe('<section id="theme" class="scroll-mt-24 space-y-4">');
+    expect(tagOf(await page("runtime"), 'data-scope="show-filter"')).toBe(
       '<div data-scope="show-filter" data-island-state="{&quot;query&quot;:&quot;&quot;}">',
     );
   });
@@ -228,19 +208,18 @@ describe("ShowcaseContent", () => {
   // `aria-labelledby` at an id nothing renders and leave the `role="menu"` with no name at all.
   it("names the context menu popup literally, having no trigger to take a name from", async () => {
     const body = await bodyOf("menu");
-    const popup = tagWith(body, "id", "show-context-menu-popup") ?? "";
-    expect({ label: attrOf(popup, "aria-label"), labelledby: attrOf(popup, "aria-labelledby") }).toEqual({
+    const popup = tagOf(body, 'id="show-context-menu-popup"');
+    expect({ label: attrOf(popup, "aria-label"), labelledby: attrsOf(popup)["aria-labelledby"] }).toEqual({
       label: "Context actions",
-      labelledby: null,
+      labelledby: undefined,
     });
   });
 
   it("wires the one submenu trigger to a popup nested inside the file menu", async () => {
     const body = await bodyOf("menu");
-    expect(openTags(body, "menu-submenu-trigger").map((tag) => attrOf(tag, "commandfor"))).toEqual(["show-file-export"]);
+    expect(tagsOf(body, 'data-slot="menu-submenu-trigger"').map((tag) => attrOf(tag, "commandfor"))).toEqual(["show-file-export"]);
 
-    const filePopup = body.match(/<[a-z]+ id="show-file-menu"[^>]*data-slot="menu-popup"[^>]*>/)?.[0] ?? "";
-    const nested = elementSlice(body, filePopup);
+    const nested = elementOf(body, "div", 'id="show-file-menu"');
     expect([...nested.matchAll(/<[a-z]+ id="([^"]*)"[^>]*data-slot="menu-popup"/g)].map((match) => match[1])).toEqual([
       "show-file-menu",
       "show-file-export",
@@ -268,6 +247,16 @@ describe("ShowcaseContent", () => {
       "dialog-content",
       "dialog-footer",
       "dialog-close",
+      // The alert dialog: named by its title, described by its description, and dismissed only by a button or Escape.
+      "dialog-trigger",
+      "dialog",
+      "dialog-header",
+      "dialog-title",
+      "dialog-content",
+      "dialog-description",
+      "dialog-footer",
+      "dialog-close",
+      "dialog-close",
     ]);
   });
 
@@ -276,8 +265,16 @@ describe("ShowcaseContent", () => {
   it("renders the second dialog open and non-modal, closing through the cancelable command", async () => {
     const body = await bodyOf("dialog");
     const dialogs = [...body.matchAll(/<dialog[^>]*>/g)].map((match) => match[0]);
-    expect(dialogs.map((tag) => /\sopen(?=[\s>])/.test(tag))).toEqual([false, true]);
-    expect([...body.matchAll(/command="([^"]*)"/g)].map((match) => match[1])).toEqual(["show-modal", "close", "close", "request-close"]);
+    expect(dialogs.map((tag) => /\sopen(?=[\s>])/.test(tag))).toEqual([false, true, false]);
+    expect([...body.matchAll(/command="([^"]*)"/g)].map((match) => match[1])).toEqual([
+      "show-modal",
+      "close",
+      "close",
+      "request-close",
+      "show-modal",
+      "close",
+      "close",
+    ]);
   });
 
   // Positioning is the stylesheet's job, not the demo's: `forge-ui.css` §6 flows a non-modal dialog
@@ -321,7 +318,7 @@ describe("ShowcaseContent", () => {
   // the band's heading, and the page's sticky header, with it.
   it("gives every carousel slide the scroll margin its dot's fragment jump lands on", async () => {
     const body = await bodyOf("carousel");
-    expect(openTags(body, "carousel-item").map((tag) => [attrOf(tag, "id"), attrOf(tag, "class")])).toEqual([
+    expect(tagsOf(body, 'data-slot="carousel-item"').map((tag) => [attrOf(tag, "id"), attrOf(tag, "class")])).toEqual([
       ["show-carousel-1", "w-full shrink-0 snap-start scroll-mt-36"],
       ["show-carousel-2", "w-full shrink-0 snap-start scroll-mt-36"],
       ["show-carousel-3", "w-full shrink-0 snap-start scroll-mt-36"],
@@ -333,7 +330,7 @@ describe("ShowcaseContent", () => {
 
   it("renders one toast container per position, every one without the scope that would announce it", async () => {
     const body = await bodyOf("toast");
-    const containers = openTags(body, "toast-container");
+    const containers = tagsOf(body, 'data-slot="toast-container"');
     expect(containers.map((tag) => attrOf(tag, "data-position"))).toEqual([
       "top-left",
       "top-center",
@@ -342,7 +339,7 @@ describe("ShowcaseContent", () => {
       "bottom-center",
       "bottom-right",
     ]);
-    expect(containers.map((tag) => attrOf(tag, "data-scope"))).toEqual([null, null, null, null, null, null]);
+    expect(containers.map((tag) => attrsOf(tag)["data-scope"])).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
   });
 
   it("serialises the cycling toast's duration into data-island-state as Flash ships it, leaving the dismiss-only toast an empty state", async () => {
@@ -364,7 +361,7 @@ describe("ShowcaseContent", () => {
     const body = await bodyOf("toast");
     // The first six only: the tone × appearance matrix below the grid emits its own toasts.
     expect(
-      openTags(body, "toast")
+      tagsOf(body, 'data-slot="toast"')
         .slice(0, 6)
         .map((tag) => attrOf(tag, "data-tone")),
     ).toEqual(["neutral", "success", "warning", "destructive", "info", "neutral"]);
@@ -383,8 +380,8 @@ describe("ShowcaseContent", () => {
 
   it("gives every navigation landmark on every page a label, and no two the same", async () => {
     for (const which of PAGE_ORDER) {
-      const labels = [...(await page(which)).matchAll(/<nav\b[^>]*>/g)].map((match) => attrOf(match[0], "aria-label"));
-      expect(labels.filter((label) => label === null)).toEqual([]);
+      const labels = [...(await page(which)).matchAll(/<nav\b[^>]*>/g)].map((match) => attrsOf(match[0])["aria-label"]);
+      expect(labels.filter((label) => label === undefined)).toEqual([]);
       expect(new Set(labels).size).toBe(labels.length);
       expect(labels).toContain("Showcase pages");
       expect(labels).toContain("On this page");
@@ -427,12 +424,12 @@ describe("ShowcaseContent", () => {
       ["Small", "neutral", "soft"],
       ["Outline", "neutral", "outline"],
     ]);
-    expect(extras.map((chip) => attrOf(chip.tag, "class")?.includes("px-2 py-px text-[0.6875rem]"))).toEqual([true, false]);
+    expect(extras.map((chip) => attrOf(chip.tag, "class").includes("px-2 py-px text-[0.6875rem]"))).toEqual([true, false]);
   });
 
   it("carries every non-default shape across all three sizes, and the destructive tone through the matrix and each state", async () => {
     const body = await bodyOf("button");
-    const classes = [...body.matchAll(/<button[^>]*>/g)].map((match) => attrOf(match[0], "class")?.split(/\s+/) ?? []);
+    const classes = [...body.matchAll(/<button[^>]*>/g)].map((match) => classesOf(match[0]));
     const having = (...tokens: string[]) => classes.filter((list) => tokens.every((token) => list.includes(token))).length;
     expect({
       // Five appearances in the tone matrix, plus resting, disabled and loading in the state grid.
@@ -450,15 +447,15 @@ describe("ShowcaseContent", () => {
   it("shows a resting, a disabled and a loading button for primary, neutral and destructive alike", async () => {
     const body = await bodyOf("button");
     const tags = [...body.matchAll(/<button[^>]*>/g)].map((match) => match[0]);
-    const toneOf = (tag: string) => attrOf(tag, "class")?.match(/\[--tone:var\(--color-([a-z]+)\)\]/)?.[1] ?? null;
+    const toneOf = (tag: string) => attrOf(tag, "class").match(/\[--tone:var\(--color-([a-z]+)\)\]/)?.[1] ?? null;
     // The state grid is the section's last band: three tones by resting, disabled, loading.
-    expect(tags.slice(-9).map((tag) => [toneOf(tag), /\sdisabled[\s>]/.test(tag), attrOf(tag, "aria-busy")])).toEqual([
-      ["primary", false, null],
-      ["foreground", false, null],
-      ["destructive", false, null],
-      ["primary", true, null],
-      ["foreground", true, null],
-      ["destructive", true, null],
+    expect(tags.slice(-9).map((tag) => [toneOf(tag), /\sdisabled[\s>]/.test(tag), attrsOf(tag)["aria-busy"]])).toEqual([
+      ["primary", false, undefined],
+      ["foreground", false, undefined],
+      ["destructive", false, undefined],
+      ["primary", true, undefined],
+      ["foreground", true, undefined],
+      ["destructive", true, undefined],
       ["primary", false, "true"],
       ["foreground", false, "true"],
       ["destructive", false, "true"],
@@ -490,10 +487,10 @@ describe("ShowcaseContent", () => {
 
   it("places the card action in the header grid, after the title and description", async () => {
     const body = await bodyOf("card");
-    const action = openTags(body, "card-action");
+    const action = tagsOf(body, 'data-slot="card-action"');
     expect(action).toEqual(['<div data-slot="card-action" class="col-start-2 row-span-2 row-start-1 self-start justify-self-end">']);
 
-    const header = elementSlice(body, openTags(body, "card-header")[0] ?? "");
+    const header = elementOf(body, "div", 'data-slot="card-header"');
     expect([...header.matchAll(/data-slot="([^"]*)"/g)].map((match) => match[1])).toEqual([
       "card-header",
       "card-title",
@@ -514,7 +511,7 @@ describe("ShowcaseContent", () => {
 
   it("shows four horizontal progress bars and two vertical ones, each sized on its own axis", async () => {
     const body = await bodyOf("progress");
-    const bars = openTags(body, "progress");
+    const bars = tagsOf(body, 'data-slot="progress"');
     expect(bars.map((tag) => attrOf(tag, "data-orientation"))).toEqual([
       "horizontal",
       "horizontal",
@@ -538,29 +535,33 @@ describe("ShowcaseContent", () => {
 
   it("lays the horizontal scroll area's content out as one non-wrapping row", async () => {
     const body = await bodyOf("scroll-area");
-    const roots = openTags(body, "scroll-area");
+    const roots = tagsOf(body, 'data-slot="scroll-area"');
     expect(roots.map((tag) => attrOf(tag, "data-orientation"))).toEqual(["vertical", "horizontal"]);
 
-    const horizontal = elementSlice(body, roots[1] ?? "");
+    const horizontal = elementOf(body, "div", 'data-orientation="horizontal"');
     expect([...horizontal.matchAll(/<div class="([^"]*)">/g)].map((match) => match[1])).toEqual(["flex w-max gap-2"]);
   });
 
   it("renders both tabs orientations, each widget selecting exactly one of its own tabs", async () => {
     const body = await bodyOf("tabs");
-    const roots = openTags(body, "tabs");
+    const roots = tagsOf(body, 'data-slot="tabs"');
     expect(roots.map((tag) => attrOf(tag, "data-orientation"))).toEqual(["horizontal", "vertical"]);
-    expect(openTags(body, "tabs-list").map((tag) => attrOf(tag, "aria-orientation"))).toEqual(["horizontal", "vertical"]);
+    expect(tagsOf(body, 'data-slot="tabs-list"').map((tag) => attrOf(tag, "aria-orientation"))).toEqual(["horizontal", "vertical"]);
 
-    const panelIds = openTags(body, "tabs-content").map((tag) => attrOf(tag, "id"));
-    expect(panelIds).toEqual(["show-tab-a", "show-tab-b", "show-tab-c", "show-vtab-a", "show-vtab-b"]);
+    const panelIds = tagsOf(body, 'data-slot="tabs-content"').map((tag) => attrOf(tag, "id"));
+    expect(panelIds).toEqual(["show-tab-a", "show-tab-b", "show-tab-c", "show-tab-d", "show-vtab-a", "show-vtab-b"]);
     expect(new Set(panelIds).size).toBe(panelIds.length);
 
-    expect(roots.map((root) => (elementSlice(body, root).match(/aria-selected="true"/g) ?? []).length)).toEqual([1, 1]);
+    expect(
+      ["horizontal", "vertical"].map(
+        (orientation) => (elementOf(body, "div", `data-orientation="${orientation}"`).match(/aria-selected="true"/g) ?? []).length,
+      ),
+    ).toEqual([1, 1]);
   });
 
   it("renders both orientations, both selection types, and a disabled group", async () => {
     const body = await bodyOf("toggle-group");
-    const groups = openTags(body, "toggle-group");
+    const groups = tagsOf(body, 'data-slot="toggle-group"');
 
     expect(groups.map((tag) => attrOf(tag, "data-orientation"))).toEqual(["horizontal", "horizontal", "horizontal", "vertical", "horizontal"]);
     expect(groups.filter((tag) => tag.includes("data-multiple"))).toHaveLength(1);
@@ -581,7 +582,7 @@ describe("ShowcaseContent", () => {
       ["disabled-sample", "radio"],
       ["disabled-sample", "radio"],
     ]);
-    expect(inputs.filter((tag) => hasFlag(tag, "disabled"))).toEqual([
+    expect(inputs.filter((tag) => attrsOf(tag).disabled === "")).toEqual([
       '<input data-slot="toggle-group-input" type="radio" name="disabled-sample" value="on" class="sr-only" checked disabled title="On">',
       '<input data-slot="toggle-group-input" type="radio" name="disabled-sample" value="off" class="sr-only" disabled title="Off">',
     ]);
@@ -590,7 +591,7 @@ describe("ShowcaseContent", () => {
   it("gives each choice group both orientations, its own field name and unique control ids", async () => {
     for (const section of ["radio-group", "checkbox-group"] as const) {
       const body = await bodyOf(section);
-      expect(openTags(body, section).map((tag) => attrOf(tag, "data-orientation"))).toEqual(["horizontal", "vertical"]);
+      expect(tagsOf(body, `data-slot="${section}"`).map((tag) => attrOf(tag, "data-orientation"))).toEqual(["horizontal", "vertical"]);
 
       const inputs = [...body.matchAll(/<input[^>]*>/g)].map((match) => match[0]);
       expect(new Set(inputs.map((tag) => attrOf(tag, "name"))).size).toBe(2);
@@ -601,34 +602,34 @@ describe("ShowcaseContent", () => {
 
   it("stacks the vertical toolbar and turns its separator across the stack", async () => {
     const body = await bodyOf("toolbar");
-    const roots = openTags(body, "toolbar");
+    const roots = tagsOf(body, 'data-slot="toolbar"');
     expect(roots.map((tag) => attrOf(tag, "data-orientation"))).toEqual(["horizontal", "vertical"]);
     expect(attrOf(roots[1] ?? "", "class")).toBe("flex items-center gap-1 flex-col");
 
-    const vertical = elementSlice(body, roots[1] ?? "");
-    expect(openTags(vertical, "toolbar-separator").map((tag) => attrOf(tag, "aria-orientation"))).toEqual(["horizontal"]);
+    const vertical = elementOf(body, "div", 'aria-label="Formatting (vertical)"');
+    expect(tagsOf(vertical, 'data-slot="toolbar-separator"').map((tag) => attrOf(tag, "aria-orientation"))).toEqual(["horizontal"]);
   });
 
   it("renders the one asChild toolbar item as an anchor that stays a roving tab stop", async () => {
     const body = await bodyOf("toolbar");
-    const items = openTags(body, "toolbar-button");
+    const items = tagsOf(body, 'data-slot="toolbar-button"');
     expect(items.map((tag) => tag.match(/^<([a-z]+)/)?.[1])).toEqual(["button", "button", "button", "a", "button", "button"]);
 
     const anchor = items[3] ?? "";
     expect(attrOf(anchor, "href")).toBe("#toolbar");
-    expect(attrOf(anchor, "data-toolbar-item")).toBe("");
-    expect(attrOf(anchor, "type")).toBeNull();
+    expect(attrsOf(anchor)["data-toolbar-item"]).toBe("");
+    expect(attrsOf(anchor).type).toBeUndefined();
   });
 
   it("renders the one asChild tooltip trigger as an anchor described by its own tooltip", async () => {
     const body = await bodyOf("tooltip");
-    const triggers = openTags(body, "tooltip-trigger");
+    const triggers = tagsOf(body, "data-slot").filter((tag) => ["tooltip-trigger", "link tooltip-trigger"].includes(attrOf(tag, "data-slot")));
     expect(triggers.map((tag) => tag.match(/^<([a-z]+)/)?.[1])).toEqual(["button", "button", "button", "button", "a"]);
 
     const anchor = triggers[4] ?? "";
     expect(attrOf(anchor, "href")).toBe("#tooltip");
-    expect(attrOf(anchor, "type")).toBeNull();
-    const contentIds = openTags(body, "tooltip-content").map((tag) => attrOf(tag, "id"));
+    expect(attrsOf(anchor).type).toBeUndefined();
+    const contentIds = tagsOf(body, 'data-slot="tooltip-content"').map((tag) => attrOf(tag, "id"));
     expect(contentIds).toEqual(["show-tooltip-save", "show-tooltip-bottom", "show-tooltip-right", "show-tooltip-left", "show-tooltip-link"]);
     expect(attrOf(anchor, "aria-describedby")).toBe(contentIds[4]);
   });
@@ -638,5 +639,136 @@ describe("ShowcaseContent", () => {
     // `window.turnstile` truthiness check with an element and its `api.js` reports a double load.
     const reserved = new Set(["turnstile"]);
     expect(SECTIONS.map((section) => section.id).filter((id) => reserved.has(id))).toEqual([]);
+  });
+});
+
+const OVERLAY_SECTIONS = ["dialog", "drawer", "popover", "menu", "tooltip"] as const;
+const INVOKER_SLOTS = ["dialog-trigger", "dialog-close", "drawer-trigger", "drawer-close", "popover-trigger", "menu-trigger", "tooltip-trigger"];
+const HAND_STYLED = ["rounded-md", "border-border", "border-input", "py-1.5", "text-muted-foreground"];
+
+describe("the overlay demos compose forge's own invokers", () => {
+  it("renders no trigger or close with a hand-styled class token", async () => {
+    const bodies = await Promise.all(OVERLAY_SECTIONS.map((id) => bodyOf(id)));
+    const invokers = bodies.flatMap((body) => INVOKER_SLOTS.flatMap((slot) => tagsOf(body, `data-slot="${slot}"`)));
+    expect(invokers.length).toBe(28);
+    expect(invokers.filter((tag) => classesOf(tag).some((token) => HAND_STYLED.includes(token)))).toEqual([]);
+  });
+
+  it("lends the asChild tooltip trigger to forge's Link rather than a hand-styled anchor", async () => {
+    const anchor = tagOf(await bodyOf("tooltip"), 'href="#tooltip"');
+    expect(attrsOf(anchor)).toEqual({
+      "data-slot": "link tooltip-trigger",
+      "data-tone": "primary",
+      "data-decoration": "underline",
+      href: "#tooltip",
+      "aria-describedby": "show-tooltip-link",
+    });
+  });
+
+  it("states type='multiple' once on the ToggleGroup root, which every item inherits as a checkbox", async () => {
+    const source = readFileSync(new URL("../../../src/showcase/views/components.tsx", import.meta.url), "utf-8");
+    expect(source.match(/<ToggleGroup\.Item[^>]*\btype=/g)).toBeNull();
+
+    const group = elementOf(await bodyOf("toggle-group"), "fieldset", 'aria-label="Overlays"');
+    expect(attrsOf(group)).toEqual({
+      "aria-label": "Overlays",
+      "data-slot": "toggle-group",
+      "data-scope": "toggle-group",
+      "data-multiple": "",
+      "data-orientation": "horizontal",
+    });
+    expect(tagsOf(group, 'data-slot="toggle-group-input"').map((tag) => attrOf(tag, "type"))).toEqual(["checkbox", "checkbox", "checkbox"]);
+  });
+});
+
+describe("the UI-feature demos", () => {
+  it("renders an alert dialog described by its own Description, which only a close request dismisses", async () => {
+    const body = await bodyOf("dialog");
+    expect(attrsOf(body, 'id="show-dialog-alert"')).toEqual({
+      id: "show-dialog-alert",
+      "data-slot": "dialog",
+      role: "alertdialog",
+      "aria-labelledby": "show-dialog-alert-title",
+      "aria-describedby": "show-dialog-alert-description",
+      closedby: "closerequest",
+    });
+    expect(elementOf(body, "p", 'id="show-dialog-alert-description"')).toBe(
+      '<p data-slot="dialog-description" id="show-dialog-alert-description" class="text-sm text-muted-foreground">Every page and upload in it is deleted with it. A click on the backdrop does not close this dialog.</p>',
+    );
+  });
+
+  it("renders an alert drawer, described by its Drawer.Description", async () => {
+    const body = await bodyOf("drawer");
+    expect(attrsOf(body, 'id="show-drawer-alert"')).toEqual({
+      id: "show-drawer-alert",
+      "data-slot": "drawer",
+      role: "alertdialog",
+      "aria-labelledby": "show-drawer-alert-title",
+      "aria-describedby": "show-drawer-alert-description",
+      closedby: "closerequest",
+      "data-side": "bottom",
+    });
+    expect(elementOf(body, "p", 'id="show-drawer-alert-description"')).toBe(
+      '<p data-slot="drawer-description" id="show-drawer-alert-description" class="text-sm text-muted-foreground">The draft has not been saved. Discarding it cannot be undone.</p>',
+    );
+  });
+
+  it("pairs a disabled tab with a Tabs.Content disabled, hidden outright rather than until found", async () => {
+    const body = await bodyOf("tabs");
+    expect(attrsOf(body, 'id="show-tab-d"')).toEqual({
+      id: "show-tab-d",
+      role: "tabpanel",
+      "data-slot": "tabs-content",
+      tabindex: "-1",
+      "aria-labelledby": "show-tab-d-tab",
+      hidden: "",
+    });
+    expect(attrsOf(body, 'id="show-tab-d-tab"')).toEqual({
+      role: "tab",
+      "data-slot": "tab",
+      "aria-selected": "false",
+      "aria-controls": "show-tab-d",
+      "aria-disabled": "true",
+      "data-disabled": "",
+      id: "show-tab-d-tab",
+    });
+  });
+
+  it("paints each toneSurface cell with the tone recipe and no hover feedback", async () => {
+    const body = await bodyOf("tone-surface");
+    expect(classesOf(body, 'class="[--tone:var(--color-success)]')).toEqual([
+      "[--tone:var(--color-success)]",
+      "[--tone-fg:var(--color-success-foreground)]",
+      "[--tone-text:var(--color-success-text)]",
+      "[--tone-soft:var(--color-status-success-subtle)]",
+      "[--tone-soft-fg:var(--color-status-success-subtle-foreground)]",
+      "[--tone-soft-border:var(--color-status-success-border)]",
+      "border-transparent",
+      "bg-(--tone)",
+      "text-(--tone-fg)",
+      "[--focus-ring:var(--tone-fg)]",
+      "rounded-box",
+      "border-field",
+      "px-3",
+      "py-2",
+      "text-sm",
+    ]);
+    expect(body.match(/hover:/g)).toBeNull();
+    expect(body.match(/<div class="\[--tone:/g)?.length).toBe(TONES.length * 3);
+  });
+
+  it("hands the messages a redirect left to the page's one FlashContainer", async () => {
+    const out = await render(
+      <ShowcaseContent data={{ turnstile: TURNSTILE_DEMO_DEFAULTS, flash: [{ type: "success", text: "Saved." }] }} page='htmx' />,
+    );
+    const container = elementOf(out, "section", 'id="flash-container"');
+    expect(attrsOf(container, 'data-slot="toast"')).toEqual({
+      "data-slot": "toast",
+      "data-tone": "success",
+      "data-appearance": "soft",
+      "data-scope": "toast",
+      "data-island-state": "{&quot;duration&quot;:5000}",
+    });
+    expect(elementOf(container, "div", 'data-slot="toast-description"')).toBe('<div data-slot="toast-description" class="text-sm">Saved.</div>');
   });
 });

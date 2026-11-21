@@ -1,0 +1,264 @@
+import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:test";
+
+import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
+import type { R2BucketLike } from "@y-core/forge/storage/r2";
+import { attrOf, attrsOf, elementOf, elementsOf, fakeR2, innerOf, mintTestCsrfToken } from "@y-core/forge/testing";
+
+import type { AppEnv } from "../../../src/app/types";
+import { CSRF_SECRET } from "../../env";
+import { app } from "../app";
+import { createShowcaseEnv } from "./env";
+
+const NOW = 1_795_348_800_000;
+const PAGE_URL = "https://example.com/showcase/platform/r2";
+const WRITE_URL = "https://example.com/showcase/platform/r2/write";
+const ERROR_HEADING = '<h1 class="mb-4 text-xl font-semibold">Something went wrong</h1>';
+const BODY = "Written by the forge showcase at 2026-11-22T12:00:00.000Z.\n";
+
+const CALLER = { "CF-Connecting-IP": "203.0.113.1" };
+
+const FORM_POST = { "Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": "same-origin" };
+
+/** A token for the write route, minted under the frozen clock so its issue time is never ahead of the check. */
+const writeToken = () => mintTestCsrfToken(CSRF_SECRET, new URL(WRITE_URL).pathname);
+
+async function write(env: AppEnv, headers: Record<string, string> = {}): Promise<Response> {
+  return app.request(
+    WRITE_URL,
+    { method: "POST", body: "", headers: { ...FORM_POST, ...CALLER, "X-CSRF-Token": await writeToken(), ...headers } },
+    env,
+  );
+}
+
+async function storedKeys(bucket: R2BucketLike): Promise<string[]> {
+  return (await bucket.list()).objects.map((object) => object.key);
+}
+
+const alertTitleOf = (main: string) => innerOf(elementOf(main, "div", 'data-slot="alert-title"'));
+
+/** Each `<dt>`'s inner markup beside the `<dd>` at the same position — an unpaired one shows as `undefined`. */
+const termsOf = (html: string) => {
+  const terms = elementsOf(html, "dt").map(innerOf);
+  const values = elementsOf(html, "dd").map(innerOf);
+  return Array.from({ length: Math.max(terms.length, values.length) }, (_, at) => [terms[at], values[at]] as const);
+};
+
+const factsOf = (main: string) => termsOf(elementOf(main, "section", 'id="r2-object"'));
+
+const downloadHrefOf = (main: string) => /href="(https:\/\/example\.com\/showcase\/platform\/r2\/download\?[^"]*)"/.exec(main)?.[1];
+
+/** Writes the object through the form route, then answers the signed download link the page renders for it. */
+async function linkFromPage(env: AppEnv): Promise<URL> {
+  if ((await write(env)).status !== 303) throw new Error("R2 objects fixture: the write route did not redirect");
+  const res = await app.request(PAGE_URL, {}, env);
+  if (res.status !== 200) throw new Error(`R2 objects fixture: the page answered ${res.status}`);
+  return new URL((downloadHrefOf(elementOf(await res.text(), "main")) ?? "").replaceAll("&amp;", "&"));
+}
+
+function download(link: URL, env: AppEnv): Promise<Response> {
+  return app.request(link.toString(), {}, env);
+}
+
+beforeEach(() => {
+  setSystemTime(new Date(NOW));
+});
+
+afterEach(() => {
+  setSystemTime();
+});
+
+describe("GET /showcase/platform/r2", () => {
+  it("says there is no object yet, and writes none", async () => {
+    const bucket = fakeR2();
+
+    const res = await app.request(PAGE_URL, {}, createShowcaseEnv({ SHOWCASE_BUCKET: bucket }));
+
+    expect(res.status).toBe(200);
+    const main = elementOf(await res.text(), "main");
+    expect([attrsOf(main, 'data-slot="alert"'), alertTitleOf(main)]).toEqual([
+      { "data-slot": "alert", "data-tone": "info", "data-appearance": "soft" },
+      "No object yet",
+    ]);
+    expect(factsOf(main)).toEqual([]);
+    expect(downloadHrefOf(main)).toBeUndefined();
+    expect(await storedKeys(bucket)).toEqual([]);
+  });
+
+  it("shows the written object's facts and a signed link to it", async () => {
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2() });
+    await write(env);
+
+    const main = elementOf(await (await app.request(PAGE_URL, {}, env)).text(), "main");
+
+    expect(elementOf(main, "div", 'data-slot="alert"')).toBe("");
+    expect(factsOf(main)).toEqual([
+      ["Key", "r2-object.txt"],
+      ["Size", "59 bytes"],
+      ["Link expires at", "2026-11-22T12:15:00.000Z"],
+    ]);
+  });
+});
+
+describe("POST /showcase/platform/r2/write", () => {
+  it("writes the server-generated object and redirects to the page", async () => {
+    const bucket = fakeR2();
+
+    const res = await write(createShowcaseEnv({ SHOWCASE_BUCKET: bucket }));
+
+    expect([res.status, res.headers.get("location")]).toEqual([303, "/showcase/platform/r2"]);
+    expect(await storedKeys(bucket)).toEqual(["showcase/r2-object.txt"]);
+    expect(await (await bucket.get("showcase/r2-object.txt"))?.text()).toBe(BODY);
+  });
+
+  it("refuses a cross-site post before writing anything", async () => {
+    const bucket = fakeR2();
+
+    const res = await write(createShowcaseEnv({ SHOWCASE_BUCKET: bucket }), { "Sec-Fetch-Site": "cross-site" });
+
+    expect(res.status).toBe(403);
+    expect(await storedKeys(bucket)).toEqual([]);
+  });
+
+  // No token, so a content-type guard moved behind the CSRF guard would answer 403 instead.
+  it("refuses a token-less JSON body with 415, the shape check running before the CSRF check", async () => {
+    const bucket = fakeR2();
+
+    const res = await app.request(
+      WRITE_URL,
+      { method: "POST", body: "{}", headers: { ...FORM_POST, ...CALLER, "Content-Type": "application/json" } },
+      createShowcaseEnv({ SHOWCASE_BUCKET: bucket }),
+    );
+
+    expect([res.status, await res.text(), await storedKeys(bucket)]).toEqual([415, "Unsupported Media Type", []]);
+  });
+
+  it("refuses a JSON body with 415 though its token, origin and caller are valid, writing nothing", async () => {
+    const bucket = fakeR2();
+
+    const res = await app.request(
+      WRITE_URL,
+      { method: "POST", body: "{}", headers: { ...FORM_POST, ...CALLER, "X-CSRF-Token": await writeToken(), "Content-Type": "application/json" } },
+      createShowcaseEnv({ SHOWCASE_BUCKET: bucket }),
+    );
+
+    expect([res.status, await res.text()]).toEqual([415, "Unsupported Media Type"]);
+    expect(await storedKeys(bucket)).toEqual([]);
+  });
+
+  it("answers 503 to a post carrying no CF-Connecting-IP, writing nothing", async () => {
+    const bucket = fakeR2();
+
+    const res = await app.request(
+      WRITE_URL,
+      { method: "POST", body: "", headers: { ...FORM_POST, "X-CSRF-Token": await writeToken() } },
+      createShowcaseEnv({ SHOWCASE_BUCKET: bucket }),
+    );
+
+    expect([res.status, await res.text()]).toEqual([503, "Service Unavailable"]);
+    expect(await storedKeys(bucket)).toEqual([]);
+  });
+
+  it("refuses a post carrying no CSRF token with 403, writing nothing", async () => {
+    const bucket = fakeR2();
+
+    const res = await app.request(
+      WRITE_URL,
+      { method: "POST", body: "", headers: { ...FORM_POST, ...CALLER } },
+      createShowcaseEnv({ SHOWCASE_BUCKET: bucket }),
+    );
+
+    expect(res.status).toBe(403);
+    expect(await storedKeys(bucket)).toEqual([]);
+  });
+
+  it("writes the object for the token the page's form carries, sent as the form field", async () => {
+    const bucket = fakeR2();
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: bucket });
+    const page = await (await app.request(PAGE_URL, {}, env)).text();
+    const token = attrOf(page, "value", `name="${CSRF_FIELD_DEFAULT}"`);
+
+    const res = await app.request(
+      WRITE_URL,
+      { method: "POST", body: new URLSearchParams({ [CSRF_FIELD_DEFAULT]: token }).toString(), headers: { ...FORM_POST, ...CALLER } },
+      env,
+    );
+
+    expect(res.status).toBe(303);
+    expect(await storedKeys(bucket)).toEqual(["showcase/r2-object.txt"]);
+  });
+});
+
+describe("GET /showcase/platform/r2/download — a verified link", () => {
+  it("serves the object the page linked, as an attachment named for its key", async () => {
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2() });
+
+    const res = await download(await linkFromPage(env), env);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toBe(`attachment; filename="r2-object.txt"; filename*=UTF-8''r2-object.txt`);
+    expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.text()).toBe(BODY);
+  });
+});
+
+describe("GET /showcase/platform/r2/download — refused links", () => {
+  it("refuses a link with one character of its signature flipped", async () => {
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2() });
+    const link = await linkFromPage(env);
+    const sig = link.searchParams.get("sig") ?? "";
+    link.searchParams.set("sig", `${sig.startsWith("a") ? "b" : "a"}${sig.slice(1)}`);
+
+    const res = await download(link, env);
+
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe("Forbidden");
+  });
+
+  it("refuses a link whose key was swapped for another object's, serving none of it", async () => {
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2({ "showcase/other.txt": "another object" }) });
+    const link = await linkFromPage(env);
+    link.searchParams.set("key", "other.txt");
+
+    const res = await download(link, env);
+
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe("Forbidden");
+  });
+
+  it("refuses a link once the clock passes its 15-minute lifetime", async () => {
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2() });
+    const link = await linkFromPage(env);
+    setSystemTime(new Date(NOW + 15 * 60 * 1000 + 1000));
+
+    const res = await download(link, env);
+
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe("Forbidden");
+  });
+});
+
+describe("the SHOWCASE_BUCKET route guard", () => {
+  it("fails the page closed with 500 when the bucket is not bound", async () => {
+    const res = await app.request(PAGE_URL, {}, createShowcaseEnv({}));
+
+    expect(res.status).toBe(500);
+    expect(elementOf(await res.text(), "h1")).toBe(ERROR_HEADING);
+  });
+
+  it("fails the write closed with 500 when the bucket is not bound", async () => {
+    const res = await write(createShowcaseEnv({}));
+
+    expect(res.status).toBe(500);
+    expect(elementOf(await res.text(), "h1")).toBe(ERROR_HEADING);
+  });
+
+  it("fails the download closed with 500 before the signature guard runs, when the bucket is not bound", async () => {
+    const link = await linkFromPage(createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2() }));
+
+    const res = await download(link, createShowcaseEnv({}));
+
+    expect(res.status).toBe(500);
+    expect(elementOf(await res.text(), "h1")).toBe(ERROR_HEADING);
+  });
+});

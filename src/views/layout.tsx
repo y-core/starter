@@ -9,16 +9,15 @@ import type { JSXNode } from "@y-core/forge/render/jsx";
 import { FOUC_SCRIPT, Navbar, ThemeToggle } from "@y-core/forge/ui/chrome";
 import { Announcer, Separator } from "@y-core/forge/ui/core";
 
-import type { PrimaryNav } from "../app/nav";
-import type { RenderContext } from "../app/types";
+import type { AppPrimaryNav, RenderContext } from "../app/types";
 import { site, siteMeta } from "../model/site.content";
-import { routes } from "../routes";
 
 interface LayoutProps {
   ctx: RenderContext;
   /** Merged over `siteMeta`; the shell is the only caller, and a `ShellSlot` always resolves one. */
   meta: PageMeta;
-  primaryNav: PrimaryNav;
+  primaryNav: AppPrimaryNav;
+  homeHref: string;
   children?: JSXNode | undefined;
 }
 
@@ -29,17 +28,9 @@ function documentTitle(title: string): string {
   return title === site.title ? title : `${title} — ${site.title}`;
 }
 
-/** Whether a descriptor asks to be kept out of the index, in either spelling `robots` allows. */
-function hidden(robots: PageMeta["robots"]): boolean {
-  return robots === "noindex" || (Array.isArray(robots) && robots.includes("noindex"));
-}
-
-export function Layout({ ctx, meta, primaryNav, children }: LayoutProps) {
+export function Layout({ ctx, meta, primaryNav, homeHref, children }: LayoutProps) {
   const { nonce, baseUrl } = ctx;
-  const { canonical, ...merged } = mergeMeta(siteMeta(baseUrl), meta);
-  // The base names the site root, which on a `noindex` page would point a crawler at a URL other
-  // than the one it was just told to drop. Dropped here, so no page has to restate it.
-  const canonicalLink = hidden(merged.robots) || canonical === undefined ? {} : { canonical };
+  const merged = mergeMeta(siteMeta(baseUrl), meta);
   const footerLinks = primaryNav.footer();
   return (
     <html lang='en'>
@@ -47,7 +38,7 @@ export function Layout({ ctx, meta, primaryNav, children }: LayoutProps) {
         <meta charset='utf-8' />
         <meta name='viewport' content='width=device-width, initial-scale=1' />
 
-        {metaTags({ ...merged, title: documentTitle(merged.title), ...canonicalLink }, { nonce })}
+        {metaTags({ ...merged, title: documentTitle(merged.title) }, { nonce })}
 
         {ICON_LINKS.map((link) => (
           <link rel={link.rel} href={link.href} type={link.type} sizes={link.sizes} />
@@ -76,7 +67,7 @@ export function Layout({ ctx, meta, primaryNav, children }: LayoutProps) {
         <header class='sticky top-0 z-50 border-b border-border'>
           <div class='absolute inset-0 -z-10 bg-background/80 backdrop-blur-lg' aria-hidden='true' />
           <div class='mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-10'>
-            <a href={routes.home.href()} class='flex items-center gap-3' aria-label='Forge Studio — Home'>
+            <a href={homeHref} class='flex items-center gap-3' aria-label='Forge Studio — Home'>
               <div class='h-9 shrink-0'>
                 <CoreIcon name='logo' class='h-7 w-auto md:h-10' />
               </div>

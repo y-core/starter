@@ -1,23 +1,22 @@
-import type { Forge } from "@y-core/forge/app";
+import type { Forge, MiddlewareCsrfPolicy } from "@y-core/forge/app";
 import type { AuthNotifier } from "@y-core/forge/auth"; /* feature:auth */
 import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
-import type { JSXNode } from "@y-core/forge/render/jsx";
+import type { LogChannel } from "@y-core/forge/logging";
 import type { SecurityHeadersOptions } from "@y-core/forge/security";
-import type { NavSlotRender } from "@y-core/forge/ui/chrome";
+import type { NavContribution, NavState, PrimaryNav } from "@y-core/forge/ui/chrome";
 import type { v } from "@y-core/forge/validation";
 
 import type { AppConfigSchema } from "./config";
 import type { Env } from "./env.schema";
-import type { PrimaryNav } from "./nav";
 
 /** This deployment's validated configuration, as every handler and guard reads it. @public */
 export type AppConfig = v.InferOutput<typeof AppConfigSchema>;
 
-/** The navbar filters this request's viewer holds and the slots rendered for them, merged from every contributed resolver. @public */
-export interface NavState {
-  activeFilters: string[];
-  slots: Record<string, JSXNode | NavSlotRender>;
-}
+/** This app's primary navbar, whose contributions resolve their viewer state against the request. @public */
+export type AppPrimaryNav = PrimaryNav<ForgeAppContext<AppEnv>, NavState>;
+
+/** One slice's entries on this app's navbar, naming each link by a key of `K`. @public */
+export type AppNavContribution<K extends string> = NavContribution<K, ForgeAppContext<AppEnv>, NavState>;
 
 /** The per-request presentation values a view is rendered against. @public */
 export interface RenderContext {
@@ -27,8 +26,14 @@ export interface RenderContext {
   nav: NavState;
 }
 
+/** What one slice adds to the app's CSRF policy: targets whose tokens bind no session, and paths it neither mints nor verifies on. @public */
+export type AppCsrfScope = Pick<MiddlewareCsrfPolicy, "unboundPaths" | "exclude">;
+
 /** This Worker's bindings, as declared in `wrangler.jsonc`. @public */
 export type AppEnv = Env;
+
+/** The channels every logger this app builds writes to, chosen per env. @public */
+export type AppLogChannels = (env: AppEnv) => LogChannel[];
 
 /** The request context every controller, guard and view of this app receives. @public */
 export type AppContext = ForgeAppContext<AppEnv, Record<string, string>, AppConfig>;
@@ -36,7 +41,9 @@ export type AppContext = ForgeAppContext<AppEnv, Record<string, string>, AppConf
 /** What `#app/relax` adds to the app, which every build but `forge cf dev` resolves to nothing. @public */
 export interface DevWiring {
   csp: Partial<SecurityHeadersOptions>;
-  /** Registers dev-only routes and their bar links, ahead of the asset catch-all. */
-  mount?: ((app: Forge<AppEnv>, nav: PrimaryNav) => void) | undefined;
-  notifier?: AuthNotifier | undefined; // feature:auth
+  /** Registers dev-only routes, ahead of the asset catch-all. */
+  mount?: ((app: Forge<AppEnv>) => void) | undefined;
+  /** The bar links to the routes `mount` registers. */
+  nav?: AppNavContribution<string> | undefined;
+  notifier?: ((channels: LogChannel[]) => AuthNotifier) | undefined; // feature:auth
 }

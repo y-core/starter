@@ -5,17 +5,17 @@ import { CoreIcon } from "@assets";
 import { Button, Card, Form, FormField, Input, Spinner, Textarea, Turnstile } from "@y-core/forge/ui/core";
 
 import type { ContactContent } from "../model/types";
-import { contactRouteMap } from "../routes";
 
 /** What the contact section renders against: its copy, and the per-request token and widget key. @public */
 export interface ContactSectionProps {
   content: ContactContent;
   csrfToken: string;
   turnstileSiteKey: string;
+  submitHref: string;
 }
 
 /** The enquiry section the contact slice contributes to the home page. @public */
-export function ContactSection({ content, csrfToken, turnstileSiteKey }: ContactSectionProps) {
+export function ContactSection({ content, csrfToken, turnstileSiteKey, submitHref }: ContactSectionProps) {
   return (
     <section id='contact' class='px-6 py-20 lg:px-10'>
       <div class='mx-auto max-w-7xl'>
@@ -46,7 +46,7 @@ export function ContactSection({ content, csrfToken, turnstileSiteKey }: Contact
             <Form
               data-ref='contact-form'
               class='space-y-5'
-              hx-post={contactRouteMap.submit.href()}
+              hx-post={submitHref}
               hx-target='#contact-result'
               hx-swap='innerHTML'
               hx-disable="find [data-ref='contact-submit']"

@@ -1,4 +1,5 @@
-import { type Dial, DIALS, type DialValues, PRESET_PARAM, SCHEME_PRESETS } from "@y-core/forge/ui/contracts/theme";
+import { DIALS, PRESET_PARAM, SCHEME_PRESETS } from "@y-core/forge/ui/contracts/theme";
+import type { Dial, DialValues } from "@y-core/forge/ui/contracts/theme";
 
 /** Reads one dial off the query string, clamped to its range and rounded to its step. */
 function readDial(params: URLSearchParams, dial: Dial): number {

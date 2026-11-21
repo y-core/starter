@@ -4,14 +4,15 @@
 import { CoreIcon } from "@assets";
 import { dependentSelect, inlineValidation, liveSearch, paginatedTableLink } from "@y-core/forge/render/htmx";
 import type { FC } from "@y-core/forge/render/jsx";
-import type { Appearance, Size, Tone } from "@y-core/forge/ui/contracts";
 import { APPEARANCES, TONES } from "@y-core/forge/ui/contracts";
 import { Button, FormField, Input, Select } from "@y-core/forge/ui/core";
 import { FlashOob } from "@y-core/forge/ui/server";
+import type { FlashType } from "@y-core/forge/ui/server";
 
+import { SEARCH_TERM_MAX, showcaseCategoryItems, showcaseSearch, showcaseTablePage } from "../model/fragments";
+import { SHOWCASE_PATHS } from "../model/paths";
 import type { DependentData, PaginateData, PreviewData, SearchData, ToastData, ValidateData } from "../model/types";
-import { showcaseRouteMap } from "../routes";
-import { CatalogNote, CatalogPanel } from "./components";
+import { CatalogNote, CatalogPanel } from "./catalog";
 
 /** @public */ export const SHOW_SEARCH_ID = "show-search-results";
 /** @public */ export const SHOW_VALIDATE_ID = "show-validate-field";
@@ -19,76 +20,18 @@ import { CatalogNote, CatalogPanel } from "./components";
 /** @public */ export const SHOW_DEPENDENT_ID = "show-dependent-select";
 /** @public */ export const SHOW_PREVIEW_ID = "show-preview-button";
 
-const SEARCH_CORPUS = [
-  "Alert",
-  "Avatar",
-  "Badge",
-  "Button",
-  "Card",
-  "Field",
-  "Form",
-  "Icon",
-  "Input",
-  "Label",
-  "Popover",
-  "Progress",
-  "Select",
-  "Separator",
-  "Skeleton",
-  "Spinner",
-  "Textarea",
-  "Toast",
-  "ToggleGroup",
-];
-
-const TABLE_ROWS = [
-  { id: 1, name: "Alert", category: "Feedback" },
-  { id: 2, name: "Avatar", category: "Display" },
-  { id: 3, name: "Badge", category: "Display" },
-  { id: 4, name: "Button", category: "Action" },
-  { id: 5, name: "Card", category: "Layout" },
-  { id: 6, name: "Field", category: "Form" },
-  { id: 7, name: "Form", category: "Form" },
-  { id: 8, name: "Icon", category: "Display" },
-  { id: 9, name: "Input", category: "Form" },
-  { id: 10, name: "Label", category: "Form" },
-  { id: 11, name: "Popover", category: "Overlay" },
-  { id: 12, name: "Progress", category: "Feedback" },
-  { id: 13, name: "Select", category: "Form" },
-  { id: 14, name: "Separator", category: "Layout" },
-  { id: 15, name: "Skeleton", category: "Feedback" },
-  { id: 16, name: "Spinner", category: "Feedback" },
-  { id: 17, name: "Textarea", category: "Form" },
-  { id: 18, name: "Toast", category: "Feedback" },
-  { id: 19, name: "ToggleGroup", category: "Action" },
-];
-
-const PAGE_SIZE = 6;
-const TOTAL_PAGES = Math.ceil(TABLE_ROWS.length / PAGE_SIZE);
-
-const CATEGORY_ITEMS: Record<string, string[]> = {
-  fruit: ["Apple", "Banana", "Cherry", "Mango", "Papaya"],
-  vegetable: ["Broccoli", "Carrot", "Celery", "Kale", "Spinach"],
-  grain: ["Barley", "Millet", "Oats", "Quinoa", "Wheat"],
-};
-
 /** Live button preview from tone + appearance + size query params. @public */
-export const PreviewFragment: FC<{ data: PreviewData }> = ({ data }) => {
-  const tone = (TONES as readonly string[]).includes(data.tone) ? (data.tone as Tone) : "primary";
-  const appearance = (APPEARANCES as readonly string[]).includes(data.appearance) ? (data.appearance as Appearance) : "solid";
-  const size = (["sm", "md", "lg"].includes(data.size) ? data.size : "md") as Size;
-  return (
-    <div id={SHOW_PREVIEW_ID} class='flex items-center justify-center rounded-box border border-border bg-muted p-8'>
-      <Button tone={tone} appearance={appearance} size={size}>
-        Preview
-      </Button>
-    </div>
-  );
-};
+export const PreviewFragment: FC<{ data: PreviewData }> = ({ data }) => (
+  <div id={SHOW_PREVIEW_ID} class='flex items-center justify-center rounded-box border border-border bg-muted p-8'>
+    <Button tone={data.tone} appearance={data.appearance} size={data.size}>
+      Preview
+    </Button>
+  </div>
+);
 
 /** Inline email validation field fragment. @public */
 export const ValidateFragment: FC<{ data: ValidateData }> = ({ data }) => {
-  const isValid = data.email.length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email);
+  const isValid = data.valid;
   const showError = data.email.length > 0 && !isValid;
   return (
     <FormField id={SHOW_VALIDATE_ID} invalid={showError}>
@@ -100,7 +43,7 @@ export const ValidateFragment: FC<{ data: ValidateData }> = ({ data }) => {
         placeholder='you@example.com'
         value={data.email}
         field={{ name: "email", error: showError ? "Please enter a valid email address." : "", description: isValid }}
-        {...inlineValidation({ get: showcaseRouteMap.api.validate.href(), target: `#${SHOW_VALIDATE_ID}`, trigger: "change delay:200ms, blur" })}
+        {...inlineValidation({ get: SHOWCASE_PATHS.api.validate, target: `#${SHOW_VALIDATE_ID}`, trigger: "change delay:200ms, blur" })}
       />
       {showError ? (
         <FormField.Error name='email'>
@@ -118,33 +61,23 @@ export const ValidateFragment: FC<{ data: ValidateData }> = ({ data }) => {
 };
 
 /** Filtered component search results list. @public */
-export const SearchFragment: FC<{ data: SearchData }> = ({ data }) => {
-  const q = data.q.toLowerCase().trim();
-  const results = q ? SEARCH_CORPUS.filter((name) => name.toLowerCase().includes(q)) : SEARCH_CORPUS;
-  return (
-    <ul id={SHOW_SEARCH_ID} class='grid grid-cols-2 gap-2 sm:grid-cols-3'>
-      {results.length === 0 ? (
-        <li class='col-span-3 py-4 text-center text-sm text-muted-foreground'>No components match.</li>
-      ) : (
-        results.map((name) => (
-          <li key={name} class='rounded-lg border border-border bg-card px-3 py-2 text-sm text-card-foreground'>
-            {name}
-          </li>
-        ))
-      )}
-    </ul>
-  );
-};
+export const SearchFragment: FC<{ data: SearchData }> = ({ data }) => (
+  <ul id={SHOW_SEARCH_ID} class='grid grid-cols-2 gap-2 sm:grid-cols-3'>
+    {data.results.length === 0 ? (
+      <li class='col-span-3 py-4 text-center text-sm text-muted-foreground'>No components match.</li>
+    ) : (
+      data.results.map((name) => (
+        <li key={name} class='rounded-lg border border-border bg-card px-3 py-2 text-sm text-card-foreground'>
+          {name}
+        </li>
+      ))
+    )}
+  </ul>
+);
 
 /** Paginated table fragment with next/prev links. @public */
 export const PaginateFragment: FC<{ data: PaginateData }> = ({ data }) => {
-  const { page } = data;
-  const safePage = Math.min(Math.max(1, page), TOTAL_PAGES);
-  const rows = TABLE_ROWS.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const hasPrev = safePage > 1;
-  const hasNext = safePage < TOTAL_PAGES;
-
-  const paginateAttrs = (p: number) => paginatedTableLink({ get: showcaseRouteMap.api.paginate.href(), target: `#${SHOW_PAGINATE_ID}`, page: p });
+  const paginateAttrs = (p: number) => paginatedTableLink({ get: SHOWCASE_PATHS.api.paginate, target: `#${SHOW_PAGINATE_ID}`, page: p });
 
   return (
     <div id={SHOW_PAGINATE_ID}>
@@ -157,7 +90,7 @@ export const PaginateFragment: FC<{ data: PaginateData }> = ({ data }) => {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {data.rows.map((row) => (
             <tr key={row.id} class='border-b border-border hover:bg-accent'>
               <td class='py-2 ps-4 pe-4 font-mono text-xs text-muted-foreground'>{row.id}</td>
               <td class='py-2 pe-4 font-medium text-foreground'>{row.name}</td>
@@ -168,19 +101,19 @@ export const PaginateFragment: FC<{ data: PaginateData }> = ({ data }) => {
       </table>
       <div class='flex items-center justify-between border-t border-border px-4 py-3'>
         <span class='text-xs text-muted-foreground'>
-          Page {safePage} of {TOTAL_PAGES}
+          Page {data.page} of {data.pages}
         </span>
         <div class='flex gap-2'>
-          {hasPrev ? (
-            <Button tone='neutral' appearance='outline' size='sm' {...paginateAttrs(safePage - 1)}>
+          {data.previous === null ? null : (
+            <Button tone='neutral' appearance='outline' size='sm' {...paginateAttrs(data.previous)}>
               Previous
             </Button>
-          ) : null}
-          {hasNext ? (
-            <Button tone='neutral' appearance='outline' size='sm' {...paginateAttrs(safePage + 1)}>
+          )}
+          {data.next === null ? null : (
+            <Button tone='neutral' appearance='outline' size='sm' {...paginateAttrs(data.next)}>
               Next
             </Button>
-          ) : null}
+          )}
         </div>
       </div>
     </div>
@@ -188,27 +121,22 @@ export const PaginateFragment: FC<{ data: PaginateData }> = ({ data }) => {
 };
 
 /** Repopulated select fragment for the chosen category. @public */
-export const DependentFragment: FC<{ data: DependentData }> = ({ data }) => {
-  const items = CATEGORY_ITEMS[data.category] ?? CATEGORY_ITEMS.fruit ?? [];
-  return (
-    <FormField id={SHOW_DEPENDENT_ID} class='gap-1.5'>
-      <FormField.Label for='dependent-item'>Item</FormField.Label>
-      <Select id='dependent-item' name='item' icon={CoreIcon}>
-        {items.map((item) => (
-          <Select.Option key={item} value={item.toLowerCase()}>
-            {item}
-          </Select.Option>
-        ))}
-      </Select>
-    </FormField>
-  );
-};
+export const DependentFragment: FC<{ data: DependentData }> = ({ data }) => (
+  <FormField id={SHOW_DEPENDENT_ID} class='gap-1.5'>
+    <FormField.Label for='dependent-item'>Item</FormField.Label>
+    <Select id='dependent-item' name='item' icon={CoreIcon}>
+      {data.items.map((item) => (
+        <Select.Option key={item} value={item.toLowerCase()}>
+          {item}
+        </Select.Option>
+      ))}
+    </Select>
+  </FormField>
+);
 
 /** OOB flash toast fragment. @public */
 export const ToastFragment: FC<{ data: ToastData }> = ({ data }) => {
-  const validTypes = ["success", "info", "warning", "error"] as const;
-  type FlashType = (typeof validTypes)[number];
-  const type: FlashType = (validTypes.includes(data.type as FlashType) ? data.type : "success") as FlashType;
+  const { type } = data;
   const messages: { type: FlashType; text: string; title: string }[] = [
     { type, title: type.charAt(0).toUpperCase() + type.slice(1), text: `This is a ${type} toast notification.` },
   ];
@@ -220,7 +148,7 @@ export const PreviewSection: FC = () => (
   <CatalogPanel id='demo-preview' title='Live Preview' description='Choose tone, appearance and size — the button updates live via HTMX GET.'>
     <form
       class='flex flex-wrap items-end gap-3'
-      hx-get={showcaseRouteMap.api.preview.href()}
+      hx-get={SHOWCASE_PATHS.api.preview}
       hx-target={`#${SHOW_PREVIEW_ID}`}
       hx-swap='outerHTML'
       hx-trigger='change'>
@@ -266,7 +194,7 @@ export const ValidateSection: FC = () => (
     title='Inline Validation'
     description='Type an email — validation runs on blur via HTMX GET, swapping only the field.'>
     <div class='max-w-sm'>
-      <ValidateFragment data={{ email: "" }} />
+      <ValidateFragment data={{ email: "", valid: false }} />
     </div>
     <CatalogNote>
       Uses <code>inlineValidation()</code> from <code>@y-core/forge/render/htmx</code>.
@@ -283,11 +211,12 @@ export const SearchSection: FC = () => (
         <Input
           type='search'
           placeholder='Search components…'
+          maxlength={SEARCH_TERM_MAX}
           field={{ name: "q" }}
-          {...liveSearch({ get: showcaseRouteMap.api.search.href(), target: `#${SHOW_SEARCH_ID}` })}
+          {...liveSearch({ get: SHOWCASE_PATHS.api.search, target: `#${SHOW_SEARCH_ID}` })}
         />
       </FormField>
-      <SearchFragment data={{ q: "" }} />
+      <SearchFragment data={showcaseSearch("")} />
     </div>
     <CatalogNote>
       Uses <code>liveSearch()</code> with 300 ms debounce.
@@ -299,7 +228,7 @@ export const SearchSection: FC = () => (
 export const PaginateSection: FC = () => (
   <CatalogPanel id='demo-paginate' title='Paginated Table' description='Navigate pages — the table body swaps via HTMX GET.'>
     <div class='overflow-x-auto rounded-xl border border-border'>
-      <PaginateFragment data={{ page: 1 }} />
+      <PaginateFragment data={showcaseTablePage(1)} />
     </div>
     <CatalogNote>
       Uses <code>paginatedTableLink()</code> helper on each page button.
@@ -317,14 +246,14 @@ export const DependentSection: FC = () => (
           id='dependent-category'
           name='category'
           icon={CoreIcon}
-          {...dependentSelect({ get: showcaseRouteMap.api.dependent.href(), target: `#${SHOW_DEPENDENT_ID}` })}>
+          {...dependentSelect({ get: SHOWCASE_PATHS.api.dependent, target: `#${SHOW_DEPENDENT_ID}` })}>
           <Select.Option value='fruit'>Fruit</Select.Option>
           <Select.Option value='vegetable'>Vegetable</Select.Option>
           <Select.Option value='grain'>Grain</Select.Option>
         </Select>
       </FormField>
       <div class='min-w-32 flex-1'>
-        <DependentFragment data={{ category: "fruit" }} />
+        <DependentFragment data={showcaseCategoryItems("fruit")} />
       </div>
     </div>
     <CatalogNote>
@@ -338,13 +267,7 @@ export const ToastSection: FC = () => (
   <CatalogPanel id='demo-toast' title='Flash Toast (OOB)' description='Click a type — a toast is injected OOB into #flash-container via HTMX GET.'>
     <div class='flex flex-wrap gap-3'>
       {(["success", "info", "warning", "error"] as const).map((type) => (
-        <Button
-          key={type}
-          tone='neutral'
-          appearance='outline'
-          size='sm'
-          hx-get={`${showcaseRouteMap.api.toast.href()}?type=${type}`}
-          hx-swap='none'>
+        <Button key={type} tone='neutral' appearance='outline' size='sm' hx-get={`${SHOWCASE_PATHS.api.toast}?type=${type}`} hx-swap='none'>
           {type}
         </Button>
       ))}

@@ -95,4 +95,18 @@ describe("MarkdownDemo", () => {
       { "data-ref": "markdown-viewport-scroller", hidden: "" },
     ]);
   });
+
+  it("renders the show HTML toggle as a disabled, unchecked checkbox until CodeMirror arrives", async () => {
+    expect(attrsOf(await page(), 'data-ref="markdown-viewport-html"')).toEqual({
+      "data-slot": "toggle-input",
+      type: "checkbox",
+      "data-ref": "markdown-viewport-html",
+      disabled: "",
+    });
+  });
+
+  it("renders the autosave status as a readout, with its text before the editor loads", async () => {
+    const status = elementOf(await page(), "output", 'data-ref="markdown-viewport-saved"');
+    expect([attrOf(status, "aria-live"), innerOf(status)]).toEqual(["off", "Autosave starts when the editor loads."]);
+  });
 });

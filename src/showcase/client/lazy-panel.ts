@@ -8,7 +8,7 @@ import {
 } from "../model/lazy-contract";
 
 /** The rows themselves, built rather than server-rendered — that is the cost the deferral defers. */
-function buildPayload(el: Element): Element {
+function createLazyPanel(el: Element): Element {
   const doc = el.ownerDocument;
   const panel = doc.createElement("div");
   panel.setAttribute("class", "w-full space-y-2");
@@ -41,7 +41,7 @@ function mount(el: Element, statusRef: string, loaded: string): void {
   const status = el.querySelector(`[data-ref='${statusRef}']`);
   if (status) status.textContent = loaded;
   // Idempotent: `lazy()` calls `init` once per element, but a re-resumed scope would call it again.
-  if (el.querySelector("ul") === null) el.appendChild(buildPayload(el));
+  if (el.querySelector("ul") === null) el.appendChild(createLazyPanel(el));
 }
 
 /** Marks the lazy demo panel as loaded and renders the module's payload into it. @internal */

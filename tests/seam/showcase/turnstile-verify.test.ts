@@ -1,23 +1,27 @@
-/** The Turnstile verify action as this app mounts it: unconfigured, behind its own request-shape and cross-origin guards. */
+/** The Turnstile verify action as this app mounts it: unconfigured, behind its request-shape, cross-origin, rate-limit and CSRF guards. */
 import { describe, expect, it } from "bun:test";
 
-import { fakeD1 } from "@y-core/forge/testing";
+import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
+import { attrOf, elementOf, mintTestCsrfToken } from "@y-core/forge/testing";
 
-import type { AppEnv } from "../../../src/app/types";
-import { app } from "../../../src/worker";
-import { CONFIG_ENV } from "../../env";
+import { CSRF_SECRET } from "../../env";
+import { app } from "../app";
+import { createShowcaseEnv } from "./env";
 
-const MINIMUM_ENV = {
-  ASSETS: { fetch: async () => new Response("", { status: 200 }) },
-  SITE_ORIGIN: "https://example.com",
-  ...CONFIG_ENV,
-  DB: fakeD1(),
-} as unknown as AppEnv;
+const MINIMUM_ENV = createShowcaseEnv();
 
 const VERIFY_URL = "https://example.com/showcase/ui/api/turnstile-verify";
 
-const post = (body: BodyInit, headers: Record<string, string> = {}) =>
-  app.request(VERIFY_URL, { method: "POST", body, headers: { "Sec-Fetch-Site": "same-origin", ...headers } }, MINIMUM_ENV);
+const CALLER = { "CF-Connecting-IP": "203.0.113.1" };
+
+const verifyToken = () => mintTestCsrfToken(CSRF_SECRET, new URL(VERIFY_URL).pathname);
+
+const post = async (body: BodyInit, headers: Record<string, string> = {}) =>
+  app.request(
+    VERIFY_URL,
+    { method: "POST", body, headers: { "Sec-Fetch-Site": "same-origin", ...CALLER, "X-CSRF-Token": await verifyToken(), ...headers } },
+    MINIMUM_ENV,
+  );
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -78,7 +82,36 @@ describe("the Turnstile verify action's guards", () => {
   });
 
   it("refuses a post carrying no Fetch Metadata with 403, failing closed", async () => {
-    const res = await app.request(VERIFY_URL, { method: "POST", body: form({ email: "ada@example.com" }) }, MINIMUM_ENV);
+    const headers = { ...CALLER, "X-CSRF-Token": await verifyToken() };
+    const res = await app.request(VERIFY_URL, { method: "POST", body: form({ email: "ada@example.com" }), headers }, MINIMUM_ENV);
     expect({ status: res.status, body: await res.text() }).toEqual({ status: 403, body: "Forbidden" });
+  });
+
+  it("answers 503 to a post carrying no CF-Connecting-IP, since the limiter has no caller to key on", async () => {
+    const headers = { "Sec-Fetch-Site": "same-origin", "X-CSRF-Token": await verifyToken() };
+    const res = await app.request(VERIFY_URL, { method: "POST", body: form({ email: "ada@example.com" }), headers }, MINIMUM_ENV);
+    expect({ status: res.status, body: await res.text() }).toEqual({ status: 503, body: "Service Unavailable" });
+  });
+
+  it("refuses a post carrying no CSRF token with 403, before any verdict", async () => {
+    const headers = { "Sec-Fetch-Site": "same-origin", ...CALLER };
+    const res = await app.request(VERIFY_URL, { method: "POST", body: form({ email: "ada@example.com" }), headers }, MINIMUM_ENV);
+    expect(res.status).toBe(403);
+    expect(alertParts(await res.text())).toEqual([null, null, null]);
+  });
+
+  it("answers the verdict for the token the Turnstile page's playground form carries, sent as the form field", async () => {
+    const page = await (await app.request("https://example.com/showcase/ui/turnstile", {}, MINIMUM_ENV)).text();
+    const token = attrOf(elementOf(page, "form", 'action="/showcase/ui/api/turnstile-verify"'), "value", `name="${CSRF_FIELD_DEFAULT}"`);
+    const headers = { "Sec-Fetch-Site": "same-origin", ...CALLER };
+
+    const res = await app.request(
+      VERIFY_URL,
+      { method: "POST", body: form({ email: "ada@example.com", [CSRF_FIELD_DEFAULT]: token }), headers },
+      MINIMUM_ENV,
+    );
+
+    expect(res.status).toBe(200);
+    expect(alertParts(await res.text())).toEqual(UNCONFIGURED);
   });
 });

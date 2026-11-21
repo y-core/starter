@@ -9,12 +9,12 @@ import { OfflineView } from "../../src/views/offline";
 
 describe("OfflineView", () => {
   it('headlines the page "You are offline"', async () => {
-    const html = await render(<OfflineView />);
+    const html = await render(<OfflineView homeHref='/' />);
     expect(innerOf(elementOf(html, "h1"))).toBe("You are offline");
   });
 
   it("links back to the home page", async () => {
-    const html = await render(<OfflineView />);
+    const html = await render(<OfflineView homeHref='/' />);
     expect(attrOf(elementOf(html, "a"), "href")).toBe("/");
   });
 });

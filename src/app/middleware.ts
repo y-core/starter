@@ -1,57 +1,47 @@
-import { applyMiddlewareChain, type Forge, type MiddlewareGuardGroup } from "@y-core/forge/app";
-import { type BindingSpec, bindingSetSchema, getAppContext, type Middleware } from "@y-core/forge/context";
-import { consoleChannel, defineLogRedaction, kvLogChannel } from "@y-core/forge/logging";
-import { cors, requestIdCtx, type SecurityHeadersOptions } from "@y-core/forge/security";
+import { applyMiddlewareChain } from "@y-core/forge/app";
+import type { Forge, MiddlewareContribution } from "@y-core/forge/app";
+import { defineLogRedaction } from "@y-core/forge/logging";
+import { cors, requestIdCtx } from "@y-core/forge/security";
+import type { SecurityHeadersOptions } from "@y-core/forge/security";
 
-import { configStore } from "./config";
-import type { AppConfig, AppEnv } from "./types";
-
-/** What one owner adds to the global chain: the bindings it refuses to serve without, its session, and its global and per-path guards. @public */
-export interface MiddlewareContribution {
-  bindings?: readonly BindingSpec[] | undefined;
-  session?: Middleware | undefined;
-  globals?: readonly Middleware[] | undefined;
-  guards?: readonly MiddlewareGuardGroup<AppEnv>[] | undefined;
-}
-
-/** Answers a cross-origin API call against the allowlist this request's config carries. */
-const corsGuard: Middleware = (context, next) => {
-  const c = getAppContext<AppEnv, Record<string, string>, AppConfig>(context);
-  return cors({ origins: configStore.get(c.env).site.url.allowedOrigins })(context, next);
-};
+import { configStore, resolveCsrfRing } from "./config";
+import { RATELIMITS } from "./env.schema";
+import type { AppCsrfScope, AppEnv, AppLogChannels } from "./types";
 
 const LOG_REDACTION = defineLogRedaction({
   also: ["name", "phone", "message", "code", "sentto", "recipient", "ipaddress", "clientip", "connectingip", "forwardedfor"],
 });
 
-/** The one session the contributions supply, refusing at startup when two each supply one. */
-function contributedSession(contributions: readonly MiddlewareContribution[]): Middleware | undefined {
-  const sessions = contributions.flatMap((contribution) => (contribution.session === undefined ? [] : [contribution.session]));
-  if (sessions.length > 1) throw new Error("middleware: two contributions each supply a session, and the chain takes one.");
-  return sessions[0];
-}
+/** The app's own binding: the optional sink `logging` writes to. */
+const LOGS_CONTRIBUTION: MiddlewareContribution<AppEnv> = {
+  bindings: [{ name: "LOGS_KV", methods: ["get", "put", "list"], label: "a KV namespace binding", optional: true }],
+};
 
-/** Registers the one global chain, merging every contribution into it in array order. */
-export function registerMiddleware(app: Forge<AppEnv>, security: SecurityHeadersOptions, contributions: readonly MiddlewareContribution[]): void {
-  const session = contributedSession(contributions);
+/** Registers the one global chain, merging every contribution into it in array order, under one CSRF policy spanning every scope. */
+export function registerMiddleware(
+  app: Forge<AppEnv>,
+  security: SecurityHeadersOptions,
+  logChannels: AppLogChannels,
+  contributions: readonly MiddlewareContribution<AppEnv>[],
+  csrfScopes: readonly AppCsrfScope[] = [],
+): void {
+  // `"session"` throws at registration without a session slot, which only a contribution supplies.
+  const hasSession = contributions.some((contribution) => contribution.session !== undefined);
   applyMiddlewareChain<AppEnv>(app, {
     // Cloudflare rewrites `CF-*` at the edge, so on Workers they are trustworthy; forge defaults to
     // distrust because the same code behind a bare proxy would let a caller forge them.
     trustCfHeaders: true,
-    logging: {
-      channels: (c) => (c.env.LOGS_KV ? [consoleChannel(), kvLogChannel(c.env.LOGS_KV)] : [consoleChannel()]),
-      bindings: (c) => ({ requestId: requestIdCtx.getOptional(c) }),
-      redact: LOG_REDACTION,
-    },
+    rateLimits: RATELIMITS,
+    logging: { channels: (c) => logChannels(c.env), bindings: (c) => ({ requestId: requestIdCtx.getOptional(c) }), redact: LOG_REDACTION },
     securityHeaders: security,
-    // The refusal this schema raises throws, which is why the builder runs it after the headers
-    // (`forge/ROUTING_AND_MIDDLEWARE.md` §3e).
-    bindings: bindingSetSchema([
-      { name: "LOGS_KV", methods: ["get", "put", "list"], label: "a KV namespace binding", optional: true },
-      ...contributions.flatMap((contribution) => contribution.bindings ?? []),
-    ]),
-    ...(session === undefined ? {} : { session }),
-    globals: contributions.flatMap((contribution) => contribution.globals ?? []),
-    guards: [{ paths: ["/api/*"], guards: [corsGuard] }, ...contributions.flatMap((contribution) => contribution.guards ?? [])],
+    csrf: {
+      ring: resolveCsrfRing,
+      subject: hasSession ? "session" : false,
+      unboundPaths: csrfScopes.flatMap((scope) => scope.unboundPaths ?? []),
+      exclude: csrfScopes.flatMap((scope) => scope.exclude ?? []),
+    },
+    contributions: [LOGS_CONTRIBUTION, ...contributions],
   });
+  // After the chain, so a preflight meets the groups' origin check and limit first (`UPGRADING.md` §6a).
+  app.use("/api/*", cors<AppEnv>({ origins: (env) => configStore.get(env).site.url.allowedOrigins }));
 }

@@ -2,10 +2,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { Forge } from "@y-core/forge/app";
+import { createLogger, requestLogger } from "@y-core/forge/logging";
+import { elementOf, innerOf, mintTestCsrfToken, quietChannel } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { createTurnstileVerifyController } from "../../../src/showcase/controllers/turnstile-verify";
 import { showcaseRouteMap } from "../../../src/showcase/routes";
+import { CONFIG_ENV, CSRF_SECRET } from "../../env";
 
 const VERIFY_URL = "https://example.com/showcase/ui/api/turnstile-verify";
 
@@ -22,7 +25,8 @@ afterAll(() => {
 });
 
 const createVerifyApp = () => {
-  const app = new Forge<AppEnv>();
+  const app = new Forge<AppEnv>(createLogger("app", { channels: [quietChannel()] }));
+  app.use("*", requestLogger<AppEnv>({ channels: () => [quietChannel()] }));
   app.map(
     showcaseRouteMap.api.turnstileVerify,
     createTurnstileVerifyController(() => "secret"),
@@ -30,15 +34,23 @@ const createVerifyApp = () => {
   return app;
 };
 
-const post = (fields: Record<string, string>) => {
+/** What the action's rate-limit and CSRF guards need before the pipeline under test runs. */
+const GUARDED_ENV = { ...CONFIG_ENV, SHOWCASE_RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;
+
+const post = async (fields: Record<string, string>) => {
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
-  return createVerifyApp().request(VERIFY_URL, { method: "POST", body, headers: { "Sec-Fetch-Site": "same-origin" } });
+  const headers = {
+    "Sec-Fetch-Site": "same-origin",
+    "CF-Connecting-IP": "203.0.113.1",
+    "X-CSRF-Token": await mintTestCsrfToken(CSRF_SECRET, new URL(VERIFY_URL).pathname),
+  };
+  return createVerifyApp().request(VERIFY_URL, { method: "POST", body, headers }, GUARDED_ENV);
 };
 
 const alertParts = (html: string) => [
-  html.match(/<div[^>]*data-slot="alert-title"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? null,
-  html.match(/<div[^>]*data-slot="alert-description"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? null,
+  innerOf(elementOf(html, "div", 'data-slot="alert-title"')),
+  innerOf(elementOf(html, "div", 'data-slot="alert-description"')),
 ];
 
 describe("the Turnstile verify action, configured", () => {

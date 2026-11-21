@@ -1,13 +1,17 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { renderShell } from "@y-core/forge/app";
+import { createSecurityEventStore } from "@y-core/forge/auth";
 import { authCtx } from "@y-core/forge/auth/web";
 import { mintCsrf } from "@y-core/forge/form";
 
 import { definePage } from "../../app/handlers";
-import { authWebPaths, resolveAuthRequestServices } from "../app/auth";
-import { authPageRouteMap } from "../routes";
+import { database } from "../../db/mod";
+import { resolveAuthRequestServices } from "../app/auth";
+import { authPageRouteMap, authWebPaths } from "../routes";
 import { AccountView } from "../views/account";
+
+const RECENT_EVENT_LIMIT = 20;
 
 // Not forge's passkey list: the second factor is a switch here, and a landing page belonging to one
 // factor breaks the moment `SECOND_FACTOR_REQUIREMENTS` stops naming it.
@@ -21,6 +25,8 @@ export const accountController = definePage(authPageRouteMap.account, {
     const services = await resolveAuthRequestServices(c);
     const found = await services.users.findById(identity.userId);
     const user = found.ok ? found.data : null;
+    const events = await createSecurityEventStore(database.client(c)).listByUser(identity.userId, { limit: RECENT_EVENT_LIMIT });
+    if (!events.ok) return new Response("Service Unavailable", { status: 503 });
     return {
       email: identity.email,
       emailVerifiedAt: user?.emailVerifiedAt ?? null,
@@ -32,9 +38,10 @@ export const accountController = definePage(authPageRouteMap.account, {
       // route; an optional one would cost the factor read the trigger below defers.
       totpReplacePath: services.factors.mandatory.includes("totp-app") ? authWebPaths.account.totpReplace() : null,
       signoutPath,
-      // Minted for the path it posts to, never borrowed from the page's own: `csrfProtection` binds
+      // Minted for the path it posts to, never borrowed from the page's own: the CSRF policy binds
       // a token to one path, so a shared one is a guaranteed 403.
       signoutToken: await mintCsrf(c, signoutPath),
+      events: events.data,
     };
   },
   view: (c, _config, state) =>

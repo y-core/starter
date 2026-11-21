@@ -40,8 +40,8 @@ export const GOLDEN: readonly GoldenQuery[] = [
 
 /** Questions no document here governs, so retrieval must return nothing rather than a neighbour. @public */
 export const NEGATIVE: readonly string[] = [
-  // An entry only refuses while the corpus has no words for it: "payment webhook retry" stopped
-  // qualifying once the library's `SECURITY_HARDENING.md` brought `webhook` into the vocabulary.
+  // An entry only refuses while the corpus has no words for it, so a question whose terms a governing
+  // document adopts leaves this list.
   "what is the payroll tax withholding schedule",
   "how is a mobile push notification token refreshed",
   "which grpc interceptor handles tracing",

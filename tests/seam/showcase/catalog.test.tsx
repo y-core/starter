@@ -1,17 +1,13 @@
 import { describe, expect, it } from "bun:test";
 
-import { attrOf, elementOf, fakeD1, innerOf, tagOf } from "@y-core/forge/testing";
+import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
+import { attrOf, elementOf, innerOf, mintTestCsrfToken, tagOf } from "@y-core/forge/testing";
 
-import type { AppEnv } from "../../../src/app/types";
-import { app } from "../../../src/worker";
-import { CONFIG_ENV } from "../../env";
+import { CSRF_SECRET } from "../../env";
+import { app } from "../app";
+import { createShowcaseEnv } from "./env";
 
-const MINIMUM_ENV = {
-  ASSETS: { fetch: async () => new Response("", { status: 200 }) },
-  SITE_ORIGIN: "https://example.com",
-  ...CONFIG_ENV,
-  DB: fakeD1(),
-} as unknown as AppEnv;
+const MINIMUM_ENV = createShowcaseEnv();
 
 const NOINDEX = '<meta name="robots" content="noindex">';
 // `aria-live="off"` is the one value that declares no live region, so it is not a marker.
@@ -95,4 +91,94 @@ describe("catalog pages", () => {
       });
     });
   }
+});
+
+describe("the Flash band's createFlash action", () => {
+  const FLASH_URL = "https://example.com/showcase/ui/api/flash";
+  const FORM_POST = { "Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": "same-origin" };
+  const CALLER = { "CF-Connecting-IP": "203.0.113.1" };
+  const flashToken = () => mintTestCsrfToken(CSRF_SECRET, new URL(FLASH_URL).pathname);
+  const post = async (headers: Record<string, string> = {}) =>
+    app.request(
+      FLASH_URL,
+      { method: "POST", body: "", headers: { ...FORM_POST, ...CALLER, "X-CSRF-Token": await flashToken(), ...headers } },
+      MINIMUM_ENV,
+    );
+  const flashCookies = (res: Response) => res.headers.getSetCookie().filter((header) => header.startsWith("show-flash="));
+
+  it("writes the message onto a signed cookie scoped to the catalog, and redirects to the band", async () => {
+    const res = await post();
+    expect([res.status, res.headers.get("location")]).toEqual([303, "/showcase/ui/htmx#flash"]);
+    const cookie = res.headers.getSetCookie().find((header) => header.startsWith("show-flash=")) ?? "";
+    expect(cookie.split("; ").slice(1)).toEqual(["HttpOnly", "Max-Age=60", "Path=/showcase/ui", "SameSite=Lax", "Secure"]);
+  });
+
+  it("hands the message to the next page's FlashContainer once, and clears the cookie as it reads", async () => {
+    const pair = ((await post()).headers.getSetCookie().find((header) => header.startsWith("show-flash=")) ?? "").split(";")[0] ?? "";
+    const res = await app.request("https://example.com/showcase/ui/htmx", { headers: { cookie: pair } }, MINIMUM_ENV);
+    const container = elementOf(await res.text(), "section", 'id="flash-container"');
+
+    expect(innerOf(elementOf(container, "div", 'data-slot="toast-description"'))).toBe(
+      "Written by createFlash before the redirect, read once by this page.",
+    );
+    expect(attrOf(container, "data-tone", 'data-slot="toast"')).toBe("success");
+    expect(
+      res.headers
+        .getSetCookie()
+        .find((header) => header.startsWith("show-flash="))
+        ?.includes("Max-Age=0"),
+    ).toBe(true);
+  });
+
+  it("refuses a cross-site post before writing any flash", async () => {
+    const res = await post({ "Sec-Fetch-Site": "cross-site" });
+    expect(res.status).toBe(403);
+    expect(flashCookies(res)).toEqual([]);
+  });
+
+  // No token, so a content-type guard moved behind the CSRF guard would answer 403 instead.
+  it("refuses a token-less JSON body with 415, the shape check running before the CSRF check", async () => {
+    const res = await app.request(
+      FLASH_URL,
+      { method: "POST", body: "{}", headers: { ...FORM_POST, ...CALLER, "Content-Type": "application/json" } },
+      MINIMUM_ENV,
+    );
+    expect([res.status, await res.text(), flashCookies(res)]).toEqual([415, "Unsupported Media Type", []]);
+  });
+
+  it("refuses a JSON body with 415 though its token, origin and caller are valid, writing no flash", async () => {
+    const res = await app.request(
+      FLASH_URL,
+      { method: "POST", body: "{}", headers: { ...FORM_POST, ...CALLER, "X-CSRF-Token": await flashToken(), "Content-Type": "application/json" } },
+      MINIMUM_ENV,
+    );
+    expect([res.status, await res.text(), flashCookies(res)]).toEqual([415, "Unsupported Media Type", []]);
+  });
+
+  it("answers 503 to a post carrying no CF-Connecting-IP, writing no flash", async () => {
+    const res = await app.request(
+      FLASH_URL,
+      { method: "POST", body: "", headers: { ...FORM_POST, "X-CSRF-Token": await flashToken() } },
+      MINIMUM_ENV,
+    );
+    expect([res.status, await res.text(), flashCookies(res)]).toEqual([503, "Service Unavailable", []]);
+  });
+
+  it("refuses a post carrying no CSRF token with 403, writing no flash", async () => {
+    const res = await app.request(FLASH_URL, { method: "POST", body: "", headers: { ...FORM_POST, ...CALLER } }, MINIMUM_ENV);
+    expect([res.status, flashCookies(res)]).toEqual([403, []]);
+  });
+
+  it("accepts the token the HTMX page's flash form carries, sent as the form field", async () => {
+    const page = await (await app.request("https://example.com/showcase/ui/htmx", {}, MINIMUM_ENV)).text();
+    const token = attrOf(elementOf(page, "form", 'action="/showcase/ui/api/flash"'), "value", `name="${CSRF_FIELD_DEFAULT}"`);
+
+    const res = await app.request(
+      FLASH_URL,
+      { method: "POST", body: new URLSearchParams({ [CSRF_FIELD_DEFAULT]: token }).toString(), headers: { ...FORM_POST, ...CALLER } },
+      MINIMUM_ENV,
+    );
+
+    expect([res.status, flashCookies(res).length]).toEqual([303, 1]);
+  });
 });

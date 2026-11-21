@@ -1,25 +1,19 @@
 import { describe, expect, it } from "bun:test";
 
+import { fakeAssetsFetcher } from "@y-core/forge/testing";
+
 import type { AppEnv } from "../../src/app/types";
-import { app } from "../../src/worker";
-import { CONFIG_ENV } from "../env";
-import { createTestBindings } from "./bindings";
+import { WIDGET_ORIGINS } from "../env";
+import { app } from "./app";
+import { createMinimumEnv } from "./bindings";
+import { normalisedCsp } from "./headers";
 
 const WORKER_SCRIPT = 'self.addEventListener("install", () => {});';
 
-function recordingAssets(): { fetcher: Fetcher; requested: string[] } {
-  const requested: string[] = [];
-  const fetcher = {
-    fetch: async (input: Request) => {
-      requested.push(new URL(input.url).pathname);
-      return new Response(WORKER_SCRIPT, { status: 200, headers: { "content-type": "text/javascript" } });
-    },
-  } as unknown as Fetcher;
-  return { fetcher, requested };
-}
+const workerAssets = () => fakeAssetsFetcher({ "/sw.js": { body: WORKER_SCRIPT, type: "text/javascript" } });
 
-function envWith(assets: Fetcher): AppEnv {
-  return { ASSETS: assets, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
+function envWith(assets: ReturnType<typeof workerAssets>): AppEnv {
+  return { ...createMinimumEnv(), ASSETS: assets } as unknown as AppEnv;
 }
 
 function cspDirectives(header: string | null): Map<string, string[]> {
@@ -33,34 +27,34 @@ function cspDirectives(header: string | null): Map<string, string[]> {
 
 describe("GET /sw.js", () => {
   it("is served from ASSETS with its body and content type intact", async () => {
-    const assets = recordingAssets();
-    const res = await app.request("/sw.js", {}, envWith(assets.fetcher));
-    expect(assets.requested).toEqual(["/sw.js"]);
+    const assets = workerAssets();
+    const res = await app.request("/sw.js", {}, envWith(assets));
+    expect(assets.requests).toEqual(["/sw.js"]);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("text/javascript");
     expect(await res.text()).toBe(WORKER_SCRIPT);
   });
 
   it("carries nosniff", async () => {
-    const res = await app.request("/sw.js", {}, envWith(recordingAssets().fetcher));
+    const res = await app.request("/sw.js", {}, envWith(workerAssets()));
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
   it("carries a CSP whose connect-src admits the worker's own origin", async () => {
-    const res = await app.request("/sw.js", {}, envWith(recordingAssets().fetcher));
-    expect(cspDirectives(res.headers.get("content-security-policy")).get("connect-src")).toContain("'self'");
+    const res = await app.request("/sw.js", {}, envWith(workerAssets()));
+    expect(cspDirectives(normalisedCsp(res)).get("connect-src")).toEqual(["'self'", ...WIDGET_ORIGINS]);
   });
 });
 
 describe("GET / CSP for the worker registration", () => {
   it("admits same-origin scripts, the source a worker falls back to", async () => {
-    const res = await app.request("/", {}, envWith(recordingAssets().fetcher));
-    expect(cspDirectives(res.headers.get("content-security-policy")).get("script-src")).toContain("'self'");
+    const res = await app.request("/", {}, createMinimumEnv());
+    expect(cspDirectives(normalisedCsp(res)).get("script-src")).toEqual(["'self'", "'nonce-N'", ...WIDGET_ORIGINS]);
   });
 
   it("declares neither worker-src nor child-src, so script-src is what governs the worker", async () => {
-    const res = await app.request("/", {}, envWith(recordingAssets().fetcher));
-    const directives = cspDirectives(res.headers.get("content-security-policy"));
+    const res = await app.request("/", {}, createMinimumEnv());
+    const directives = cspDirectives(normalisedCsp(res));
     expect(directives.has("script-src")).toBe(true);
     expect(directives.has("worker-src")).toBe(false);
     expect(directives.has("child-src")).toBe(false);

@@ -1,7 +1,8 @@
 /** The auth group's form pipeline inside workerd, on a sign-in POST whose answer reads no account. */
 import { expect, test } from "@playwright/test";
 import { CSRF_FIELD_DEFAULT, FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/testing/form";
-import { type ServedWorker, serveWorker } from "@y-core/forge/testing/harness";
+import { serveWorker } from "@y-core/forge/testing/harness";
+import type { ServedWorker } from "@y-core/forge/testing/harness";
 
 import { TURNSTILE_TESTING_ENV } from "../../env";
 

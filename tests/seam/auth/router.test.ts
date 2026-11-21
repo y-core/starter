@@ -1,25 +1,48 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 
 import { assets } from "@assets";
 import {
   AUTH_SESSION_MAX_MS,
-  type AuthSecondFactorKind,
+  AUTH_TOTP_LOCKOUT_MS,
   createEmailChangeFlow,
   createNonceStore,
   createUserStore,
   importAuthKeyRing,
 } from "@y-core/forge/auth";
+import type { AuthSecondFactorKind } from "@y-core/forge/auth";
 import { ok } from "@y-core/forge/result";
 import { createD1Client } from "@y-core/forge/storage/db";
-import { attrOf, attrsOf, collectExecutionContext, elementOf, fakeAuthD1, innerOf, mintTestCsrfToken } from "@y-core/forge/testing";
+import {
+  attrOf,
+  attrsOf,
+  buildRequest,
+  captureLogs,
+  collectExecutionContext,
+  elementOf,
+  fakeAuthD1,
+  innerOf,
+  mintTestCsrfToken,
+} from "@y-core/forge/testing";
+import { openBunD1 } from "@y-core/forge/testing/d1/bun";
+import type { TestD1 } from "@y-core/forge/testing/d1/bun";
 import { totpCodes } from "@y-core/forge/testing/totp";
 
+import { configStore, securityHeaders } from "../../../src/app/config";
 import type { AppEnv } from "../../../src/app/types";
-import { accountRouteMap, authPageRouteMap } from "../../../src/auth/routes";
-import { app } from "../../../src/worker";
+import { authPageRouteMap } from "../../../src/auth/routes";
+import { createWorker } from "../../../src/worker";
 import { ADMIN_APPROVAL_CODE, AUTH_KEY_RING, CONFIG_ENV, CSRF_SECRET, TURNSTILE_TESTING_ENV } from "../../env";
+import { app } from "../app";
+import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 import { anonymousSession, signedInSession } from "./session";
-import { sqliteD1 } from "./sqlite-d1";
+
+type AuthApp = typeof app;
+
+/** The production app writing every record to a channel the case reads. */
+function capturedApp() {
+  const capture = captureLogs();
+  return { via: createWorker(securityHeaders, () => [capture.channel]), records: capture.records };
+}
 
 const USER_ID = "01890a5d-ac96-774b-bcce-b302099a8057";
 const USER_EMAIL = "ada@example.com";
@@ -55,10 +78,6 @@ const REASON_WORDS = [
   "not-found",
   "invalid",
 ];
-
-const MOCK_ASSETS = { fetch: async () => new Response("Not Found", { status: 404 }) } as unknown as Fetcher;
-
-const SITE_ORIGIN = "https://example.com";
 
 /** The address every POST arrives from, unless a case is measuring the key or its absence. */
 const CALLER_IP = "203.0.113.1";
@@ -150,9 +169,7 @@ function authEnv(state: AuthState = {}) {
     state.failOn === undefined ? {} : { failOn: state.failOn },
   );
   const env = {
-    ASSETS: MOCK_ASSETS,
-    SITE_ORIGIN,
-    ...CONFIG_ENV,
+    ...createMinimumEnv(),
     DB: db,
     // Present because an absent binding is a 503 rather than a skipped guard; the case that judges
     // the limiter replaces it.
@@ -170,26 +187,26 @@ function claimEnv(verified = true) {
 
 /** The env of a non-admin account holding `factors`, confirmed, on a real SQLite database carrying this app's migration. */
 async function sqliteEnv(factors: readonly AuthSecondFactorKind[], verified = true, email = USER_EMAIL) {
-  const db = sqliteD1();
+  const db = await openBunD1();
   const hex = USER_ID.replaceAll("-", "");
   const now = Date.now();
-  await db.exec(
+  await db.binding.exec(
     `INSERT INTO auth_users (id, email, email_key, email_verified_at, is_admin, created_at, updated_at)
      VALUES (unhex('${hex}'), '${email}', '${email}', ${verified ? now : "NULL"}, 0, ${now}, ${now})`,
   );
   for (const [index, kind] of factors.entries()) {
-    await db.exec(
+    await db.binding.exec(
       `INSERT INTO auth_factors (id, user_id, kind, confirmed_at, created_at, updated_at)
        VALUES (unhex('${index.toString(16).padStart(32, "0")}'), unhex('${hex}'), '${kind}', ${now}, ${now}, ${now})`,
     );
   }
   const { env } = authEnv({ factors: SETTLED });
-  return { env: { ...env, DB: db } as unknown as AppEnv, db };
+  return { env: { ...env, DB: db.binding } as unknown as AppEnv, db };
 }
 
 /** Whether the account the claim runs against holds the administrator role, read off the database. */
-function isAdmin(db: ReturnType<typeof sqliteD1>): boolean {
-  return db.rows<{ is_admin: number }>("SELECT is_admin FROM auth_users")[0]?.is_admin === 1;
+async function isAdmin(db: TestD1): Promise<boolean> {
+  return (await db.rows<{ is_admin: number }>("SELECT is_admin FROM auth_users"))[0]?.is_admin === 1;
 }
 
 function anonymous(env: AppEnv) {
@@ -252,8 +269,16 @@ function formBody(html: string, typed: Record<string, string> = {}): URLSearchPa
   return body;
 }
 
-async function post(path: string, env: AppEnv, cookie: string, token: string, body: BodyInit, contentType?: string): Promise<Response> {
-  return app.request(
+async function post(
+  path: string,
+  env: AppEnv,
+  cookie: string,
+  token: string,
+  body: BodyInit,
+  contentType?: string,
+  via: AuthApp = app,
+): Promise<Response> {
+  return via.request(
     path,
     {
       method: "POST",
@@ -289,16 +314,16 @@ async function emailChangeToken(db: Parameters<typeof createD1Client>[0]): Promi
 }
 
 /** Opens a confirmation link, as a browser behind Cloudflare would: the limiter's key rides on every request. */
-function openLink(env: AppEnv, token?: string, cookie?: string): Promise<Response> {
+function openLink(env: AppEnv, token?: string, cookie?: string, via: AuthApp = app): Promise<Response> {
   const query = token === undefined ? "" : `?token=${encodeURIComponent(token)}`;
-  return app.request(`${CONFIRM_PATH}${query}`, { headers: { ...CALLER, ...(cookie === undefined ? {} : { cookie }) } }, env);
+  return via.request(`${CONFIRM_PATH}${query}`, { headers: { ...CALLER, ...(cookie === undefined ? {} : { cookie }) } }, env);
 }
 
-/** Opens the link and submits the form it renders, as its owner's browser would. */
-async function confirm(env: AppEnv, token: string): Promise<Response> {
+/** Opens the link and submits the form it renders, as its owner's browser would, through `via`. */
+async function confirm(env: AppEnv, token: string, via: AuthApp = app): Promise<Response> {
   const { cookie } = await anonymous(env);
-  const html = await (await openLink(env, token, cookie)).text();
-  return post(CONFIRM_PATH, env, cookie, attrOf(html, "value", 'data-slot="form-csrf"'), formBody(html));
+  const html = await (await openLink(env, token, cookie, via)).text();
+  return post(CONFIRM_PATH, env, cookie, attrOf(html, "value", 'data-slot="form-csrf"'), formBody(html), undefined, via);
 }
 
 /** Posts `body` to the confirmation path under a valid session-bound CSRF token, with no page opened first. */
@@ -329,7 +354,7 @@ describe("auth mount", () => {
 
   it("carries the security headers onto a guard refusal", async () => {
     const { env } = authEnv();
-    const res = await app.request("/account/passkeys", {}, env);
+    const res = await app.request("/account/passkeys", { headers: CALLER }, env);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
   });
@@ -338,7 +363,7 @@ describe("auth mount", () => {
 describe("requireAuth on /account", () => {
   it("sends an anonymous visitor to sign-in with the return path", async () => {
     const { env } = authEnv();
-    const res = await app.request("/account/passkeys", {}, env);
+    const res = await app.request("/account/passkeys", { headers: CALLER }, env);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/auth/signin?next=%2Faccount%2Fpasskeys");
   });
@@ -346,7 +371,7 @@ describe("requireAuth on /account", () => {
   it("admits a signed-in visitor who owes nothing", async () => {
     const { env } = authEnv({ factors: SETTLED });
     const { cookie } = await signedIn(env, true);
-    const res = await app.request("/account/passkeys", { headers: { cookie } }, env);
+    const res = await app.request("/account/passkeys", { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(200);
     expect(headingOf(await res.text())).toBe('<h1 class="text-xl">Your passkeys</h1>');
   });
@@ -360,7 +385,7 @@ describe("the absolute session lifetime and the session row", () => {
   it("refuses a session carrying no sign-in token", async () => {
     const { env } = authEnv({ factors: SETTLED });
     const { cookie } = await anonymous(env);
-    const res = await app.request("/account/passkeys", { headers: { cookie } }, env);
+    const res = await app.request("/account/passkeys", { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(SIGNIN_NEXT);
   });
@@ -368,7 +393,7 @@ describe("the absolute session lifetime and the session row", () => {
   it("refuses a session established longer ago than the absolute lifetime", async () => {
     const { env } = authEnv({ factors: SETTLED });
     const { cookie } = await signedIn(env, true, Date.now() - AUTH_SESSION_MAX_MS);
-    const res = await app.request("/account/passkeys", { headers: { cookie } }, env);
+    const res = await app.request("/account/passkeys", { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(SIGNIN_NEXT);
   });
@@ -378,10 +403,10 @@ describe("the absolute session lifetime and the session row", () => {
   it("signs the visitor out once the session's row is deleted", async () => {
     const { env, db } = await sqliteEnv(SETTLED);
     const { cookie } = await signedIn(env, true);
-    expect((await app.request("/account/passkeys", { headers: { cookie } }, env)).status).toBe(200);
+    expect((await app.request("/account/passkeys", { headers: { ...CALLER, cookie } }, env)).status).toBe(200);
 
-    await db.exec("DELETE FROM auth_sessions");
-    const res = await app.request("/account/passkeys", { headers: { cookie } }, env);
+    await db.binding.exec("DELETE FROM auth_sessions");
+    const res = await app.request("/account/passkeys", { headers: { ...CALLER, cookie } }, env);
 
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(SIGNIN_NEXT);
@@ -391,7 +416,7 @@ describe("the absolute session lifetime and the session row", () => {
     const { env } = await sqliteEnv(SETTLED);
     let { cookie } = await signedIn(env, true);
     for (let request = 0; request < 3; request += 1) {
-      const res = await app.request("/account/passkeys", { headers: { cookie } }, env);
+      const res = await app.request("/account/passkeys", { headers: { ...CALLER, cookie } }, env);
       expect(res.status).toBe(200);
       cookie = sessionCookieAfter(res, cookie);
     }
@@ -404,7 +429,7 @@ describe("the second-factor configuration this app ships", () => {
   it("sends a signed-in visitor owing the mandatory factor to the page that enrols it", async () => {
     const { env } = authEnv();
     const { cookie } = await signedIn(env);
-    const res = await app.request(authPageRouteMap.account.href(), { headers: { cookie } }, env);
+    const res = await app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/auth/enrol/totp");
   });
@@ -421,7 +446,7 @@ describe("the second-factor configuration this app ships", () => {
   it("owes the mandatory factor to a visitor who enrolled only the optional one", async () => {
     const { env } = authEnv({ factors: ["passkey"] });
     const { cookie } = await signedIn(env, true);
-    const res = await app.request(authPageRouteMap.account.href(), { headers: { cookie } }, env);
+    const res = await app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/auth/enrol/totp");
   });
@@ -431,7 +456,7 @@ describe("the second-factor configuration this app ships", () => {
   it("sends an enrolled visitor carrying no step-up to the page that takes one", async () => {
     const { env } = authEnv({ factors: SETTLED });
     const { cookie } = await signedIn(env);
-    const res = await app.request(authPageRouteMap.account.href(), { headers: { cookie } }, env);
+    const res = await app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/auth/verify");
   });
@@ -439,9 +464,9 @@ describe("the second-factor configuration this app ships", () => {
   it("names the mandatory factor as the enrolment a settled visitor is bounced from", async () => {
     const { env } = authEnv({ factors: SETTLED });
     const { cookie } = await signedIn(env, true);
-    const res = await app.request("/auth/enrol/totp", { headers: { cookie } }, env);
+    const res = await app.request("/auth/enrol/totp", { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe(authPageRouteMap.account.href());
+    expect(res.headers.get("location")).toBe("/account");
   });
 });
 
@@ -452,6 +477,8 @@ describe("the authenticator-app factor", () => {
   const TOTP_EMAIL = "ada+totp@example.com";
   const ENROL_REFUSAL = "That code did not match. Enter the code your app shows now.";
   const STEP_UP_REFUSAL = `<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty">${ENROL_REFUSAL}</div>`;
+  const STEP_UP_THROTTLED =
+    '<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty">Too many attempts. Wait a while, then try again.</div>';
 
   /** An account that has confirmed no second factor, and so owes the mandatory one, signed in without a step-up. */
   async function owing() {
@@ -485,14 +512,14 @@ describe("the authenticator-app factor", () => {
   }
 
   /** Whether each authenticator-app row the account holds is confirmed. */
-  function confirmations(db: ReturnType<typeof sqliteD1>): boolean[] {
-    return db
-      .rows<{ confirmed_at: number | null }>("SELECT confirmed_at FROM auth_factors WHERE kind = 'totp-app'")
-      .map((row) => row.confirmed_at !== null);
+  async function confirmations(db: TestD1): Promise<boolean[]> {
+    return (await db.rows<{ confirmed_at: number | null }>("SELECT confirmed_at FROM auth_factors WHERE kind = 'totp-app'")).map(
+      (row) => row.confirmed_at !== null,
+    );
   }
 
   function account(env: AppEnv, cookie: string): Promise<Response> {
-    return app.request(authPageRouteMap.account.href(), { headers: { cookie } }, env);
+    return app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env);
   }
 
   /** An account that enrolled its app with the code one step back, and has not yet stepped up with it. */
@@ -508,7 +535,7 @@ describe("the authenticator-app factor", () => {
   it("sends a signed-in visitor who has enrolled no app from the account page to the enrolment page", async () => {
     const { env, cookie, db } = await owing();
     const res = await account(env, cookie);
-    db.close();
+    await db.dispose();
 
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe(ENROL_PATH);
@@ -517,7 +544,7 @@ describe("the authenticator-app factor", () => {
   it("shows a setup link naming the account, which an authenticator app can read once the page's escaping is undone", async () => {
     const { env, cookie, db } = await owing();
     const { uri } = await enrolmentPage(env, cookie);
-    db.close();
+    await db.dispose();
     const parsed = new URL(uri);
 
     expect(parsed.protocol).toBe("otpauth:");
@@ -525,12 +552,29 @@ describe("the authenticator-app factor", () => {
     expect(parsed.searchParams.get("secret")).toMatch(/^[A-Z2-7]+=*$/);
   });
 
+  // Read per request, so a name config holds reaches the link rather than one fixed when the module loaded.
+  it("names the issuer config holds, read when the page is served", async () => {
+    const { env, cookie, db } = await owing();
+    const read = configStore.get.bind(configStore);
+    const renamed = spyOn(configStore, "get").mockImplementation((bindings) => {
+      const config = read(bindings);
+      return { ...config, auth: { ...config.auth, rpName: "Renamed Studio" } };
+    });
+    try {
+      const { uri } = await enrolmentPage(env, cookie);
+      expect(new URL(uri).searchParams.get("issuer")).toBe("Renamed Studio");
+    } finally {
+      renamed.mockRestore();
+      await db.dispose();
+    }
+  });
+
   it("confirms the enrolment for the code the app showed one step back, and sends the visitor on to step up", async () => {
     const { env, cookie, db } = await owing();
     const { form, uri } = await enrolmentPage(env, cookie);
     const res = await enrol(env, cookie, form, (await totpCodes(uri, Date.now())).previous);
-    const confirmed = confirmations(db);
-    db.close();
+    const confirmed = await confirmations(db);
+    await db.dispose();
 
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe(VERIFY_PATH);
@@ -542,8 +586,8 @@ describe("the authenticator-app factor", () => {
     const { form, uri } = await enrolmentPage(env, cookie);
     const res = await enrol(env, cookie, form, mistyped((await totpCodes(uri, Date.now())).current));
     const html = await res.text();
-    const confirmed = confirmations(db);
-    db.close();
+    const confirmed = await confirmations(db);
+    await db.dispose();
 
     expect(res.status).toBe(422);
     expect(elementOf(html, "p", 'data-slot="field-error"')).toBe(fieldRefusal(ENROL_REFUSAL, "code"));
@@ -555,8 +599,8 @@ describe("the authenticator-app factor", () => {
     const { form, uri } = await enrolmentPage(env, cookie);
     const res = await enrol(env, cookie, form, (await totpCodes(uri, Date.now() - 90_000)).current);
     const html = await res.text();
-    const confirmed = confirmations(db);
-    db.close();
+    const confirmed = await confirmations(db);
+    await db.dispose();
 
     expect(res.status).toBe(422);
     expect(elementOf(html, "p", 'data-slot="field-error"')).toBe(fieldRefusal(ENROL_REFUSAL, "code"));
@@ -569,12 +613,12 @@ describe("the authenticator-app factor", () => {
     const res = await stepUp(env, cookie, id, codes.current);
     const after = await account(env, sessionCookieAfter(res, cookie));
     const html = await after.text();
-    db.close();
+    await db.dispose();
 
     expect(before.status).toBe(303);
     expect(before.headers.get("location")).toBe(VERIFY_PATH);
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe(accountRouteMap.recoveryCodes.href());
+    expect(res.headers.get("location")).toBe("/account/recovery-codes");
     expect(after.status).toBe(200);
     expect(headingOf(html)).toBe('<h1 class="text-xl">Your account</h1>');
   });
@@ -584,7 +628,7 @@ describe("the authenticator-app factor", () => {
     const res = await stepUp(env, cookie, id, codes.previous);
     const html = await res.text();
     const after = await account(env, cookie);
-    db.close();
+    await db.dispose();
 
     expect(res.status).toBe(422);
     expect(alertDescriptionOf(html)).toBe(STEP_UP_REFUSAL);
@@ -597,10 +641,27 @@ describe("the authenticator-app factor", () => {
     const res = await stepUp(env, cookie, id, mistyped(codes.current));
     const html = await res.text();
     const after = await account(env, cookie);
-    db.close();
+    await db.dispose();
 
     expect(res.status).toBe(422);
     expect(alertDescriptionOf(html)).toBe(STEP_UP_REFUSAL);
+    expect(after.status).toBe(303);
+    expect(after.headers.get("location")).toBe(VERIFY_PATH);
+  });
+
+  it("refuses a step-up past the factor's five-guess budget with 429, the throttle alert and Retry-After of its lockout, even for the right code", async () => {
+    const { env, cookie, id, db, codes } = await enrolled();
+    const wrong = [];
+    for (let attempt = 0; attempt < 5; attempt += 1) wrong.push((await stepUp(env, cookie, id, mistyped(codes.current))).status);
+    const res = await stepUp(env, cookie, id, codes.current);
+    const html = await res.text();
+    const after = await account(env, cookie);
+    await db.dispose();
+
+    expect(wrong).toEqual([422, 422, 422, 422, 422]);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe(String(AUTH_TOTP_LOCKOUT_MS / 1000));
+    expect(alertDescriptionOf(html)).toBe(STEP_UP_THROTTLED);
     expect(after.status).toBe(303);
     expect(after.headers.get("location")).toBe(VERIFY_PATH);
   });
@@ -610,7 +671,7 @@ describe("the authenticator-app factor", () => {
     const res = await stepUp(env, cookie, id, (await totpCodes(uri, Date.now() - 90_000)).current);
     const html = await res.text();
     const after = await account(env, cookie);
-    db.close();
+    await db.dispose();
 
     expect(res.status).toBe(422);
     expect(alertDescriptionOf(html)).toBe(STEP_UP_REFUSAL);
@@ -658,7 +719,7 @@ describe("the JSON enrolment ceremony group", () => {
     expect(await res.text()).toBe(NOTHING_OWED);
   });
 
-  it("refuses a finish carrying no CSRF token before the auth guard sees it", async () => {
+  it("refuses an anonymous finish carrying no CSRF token with the ceremony's problem+json 400, before the auth guard could answer not signed in", async () => {
     const { env } = authEnv();
     const { cookie } = await anonymous(env);
     const res = await app.request(
@@ -666,24 +727,61 @@ describe("the JSON enrolment ceremony group", () => {
       { method: "POST", headers: { ...BROWSER_POST, cookie, "content-type": "application/json" }, body: "{}" },
       env,
     );
-    expect(res.status).toBe(403);
-    expect(await res.text()).toBe("Forbidden");
+    expect(res.status).toBe(400);
+    expect(res.headers.get("content-type")).toBe("application/problem+json; charset=utf-8");
+    expect(await res.text()).toBe('{"type":"about:blank","title":"Bad Request","status":400}');
   });
 });
 
 describe("requireAdmin on /admin", () => {
-  it("refuses a non-admin the user list", async () => {
+  async function nonAdminRefusal(): Promise<Response> {
     const { env } = authEnv({ factors: SETTLED });
     const { cookie } = await signedIn(env, true);
-    const res = await app.request("/admin/users", { headers: { cookie } }, env);
+    return app.request("/admin/users", { headers: { ...CALLER, cookie } }, env);
+  }
+
+  it("refuses a signed-in non-admin the user list with the administrators-only page", async () => {
+    const res = await nonAdminRefusal();
+    const html = await res.text();
+
     expect(res.status).toBe(403);
-    expect(await res.text()).toBe("Forbidden");
+    expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(elementOf(html, "title")).toBe("<title>Administrators only — Forge Studio</title>");
+    expect(elementOf(html, "meta", 'name="robots"')).toBe('<meta name="robots" content="noindex">');
+    expect(innerOf(headingOf(html))).toBe("Administrators only");
+  });
+
+  it("offers the refused non-admin a link to their own account page", async () => {
+    const link = refOf(await (await nonAdminRefusal()).text(), "a", "admin-forbidden-account");
+
+    expect(attrOf(link, "href")).toBe("/account");
+    expect(innerOf(link)).toBe("Go to your account");
+  });
+
+  it("renders the refusal inside this app's chrome, navbar included", async () => {
+    expect(attrsOf(await (await nonAdminRefusal()).text(), 'data-slot="navbar"')).toEqual(PRIMARY_NAV);
+  });
+
+  it("carries the security headers onto the administrators-only page", async () => {
+    const res = await nonAdminRefusal();
+
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+  });
+
+  it("sends an anonymous visitor to sign in rather than to the administrators-only page", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const res = await app.request("/admin/users", { headers: CALLER }, env);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(`/auth/signin?next=${encodeURIComponent("/admin/users")}`);
+    expect(await res.text()).toBe("");
   });
 
   it("admits an admin to the user list", async () => {
     const { env } = authEnv({ factors: SETTLED, admin: true });
     const { cookie } = await signedIn(env, true);
-    const res = await app.request("/admin/users", { headers: { cookie } }, env);
+    const res = await app.request("/admin/users", { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(200);
     expect(headingOf(await res.text())).toBe('<h1 class="text-xl font-semibold text-foreground">Users</h1>');
   });
@@ -721,7 +819,7 @@ describe("the administrator approval on the first-admin claim", () => {
   it("sends a settled non-admin asking for the claim to the prompt, carrying the claim as the return path", async () => {
     const { env } = authEnv({ factors: SETTLED });
     const { cookie } = await signedIn(env, true);
-    const res = await app.request(ELEVATE_PATH, { headers: { cookie } }, env);
+    const res = await app.request(ELEVATE_PATH, { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(PROMPT_FOR_ELEVATE);
   });
@@ -733,8 +831,8 @@ describe("the administrator approval on the first-admin claim", () => {
     const res = await post(ELEVATE_PATH, env, cookie, token, new URLSearchParams({ confirm: "yes" }));
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe(APPROVAL_PATH);
-    expect(isAdmin(db)).toBe(false);
-    db.close();
+    expect(await isAdmin(db)).toBe(false);
+    await db.dispose();
   });
 
   it("refuses a wrong code with 422 and a field error, and the claim stays behind the prompt", async () => {
@@ -745,7 +843,7 @@ describe("the administrator approval on the first-admin claim", () => {
     expect(elementOf(await res.text(), "p", 'data-slot="field-error"')).toBe(
       `<p data-slot="field-error" class="text-sm font-normal text-destructive-text" id="field-code-error">${APPROVAL_REFUSAL}</p>`,
     );
-    const after = await app.request(ELEVATE_PATH, { headers: { cookie } }, env);
+    const after = await app.request(ELEVATE_PATH, { headers: { ...CALLER, cookie } }, env);
     expect(after.status).toBe(302);
     expect(after.headers.get("location")).toBe(PROMPT_FOR_ELEVATE);
   });
@@ -754,36 +852,36 @@ describe("the administrator approval on the first-admin claim", () => {
     const { approved, db } = await approvedClaim();
     expect(approved.status).toBe(303);
     expect(approved.headers.get("location")).toBe(ELEVATE_PATH);
-    db.close();
+    await db.dispose();
   });
 
   // Cookie storage holds no record the rotation could delete, so the old cookie stays signed in;
   // what it must not carry is the approval.
   it("leaves the pre-approval cookie unapproved, so it is sent back to the prompt", async () => {
     const { env, before, db } = await approvedClaim();
-    const res = await app.request(ELEVATE_PATH, { headers: { cookie: before } }, env);
+    const res = await app.request(ELEVATE_PATH, { headers: { ...CALLER, cookie: before } }, env);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(PROMPT_FOR_ELEVATE);
-    db.close();
+    await db.dispose();
   });
 
   it("admits the rotated session to the claim page", async () => {
     const { env, after, db } = await approvedClaim();
-    const res = await app.request(ELEVATE_PATH, { headers: { cookie: after } }, env);
+    const res = await app.request(ELEVATE_PATH, { headers: { ...CALLER, cookie: after } }, env);
     expect(res.status).toBe(200);
     expect(headingOf(await res.text())).toBe('<h1 class="text-xl">Claim the administrator role</h1>');
-    db.close();
+    await db.dispose();
   });
 
   it("grants the administrator role to an approved session that submits the claim form", async () => {
     const { env, after, db } = await approvedClaim();
-    const page = await app.request(ELEVATE_PATH, { headers: { cookie: after } }, env);
+    const page = await app.request(ELEVATE_PATH, { headers: { ...CALLER, cookie: after } }, env);
     const form = elementOf(await page.text(), "form", `action="${ELEVATE_PATH}"`);
     const res = await app.request(ELEVATE_PATH, { method: "POST", headers: { ...BROWSER_POST, cookie: after }, body: formBody(form) }, env);
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/admin/users");
-    expect(isAdmin(db)).toBe(true);
-    db.close();
+    expect(await isAdmin(db)).toBe(true);
+    await db.dispose();
   });
 
   it("refuses a code submitted with no CSRF token", async () => {
@@ -831,9 +929,101 @@ describe("the administrator approval on the first-admin claim", () => {
     expect(res.status).toBe(200);
     expect(headingOf(await res.text())).toBe('<h1 class="text-xl">Administrator approval</h1>');
   });
+
+  it("keys the prompt by the caller's address alone, the budget the sign-in POSTs share", async () => {
+    const keys: string[] = [];
+    const { env } = authEnv({ factors: SETTLED });
+    const recorded = {
+      ...env,
+      RATE_LIMITER: { limit: async ({ key }: { key: string }) => (keys.push(key), { success: true }) },
+    } as unknown as AppEnv;
+    const { cookie } = await signedIn(env, true);
+    const res = await app.request(APPROVAL_PATH, { headers: { ...CALLER, cookie } }, recorded);
+    expect(res.status).toBe(200);
+    expect(keys).toEqual([CALLER_IP]);
+  });
+
+  it("answers 503 to a prompt request carrying no CF-Connecting-IP, and never asks the limiter", async () => {
+    const keys: string[] = [];
+    const { env } = authEnv({ factors: SETTLED });
+    const recorded = {
+      ...env,
+      RATE_LIMITER: { limit: async ({ key }: { key: string }) => (keys.push(key), { success: true }) },
+    } as unknown as AppEnv;
+    const { cookie } = await signedIn(env, true);
+    const res = await app.request(APPROVAL_PATH, { headers: { cookie } }, recorded);
+    expect(res.status).toBe(503);
+    expect(await res.text()).toBe("Service Unavailable");
+    expect(keys).toEqual([]);
+  });
 });
 
-describe("authCsrfGuard on the auth prefixes", () => {
+describe("the auth csrf policy on the account prefix", () => {
+  const REVOKE_OTHERS_PATH = "/account/sessions/revoke-others";
+
+  function revokeOthers(env: AppEnv, cookie: string, token: string): Promise<Response> {
+    return app.request(REVOKE_OTHERS_PATH, { method: "POST", headers: { ...BROWSER_POST, cookie, "X-CSRF-Token": token } }, env);
+  }
+
+  function opensAccount(env: AppEnv, cookie: string): Promise<boolean> {
+    return app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env).then((res) => res.status === 200);
+  }
+
+  it("refuses a revocation carrying a token minted for another path with a plain 403, revoking nothing", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const mine = await signedIn(env, true);
+    const other = await signedIn(env, true);
+    const res = await revokeOthers(env, mine.cookie, await mintTestCsrfToken(CSRF_SECRET, "/account/sessions/revoke", { subject: mine.id }));
+
+    expect(res.status).toBe(403);
+    expect(res.headers.get("location")).toBeNull();
+    expect(await res.text()).toBe("Forbidden");
+    expect(await opensAccount(env, other.cookie)).toBe(true);
+  });
+
+  it("refuses a revocation carrying a token minted under another session with a plain 403, revoking nothing", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const mine = await signedIn(env, true);
+    const other = await signedIn(env, true);
+    const res = await revokeOthers(env, mine.cookie, await mintTestCsrfToken(CSRF_SECRET, REVOKE_OTHERS_PATH, { subject: other.id }));
+
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe("Forbidden");
+    expect(await opensAccount(env, other.cookie)).toBe(true);
+  });
+
+  it("refuses a revocation carrying a malformed token with a plain 403", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const { cookie } = await signedIn(env, true);
+    const res = await revokeOthers(env, cookie, "not-a-token");
+
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe("Forbidden");
+  });
+
+  it("carries the security headers onto the csrf refusal", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const { cookie } = await signedIn(env, true);
+    const res = await revokeOthers(env, cookie, "not-a-token");
+
+    expect(res.status).toBe(403);
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+  });
+
+  it("admits a revocation carrying a token minted for it under this session, signing the other session out and keeping this one", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const mine = await signedIn(env, true);
+    const other = await signedIn(env, true);
+    const res = await revokeOthers(env, mine.cookie, await mintTestCsrfToken(CSRF_SECRET, REVOKE_OTHERS_PATH, { subject: mine.id }));
+
+    expect(res.status).toBe(303);
+    expect(await opensAccount(env, other.cookie)).toBe(false);
+    expect(await opensAccount(env, mine.cookie)).toBe(true);
+  });
+});
+
+describe("the auth csrf policy on the auth prefixes", () => {
   it("refuses a sign-in submission carrying no token", async () => {
     const { env } = authEnv();
     const { cookie } = await anonymous(env);
@@ -875,47 +1065,186 @@ describe("authCsrfGuard on the auth prefixes", () => {
   });
 });
 
-describe("what a sign-in code writes to the console on the production app", () => {
+describe("the auth csrf policy's refusal of a sign-out", () => {
+  const SIGNOUT_PATH = "/auth/signout";
+
+  function postBare(path: string, env: AppEnv, headers: Record<string, string>): Promise<Response> {
+    return app.request(path, { method: "POST", headers: { ...BROWSER_POST, ...headers } }, env);
+  }
+
+  /** Whether `cookie` still opens the account page, read after a refused sign-out to show nothing was signed out. */
+  async function stillSignedIn(env: AppEnv, cookie: string): Promise<boolean> {
+    return (await app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env)).status === 200;
+  }
+
+  it("sends a sign-out carrying no token to the sign-out confirmation page, leaving the visitor signed in", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const { cookie } = await signedIn(env, true);
+    const res = await postBare(SIGNOUT_PATH, env, { cookie });
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(SIGNOUT_PATH);
+    expect(await res.text()).toBe("");
+    expect(await stillSignedIn(env, cookie)).toBe(true);
+  });
+
+  it("sends a sign-out carrying a token minted for another path to the confirmation page, leaving the visitor signed in", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const { cookie, id } = await signedIn(env, true);
+    const token = await mintTestCsrfToken(CSRF_SECRET, SIGNIN_PATH, { subject: id });
+    const res = await postBare(SIGNOUT_PATH, env, { cookie, "X-CSRF-Token": token });
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(SIGNOUT_PATH);
+    expect(await stillSignedIn(env, cookie)).toBe(true);
+  });
+
+  it("sends a sign-out carrying a token minted under another session to the confirmation page", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const { cookie } = await signedIn(env, true);
+    const other = await anonymous(env);
+    const token = await mintTestCsrfToken(CSRF_SECRET, SIGNOUT_PATH, { subject: other.id });
+    const res = await postBare(SIGNOUT_PATH, env, { cookie, "X-CSRF-Token": token });
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(SIGNOUT_PATH);
+  });
+
+  it("sends an htmx sign-out carrying no token to the confirmation page by HX-Redirect", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const { cookie } = await signedIn(env, true);
+    const res = await postBare(SIGNOUT_PATH, env, { cookie, "HX-Request": "true" });
+
+    expect(res.status).toBe(204);
+    expect(res.headers.get("hx-redirect")).toBe(SIGNOUT_PATH);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it("sends a sign-out from a browser holding no session cookie to the confirmation page, under the session minted for it", async () => {
+    const { env } = authEnv();
+    const res = await postBare(SIGNOUT_PATH, env, {});
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(SIGNOUT_PATH);
+  });
+
+  it("refuses a token-less POST to the site-data sign-out with a plain 403, since only the sign-out path redirects", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const { cookie } = await signedIn(env, true);
+    const res = await postBare("/auth/signout/site-data", env, { cookie });
+
+    expect(res.status).toBe(403);
+    expect(res.headers.get("location")).toBeNull();
+    expect(await res.text()).toBe("Forbidden");
+  });
+
+  it("refuses a token-less revocation of the other sessions with a plain 403, leaving the visitor signed in", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const { cookie } = await signedIn(env, true);
+    const res = await postBare("/account/sessions/revoke-others", env, { cookie });
+
+    expect(res.status).toBe(403);
+    expect(res.headers.get("location")).toBeNull();
+    expect(await res.text()).toBe("Forbidden");
+    expect(await stillSignedIn(env, cookie)).toBe(true);
+  });
+
+  it("signs out a sign-out carrying a token minted for it under this session", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const { cookie, id } = await signedIn(env, true);
+    const token = await mintTestCsrfToken(CSRF_SECRET, SIGNOUT_PATH, { subject: id });
+    const res = await postBare(SIGNOUT_PATH, env, { cookie, "X-CSRF-Token": token });
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(SIGNIN_PATH);
+    expect(await stillSignedIn(env, cookie)).toBe(false);
+  });
+
+  it("destroys the session on sign-out, expiring its cookie rather than rotating it to a new id", async () => {
+    const { env } = authEnv({ factors: SETTLED });
+    const { cookie, id } = await signedIn(env, true);
+    const token = await mintTestCsrfToken(CSRF_SECRET, SIGNOUT_PATH, { subject: id });
+    const res = await postBare(SIGNOUT_PATH, env, { cookie, "X-CSRF-Token": token });
+
+    expect(res.headers.getSetCookie().filter((line) => line.startsWith("__Host-session="))).toEqual([
+      "__Host-session=; HttpOnly; Max-Age=0; Path=/; SameSite=Lax; Secure",
+    ]);
+  });
+});
+
+describe("what a failed sign-in writes to the app's own log channels", () => {
+  async function failedSignin() {
+    let armed = false;
+    const { env } = authEnv({ failOn: storeDown("auth_users", () => armed) });
+    const { cookie, id } = await anonymous(env);
+    const token = await mintTestCsrfToken(CSRF_SECRET, SIGNIN_PATH, { subject: id });
+    const { via, records } = capturedApp();
+    armed = true;
+    const res = await post(SIGNIN_PATH, env, cookie, token, challenged({ email: USER_EMAIL }, solve(CHALLENGE.signin)), undefined, via);
+    return { res, records, failed: records.filter((record) => record.message === "auth.signin.issue.failed") };
+  }
+
+  it("answers the visitor as though the code went out", async () => {
+    const { res } = await failedSignin();
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/auth/verify");
+  });
+
+  it("writes the store failure once, through the request logger, under the response's request id", async () => {
+    const { res, failed } = await failedSignin();
+
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({
+      level: "error",
+      prefix: "request",
+      data: { requestId: res.headers.get("x-request-id"), error: { type: "AuthStoreError" } },
+    });
+  });
+
+  it("puts the submitted address on no record of that request (BOUNDARIES §4a)", async () => {
+    const { records } = await failedSignin();
+
+    expect(records.map((record) => record.message)).toEqual(["auth.signin.issue.failed", "request.completed"]);
+    expect(JSON.stringify(records)).not.toContain(USER_EMAIL);
+  });
+});
+
+describe("what a sign-in code logs on the production app", () => {
   async function signinLog(): Promise<string[]> {
     // `claimEnv`, not `authEnv`: the OTP state store is D1, and its cooldown upsert is SQL that only
     // the real SQLite fixture executes — `fakeAuthD1` refuses it, so no code is ever issued.
     const { env } = await claimEnv();
     const { cookie, id } = await anonymous(env);
     const token = await mintTestCsrfToken(CSRF_SECRET, SIGNIN_PATH, { subject: id });
-    const logged: string[] = [];
-    const savedLog = console.log;
-    console.log = (...args: unknown[]) => logged.push(args.map((arg) => (typeof arg === "string" ? arg : JSON.stringify(arg))).join(" "));
+    const { via, records } = capturedApp();
     // The notifier runs inside the promise `signin.request` hands to `waitUntil`, so an undrained
-    // context asserts against a line that was never written.
+    // context asserts against a record that was never written.
     const { executionCtx, drain } = collectExecutionContext();
-    try {
-      const res = await app.fetch(
-        new Request(`${SITE_ORIGIN}${SIGNIN_PATH}`, {
-          method: "POST",
-          headers: { ...BROWSER_POST, cookie, "X-CSRF-Token": token },
-          body: challenged({ email: USER_EMAIL }, solve(CHALLENGE.signin, SITE_HOSTNAME)),
-        }),
-        env,
-        executionCtx,
-      );
-      expect(res.status).toBe(303);
-      await drain();
-    } finally {
-      console.log = savedLog;
-    }
-    return logged;
+    const res = await via.fetch(
+      buildRequest(SIGNIN_PATH, {
+        baseUrl: SITE_ORIGIN,
+        method: "POST",
+        headers: { ...BROWSER_POST, cookie, "X-CSRF-Token": token },
+        body: challenged({ email: USER_EMAIL }, solve(CHALLENGE.signin, SITE_HOSTNAME)),
+      }),
+      env,
+      executionCtx,
+    );
+    expect(res.status).toBe(303);
+    await drain();
+    return records.filter((record) => record.message === "auth.notify").map((record) => JSON.stringify(record));
   }
 
   it("the production entry writes the notifier's line, so the absences below are suppression rather than silence", async () => {
     const logged = await signinLog();
 
-    expect(logged.join("\n")).toContain("auth.notify");
+    expect(logged).toHaveLength(1);
     expect(logged.join("\n")).toContain("otp");
   });
 
   it("the production entry writes neither the address nor the code", async () => {
-    const logged = await signinLog();
-    const line = logged.filter((entry) => entry.includes("auth.notify")).join("\n");
+    const line = (await signinLog()).join("\n");
 
     expect(line).not.toContain(USER_EMAIL);
     expect(line).not.toMatch(/\b\d{6}\b/);
@@ -970,7 +1299,7 @@ describe("the auth group's pipeline on a sign-in POST", () => {
     const res = await signin(withoutLimiter(), challenged({ email: USER_EMAIL }, solve(CHALLENGE.signin)));
 
     expect(res.status).toBe(503);
-    expect(await res.text()).toBe("Service unavailable");
+    expect(await res.text()).toBe("Service Unavailable");
   });
 
   it("refuses an undeclared field with 422 and the page's generic refusal", async () => {
@@ -1180,7 +1509,7 @@ describe("the Turnstile challenge on the anonymous auth forms and the approval p
     const { env, db } = await claimEnv();
     const res = await anonymousPost(env, VERIFY_PATH, challenged({ code: "123456" }, solve(CHALLENGE.verify)));
     const html = await res.text();
-    db.close();
+    await db.dispose();
 
     expect(res.status).toBe(422);
     expect(alertDescriptionOf(html)).toBe(`<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty">${UNRECOGNISED}</div>`);
@@ -1201,11 +1530,16 @@ describe("the Turnstile challenge on the anonymous auth forms and the approval p
 
   it("admits a resend whose token was solved for the resend form, sending the visitor back to the verify page", async () => {
     const { env, db } = await claimEnv();
+    const before = Date.now();
     const res = await anonymousPost(env, RESEND_PATH, challenged({}, solve(CHALLENGE.resend)));
-    db.close();
+    const after = Date.now();
+    await db.dispose();
+    const location = res.headers.get("location") ?? "";
+    const resentAt = Number(new URL(location, SITE_ORIGIN).searchParams.get("resent"));
 
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toMatch(/^\/auth\/verify\?resent=\d+$/);
+    expect(location.replace(/=\d+$/, "=<ms>")).toBe("/auth/verify?resent=<ms>");
+    expect(before <= resentAt && resentAt <= after).toBe(true);
   });
 
   it("refuses the right administrator code whose token was solved for a sign-in form, and the claim stays behind the prompt", async () => {
@@ -1220,7 +1554,7 @@ describe("the Turnstile challenge on the anonymous auth forms and the approval p
     expect(elementOf(html, "p", 'data-slot="field-error"')).toBe(
       `<p data-slot="field-error" class="text-sm font-normal text-destructive-text" id="field-code-error">${APPROVAL_REFUSAL}</p>`,
     );
-    const after = await app.request("/admin/elevate", { headers: { cookie } }, env);
+    const after = await app.request("/admin/elevate", { headers: { ...CALLER, cookie } }, env);
     expect(after.status).toBe(302);
     expect(after.headers.get("location")).toBe(`${APPROVAL_PATH}?next=${encodeURIComponent("/admin/elevate")}`);
   });
@@ -1236,8 +1570,8 @@ describe("refusal redaction", () => {
     const linkToken = await emailChangeToken(down.db);
     armed = true;
     const bodies = await Promise.all([
-      app.request("/account/passkeys", {}, env).then((res) => res.text()),
-      app.request("/admin/users", { headers: { cookie } }, env).then((res) => res.text()),
+      app.request("/account/passkeys", { headers: CALLER }, env).then((res) => res.text()),
+      app.request("/admin/users", { headers: { ...CALLER, cookie } }, env).then((res) => res.text()),
       post(ENROL_FINISH_PATH, env, cookie, token, "{}", "application/json").then((res) => res.text()),
       openLink(env, "not-a-token").then((res) => res.text()),
       submitConfirm(env, { token: "not-a-token" }).then((res) => res.text()),
@@ -1251,15 +1585,15 @@ describe("GET /auth/email-change/confirm", () => {
   // A mail client's link scanner opens the link before its owner does, so the GET only reads it.
   it("renders the move form for a move token and leaves the address where it was", async () => {
     const { env, db } = await claimEnv(false);
-    const token = await emailChangeToken(db);
+    const token = await emailChangeToken(db.binding);
     const res = await openLink(env, token);
     const html = await res.text();
     expect(res.status).toBe(200);
     expect(headingOf(html)).toBe('<h1 class="text-xl">Confirm your new email address</h1>');
     expect(attrOf(elementOf(html, "form"), "action")).toBe(CONFIRM_PATH);
     expect(formBody(html).get("token")).toBe(token);
-    expect(db.rows<{ email: string }>("SELECT email FROM auth_users").map((row) => row.email)).toEqual([USER_EMAIL]);
-    db.close();
+    expect((await db.rows<{ email: string }>("SELECT email FROM auth_users")).map((row) => row.email)).toEqual([USER_EMAIL]);
+    await db.dispose();
   });
 
   it("renders the approve form for an approve token", async () => {
@@ -1292,6 +1626,27 @@ describe("GET /auth/email-change/confirm", () => {
     expect(res.status).toBe(400);
     expect(paragraphOf(await res.text())).toBe(`<p class="text-muted-foreground">${REFUSED}</p>`);
   });
+
+  it("refuses an empty token", async () => {
+    const { env } = authEnv();
+    const res = await openLink(env, "");
+    expect(res.status).toBe(400);
+    expect(paragraphOf(await res.text())).toBe(`<p class="text-muted-foreground">${REFUSED}</p>`);
+  });
+
+  it("renders the form for a valid token that a mail client has appended tracking parameters to", async () => {
+    const { env, db } = authEnv();
+    const token = await emailChangeToken(db);
+    const res = await app.request(
+      `${CONFIRM_PATH}?utm_source=newsletter&token=${encodeURIComponent(token)}&utm_medium=email`,
+      { headers: CALLER },
+      env,
+    );
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(headingOf(html)).toBe('<h1 class="text-xl">Approve the new email address</h1>');
+    expect(formBody(html).get("token")).toBe(token);
+  });
 });
 
 describe("POST /auth/email-change/confirm", () => {
@@ -1299,12 +1654,12 @@ describe("POST /auth/email-change/confirm", () => {
   // write `fakeAuthD1` reports as changing nothing, so the move runs on the real database.
   it("moves the address for a move token, and asks for a sign-in the move has revoked", async () => {
     const { env, db } = await claimEnv(false);
-    const token = await emailChangeToken(db);
+    const token = await emailChangeToken(db.binding);
     const res = await confirm(env, token);
     expect(res.status).toBe(200);
     expect(paragraphOf(await res.text())).toBe(`<p class="text-muted-foreground">${MOVED}</p>`);
-    expect(db.rows<{ email: string }>("SELECT email FROM auth_users").map((row) => row.email)).toEqual([NEW_EMAIL]);
-    db.close();
+    expect((await db.rows<{ email: string }>("SELECT email FROM auth_users")).map((row) => row.email)).toEqual([NEW_EMAIL]);
+    await db.dispose();
   });
 
   // A verified account's first link only approves; answering it forwards the moving link to the
@@ -1318,21 +1673,18 @@ describe("POST /auth/email-change/confirm", () => {
 
   // The pages name the address on purpose — the holder of this link is the owner who asked for the
   // change. §4a governs the other half: the same address must reach no channel.
-  it("names the address on the page and on no log line (BOUNDARIES §4a)", async () => {
+  it("names the address on the page and on no record the app logs (BOUNDARIES §4a)", async () => {
     const { env, db } = authEnv();
     const token = await emailChangeToken(db);
-    const logged: string[] = [];
-    const savedLog = console.log;
-    console.log = (...args: unknown[]) => logged.push(args.map((arg) => (typeof arg === "string" ? arg : JSON.stringify(arg))).join(" "));
-    let body: string;
-    try {
-      body = await (await confirm(env, token)).text();
-    } finally {
-      console.log = savedLog;
-    }
+    const { via, records } = capturedApp();
+    const body = await (await confirm(env, token, via)).text();
 
     expect(paragraphOf(body)).toBe(`<p class="text-muted-foreground">${FORWARDED}</p>`);
-    expect(logged.join("\n")).not.toContain(NEW_EMAIL);
+    expect(records.filter((record) => record.message === "request.completed").map((record) => record.data?.["path"])).toEqual([
+      CONFIRM_PATH,
+      CONFIRM_PATH,
+    ]);
+    expect(JSON.stringify(records)).not.toContain(NEW_EMAIL);
   });
 
   it("refuses the same token a second time", async () => {
@@ -1344,9 +1696,28 @@ describe("POST /auth/email-change/confirm", () => {
     expect(paragraphOf(await res.text())).toBe(`<p class="text-muted-foreground">${REFUSED}</p>`);
   });
 
+  // The group's shape guard runs ahead of the chain's CSRF verify, so a wrong-shape body is a 415, not a 403.
+  it("refuses a JSON body with 415 before verifying its token, and moves nothing", async () => {
+    const { env, db } = await claimEnv(false);
+    const token = await emailChangeToken(db.binding);
+    const { cookie, id } = await anonymous(env);
+    const csrf = await mintTestCsrfToken(CSRF_SECRET, CONFIRM_PATH, { subject: id });
+    const res = await post(CONFIRM_PATH, env, cookie, csrf, JSON.stringify({ token }), "application/json");
+    expect([res.status, await res.text()]).toEqual([415, "Unsupported Media Type"]);
+    expect((await db.rows<{ email: string }>("SELECT email FROM auth_users")).map((row) => row.email)).toEqual([USER_EMAIL]);
+    await db.dispose();
+  });
+
   it("refuses a post carrying no token", async () => {
     const { env } = authEnv();
     const res = await submitConfirm(env, {});
+    expect(res.status).toBe(400);
+    expect(paragraphOf(await res.text())).toBe(`<p class="text-muted-foreground">${REFUSED}</p>`);
+  });
+
+  it("refuses a post carrying an empty token", async () => {
+    const { env } = authEnv();
+    const res = await submitConfirm(env, { token: "" });
     expect(res.status).toBe(400);
     expect(paragraphOf(await res.text())).toBe(`<p class="text-muted-foreground">${REFUSED}</p>`);
   });
@@ -1419,7 +1790,7 @@ describe("the rate limit on the confirmation route", () => {
     const { RATE_LIMITER: _absent, ...env } = authEnv().env as unknown as Record<string, unknown>;
     const res = await openLink(env as unknown as AppEnv, "not-a-token");
     expect(res.status).toBe(503);
-    expect(await res.text()).toBe("Service unavailable");
+    expect(await res.text()).toBe("Service Unavailable");
   });
 
   it("refuses a visit the limiter has run out of budget for, before the token is read", async () => {
@@ -1450,7 +1821,7 @@ describe("GET /welcome — forge's sign-in card on a route this app owns", () =>
   it("mints a token the mounted sign-in path accepts, on the action that path serves", async () => {
     const { env } = authEnv();
     const { cookie } = await anonymous(env);
-    const html = await (await app.request("/welcome", { headers: { cookie } }, env)).text();
+    const html = await (await app.request("/welcome", { headers: { ...CALLER, cookie } }, env)).text();
 
     expect(attrOf(elementOf(html, "form"), "action")).toBe(SIGNIN_PATH);
     const token = attrOf(html, "value", 'data-slot="form-csrf"');
@@ -1464,9 +1835,9 @@ describe("GET /welcome — forge's sign-in card on a route this app owns", () =>
 describe("the email-change confirmation shares the app's own layout", () => {
   it("renders the app's chrome around the outcome it reports", async () => {
     const { env, db } = await claimEnv(false);
-    const token = await emailChangeToken(db);
+    const token = await emailChangeToken(db.binding);
     const html = await (await confirm(env, token)).text();
-    db.close();
+    await db.dispose();
 
     expect(paragraphOf(html)).toBe(`<p class="text-muted-foreground">${MOVED}</p>`);
     expect(attrsOf(html, 'data-slot="navbar"')).toEqual(PRIMARY_NAV);
@@ -1479,7 +1850,7 @@ describe("the account page this app owns", () => {
   async function accountPage(state: AuthState = {}) {
     const { env, db } = authEnv({ factors: SETTLED, ...state });
     const { cookie } = await signedIn(env, true);
-    const res = await app.request(authPageRouteMap.account.href(), { headers: { cookie } }, env);
+    const res = await app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env);
     return { res, html: await res.text(), env, cookie, db };
   }
 
@@ -1523,7 +1894,8 @@ describe("the account page this app owns", () => {
     const token = attrOf(html, "value", 'name="_csrf"');
 
     const res = await post("/auth/signout", env, cookie, token, new URLSearchParams({ _csrf: token }));
-    expect(res.status).not.toBe(403);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(SIGNIN_PATH);
   });
 
   it("refuses that same token at another path, which is what makes minting it per path load-bearing", async () => {
@@ -1532,13 +1904,15 @@ describe("the account page this app owns", () => {
 
     const res = await post(ENROL_FINISH_PATH, env, cookie, token, "{}", "application/json");
     expect(res.status).toBe(403);
+    expect(res.headers.get("content-type")).toBe("application/problem+json; charset=utf-8");
+    expect(await res.text()).toBe('{"type":"about:blank","title":"Forbidden","status":403}');
   });
 
   it("offers the sign-in methods as a fetch rather than rendering them, so the landing page pays for no factor it was not asked for", async () => {
     const { html, env, cookie } = await accountPage();
 
     expect(attrOf(refOf(html, "a", "factors-trigger"), "hx-get")).toBe("/account/factors");
-    const panel = await app.request("/account/factors", { headers: { cookie } }, env);
+    const panel = await app.request("/account/factors", { headers: { ...CALLER, cookie } }, env);
     expect(panel.status).toBe(200);
     expect(await panel.text()).not.toBe(html);
   });
@@ -1548,7 +1922,7 @@ describe("the account page this app owns", () => {
     const href = attrOf(refOf(html, "a", "account-sessions"), "href");
 
     expect(href).toBe("/account/sessions");
-    const page = await app.request(href, { headers: { cookie } }, env);
+    const page = await app.request(href, { headers: { ...CALLER, cookie } }, env);
     expect(page.status).toBe(200);
     expect(headingOf(await page.text())).toBe('<h1 class="text-xl">Your sessions</h1>');
   });
@@ -1559,7 +1933,7 @@ describe("the account page this app owns", () => {
     const href = attrOf(refOf(html, "a", "account-totp-replace"), "href");
 
     expect(href).toBe("/account/totp/replace");
-    const page = await app.request(href, { headers: { cookie } }, env);
+    const page = await app.request(href, { headers: { ...CALLER, cookie } }, env);
     expect(page.status).toBe(200);
     expect(headingOf(await page.text())).toBe('<h1 class="text-xl">Replace your authenticator app</h1>');
   });

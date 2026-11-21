@@ -2,8 +2,10 @@ import { describe, expect, it } from "bun:test";
 
 import { assetSecurityHeaders } from "@y-core/forge/security";
 
-import { configStore, securityHeaders, SITE_ORIGIN } from "../../src/app/config";
+import { configStore, securityHeaders } from "../../src/app/config";
 import { CONFIG_ENV } from "../env";
+
+const PRODUCTION_ORIGIN = "https://forge-starter.workers.dev";
 
 const COMPLETE_ENV: Record<string, string> = { SITE_ORIGIN: "https://example.com", ...CONFIG_ENV };
 
@@ -15,12 +17,12 @@ function envWithout(key: string): Record<string, unknown> {
 describe("configStore — SITE_ORIGIN falls through to the literal", () => {
   it("resolves to the production origin when the environment carries none", () => {
     const config = configStore.get(envWithout("SITE_ORIGIN"));
-    expect(config.site.url.origin).toBe(SITE_ORIGIN);
+    expect(config.site.url.origin).toBe(PRODUCTION_ORIGIN);
   });
 
   it("derives allowedOrigins from the literal, naming this app's own host and no other", () => {
     const config = configStore.get(envWithout("SITE_ORIGIN"));
-    expect(config.site.url.allowedOrigins).toEqual([SITE_ORIGIN]);
+    expect(config.site.url.allowedOrigins).toEqual([PRODUCTION_ORIGIN]);
   });
 
   it("never falls back to a placeholder host", () => {

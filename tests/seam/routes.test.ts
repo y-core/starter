@@ -3,16 +3,11 @@ import { describe, expect, it } from "bun:test";
 import { elementOf, fakeKV } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../src/app/types";
-import { app } from "../../src/worker";
-import { CONFIG_ENV } from "../env";
-import { createTestBindings } from "./bindings";
+import { app } from "./app";
+import { createMinimumEnv } from "./bindings";
+import { PRODUCTION_CSP, cspNonce, normalisedCsp } from "./headers";
 
-const SITE_ORIGIN = "https://example.com";
-
-const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) };
-const MOCK_ASSETS_404 = { fetch: async () => new Response("Not Found", { status: 404 }) };
-
-const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN, ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
+const MINIMUM_ENV = createMinimumEnv();
 
 describe("GET /api/health", () => {
   it("returns healthy", async () => {
@@ -25,27 +20,38 @@ describe("GET /api/health", () => {
     expect(body.checks.csrf).toBe(true);
   });
 
+  it("reports csrf unhealthy with a 503 when CSRF_SECRET passes the config schema but cannot become a key ring", async () => {
+    const weakRing = { ...MINIMUM_ENV, CSRF_SECRET: "ab".repeat(32) } as AppEnv;
+
+    const response = await app.request("/api/health", {}, weakRing);
+    const body = (await response.json()) as { ok: boolean; checks: Record<string, boolean> };
+
+    expect(response.status).toBe(503);
+    expect(body.ok).toBe(false);
+    expect(body.checks.csrf).toBe(false);
+  });
+
   it("includes required security headers", async () => {
     const response = await app.request("/api/health", {}, MINIMUM_ENV);
 
-    expect(response.headers.get("content-security-policy")).not.toBeNull();
+    expect(normalisedCsp(response)).toBe(PRODUCTION_CSP);
     expect(response.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
   });
 
-  it("includes a nonce in the CSP header", async () => {
-    const response = await app.request("/api/health", {}, MINIMUM_ENV);
-    const csp = response.headers.get("content-security-policy") || "";
+  it("includes a fresh 128-bit nonce in the CSP header on each response", async () => {
+    const first = cspNonce(await app.request("/api/health", {}, MINIMUM_ENV));
+    const second = cspNonce(await app.request("/api/health", {}, MINIMUM_ENV));
 
-    expect(csp).toContain("'nonce-");
+    expect([first, second].map((nonce) => nonce?.replace(/^[A-Za-z0-9_-]{22}$/, "<nonce>"))).toEqual(["<nonce>", "<nonce>"]);
+    expect(first === second).toBe(false);
   });
 
   it("admits no inline script by hash outside dev", async () => {
     const response = await app.request("/api/health", {}, MINIMUM_ENV);
-    const csp = response.headers.get("content-security-policy") || "";
 
-    expect(csp).not.toContain("'sha256-");
+    expect(normalisedCsp(response)).toBe(PRODUCTION_CSP);
   });
 
   it("returns Cache-Control: no-store", async () => {
@@ -63,7 +69,7 @@ describe("GET /", () => {
   });
 });
 
-const LOGS_ENV = { ...MINIMUM_ENV, LOGS_KV: fakeKV(), ASSETS: MOCK_ASSETS_404 } as unknown as AppEnv;
+const LOGS_ENV = { ...MINIMUM_ENV, LOGS_KV: fakeKV() } as unknown as AppEnv;
 
 describe("GET /logs — the production entry", () => {
   // Only a `forge cf dev` build mounts the viewer, so this is the router's own not-found, not a refusal.

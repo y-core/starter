@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { render } from "@y-core/forge/testing";
+import { attrOf, attrValuesOf, elementOf, elementsOf, innerOf, render, tagOf } from "@y-core/forge/testing";
 import {
   buildTheme,
   COPY_ACTION,
@@ -31,31 +31,11 @@ import { CustomiseContent } from "../../../src/showcase/views/customise";
 
 const page = (search = "") => render(<CustomiseContent data={{ dials: readDials(new URLSearchParams(search)) }} />);
 
-/** Escapes a literal so it can be spliced into a regular expression. */
-const rx = (literal: string) => literal.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** The opening tag of the first element whose attributes include `selector`. */
-const tagOf = (html: string, selector: string) => new RegExp(`<[a-z]+[^>]*\\s${rx(selector)}(?=[\\s>])[^>]*>`).exec(html)?.[0] ?? "";
-
-/** The value `attr` carries on the first element whose attributes include `selector`. */
-const attrOf = (html: string, selector: string, attr: string) => new RegExp(`\\s${rx(attr)}="([^"]*)"`).exec(tagOf(html, selector))?.[1] ?? "";
-
-/** Every whole `tag` element whose attributes include `selector`, in document order. */
-const elementsOf = (html: string, tag: string, selector: string) =>
-  html.match(new RegExp(`<${tag}[^>]*\\s${rx(selector)}(?=[\\s>])[^>]*>[\\s\\S]*?</${tag}>`, "g")) ?? [];
-
-/** The text the first such `tag` element wraps. */
-const textOf = (html: string, tag: string, selector: string) =>
-  (elementsOf(html, tag, selector)[0] ?? "").replace(new RegExp(`^<${tag}[^>]*>|</${tag}>$`, "g"), "");
-
 /** Every `<option>` of the `<select>` carrying that id, exactly as rendered. */
-const optionsOf = (html: string, id: string) => (elementsOf(html, "select", `id="${id}"`)[0] ?? "").match(/<option[^>]*>[\s\S]*?<\/option>/g) ?? [];
-
-/** Every value `attr` takes across `html`, in document order. */
-const valuesOf = (html: string, attr: string) => [...html.matchAll(new RegExp(`\\s${rx(attr)}="([^"]*)"`, "g"))].map((match) => match[1] ?? "");
+const optionsOf = (html: string, id: string) => elementsOf(elementOf(html, "select", `id="${id}"`), "option");
 
 /** Each live ratio cell's text, in the order the WCAG table draws them. */
-const ratioTexts = (html: string) => valuesOf(html, "data-ratio").map((key) => textOf(html, "td", `data-ratio="${key}"`));
+const ratioTexts = (html: string) => attrValuesOf(html, "data-ratio").map((key) => innerOf(elementOf(html, "td", `data-ratio="${key}"`)));
 
 /** The picker's exact option list when `selectedId` is the preset the dials sit on — `""` for custom. */
 const presetOptions = (selectedId: string) => [
@@ -85,10 +65,10 @@ describe("CustomiseContent", () => {
   it("renders one bound slider per dial, carrying the loaded value", async () => {
     const out = await page("?gh=256&gc=45");
     expect(
-      DIALS.map((dial) => [attrOf(out, `data-field="${dial.field}"`, "data-slot"), attrOf(out, `data-field="${dial.field}"`, "type")]),
+      DIALS.map((dial) => [attrOf(out, "data-slot", `data-field="${dial.field}"`), attrOf(out, "type", `data-field="${dial.field}"`)]),
     ).toEqual(DIALS.map(() => ["slider", "range"]));
-    expect(attrOf(out, 'data-field="grayHue"', "max")).toBe("360");
-    expect(attrOf(out, 'data-field="grayHue"', "value")).toBe("256");
+    expect(attrOf(out, "max", 'data-field="grayHue"')).toBe("360");
+    expect(attrOf(out, "value", 'data-field="grayHue"')).toBe("256");
   });
 
   it("server-renders each dial's value into its label, beside the slider", async () => {
@@ -96,9 +76,9 @@ describe("CustomiseContent", () => {
     expect(tagOf(out, 'data-readout="grayHue"')).toBe(
       '<output data-readout="grayHue" aria-live="off" class="text-xs text-muted-foreground tabular-nums">',
     );
-    expect(textOf(out, "output", 'data-readout="grayHue"')).toBe("256°");
-    expect(textOf(out, "output", 'data-readout="radius"')).toBe("4px");
-    expect(textOf(out, "output", 'data-readout="grayChroma"')).toBe("45");
+    expect(innerOf(elementOf(out, "output", 'data-readout="grayHue"'))).toBe("256°");
+    expect(innerOf(elementOf(out, "output", 'data-readout="radius"'))).toBe("4px");
+    expect(innerOf(elementOf(out, "output", 'data-readout="grayChroma"'))).toBe("45");
   });
 
   it("offers every shipped scheme in one preset dropdown, named with its character", async () => {
@@ -109,7 +89,7 @@ describe("CustomiseContent", () => {
   it("applies a preset on change rather than on a submit, so it carries no form and no button", async () => {
     const out = await page("?ah=200&ac=120&r=4");
     const levers = out.slice(out.indexOf('id="levers"'), out.indexOf('id="preview"'));
-    expect(attrOf(levers, 'data-preset-picker=""', "data-on-change")).toBe(PRESET_ACTION);
+    expect(attrOf(levers, "data-on-change", 'data-preset-picker=""')).toBe(PRESET_ACTION);
     expect([...new Set([...levers.matchAll(/<([a-z0-9]+)[\s>]/g)].map((match) => match[1] ?? ""))].sort()).toEqual([
       "code",
       "div",
@@ -125,7 +105,7 @@ describe("CustomiseContent", () => {
       "svg",
       "use",
     ]);
-    expect(valuesOf(levers, "type")).toEqual(DIALS.map(() => "range"));
+    expect(attrValuesOf(levers, "type")).toEqual(DIALS.map(() => "range"));
   });
 
   // Which preset the dials name is derived on every read, so seeding it would be a second source of
@@ -190,7 +170,7 @@ describe("CustomiseContent", () => {
 
   it("draws no crossed scale/surface row, because the cascade cannot produce one", async () => {
     const out = await page();
-    expect(valuesOf(out, SCALE_ROW_ATTR)).toEqual(SCALE_ROWS.map((row) => row.id));
+    expect(attrValuesOf(out, SCALE_ROW_ATTR)).toEqual(SCALE_ROWS.map((row) => row.id));
   });
 
   // Uniform ids, gray included: nothing may recover a row's family by parsing its id.
@@ -214,7 +194,7 @@ describe("CustomiseContent", () => {
     const out = await page();
     const dark = out.match(/<tbody data-scale-row="gray-dark"[^>]*>/)?.[0] ?? "";
     expect(dark).toBe('<tbody data-scale-row="gray-dark">');
-    expect(valuesOf(out, "class").filter((value) => value === "dark")).toEqual([]);
+    expect(attrValuesOf(out, "class").filter((value) => value === "dark")).toEqual([]);
   });
 
   it("draws the box frame on the cells that sit on its edge", async () => {
@@ -229,9 +209,7 @@ describe("CustomiseContent", () => {
   it("server-renders the hex of every generated step, so the page reads without JavaScript", async () => {
     const out = await page();
     const hexes = (id: string) =>
-      [...(elementsOf(out, "tbody", `${SCALE_ROW_ATTR}="${id}"`)[0] ?? "").matchAll(/<td data-hex="\d+"[^>]*>([^<]*)<\/td>/g)].map(
-        ([, hex]) => hex,
-      );
+      [...elementOf(out, "tbody", `${SCALE_ROW_ATTR}="${id}"`).matchAll(/<td data-hex="\d+"[^>]*>([^<]*)<\/td>/g)].map(([, hex]) => hex);
     expect(hexes("gray-light")).toEqual([
       "#f9f9f9",
       "#fcfcfc",
@@ -265,9 +243,9 @@ describe("CustomiseContent", () => {
 
   it("derives every control id through the field helpers", async () => {
     const out = await page();
-    expect(DIALS.map((dial) => attrOf(out, `data-field="${dial.field}"`, "id"))).toEqual(DIALS.map((dial) => fieldId(dial.field)));
-    expect(DIALS.map((dial) => attrOf(out, `for="${fieldId(dial.field)}"`, "data-slot"))).toEqual(DIALS.map(() => "label"));
-    expect(valuesOf(out, "id").filter((value) => value.startsWith("dial-"))).toEqual([]);
+    expect(DIALS.map((dial) => attrOf(out, "id", `data-field="${dial.field}"`))).toEqual(DIALS.map((dial) => fieldId(dial.field)));
+    expect(DIALS.map((dial) => attrOf(out, "data-slot", `for="${fieldId(dial.field)}"`))).toEqual(DIALS.map(() => "label"));
+    expect(attrValuesOf(out, "id").filter((value) => value.startsWith("dial-"))).toEqual([]);
   });
 
   it("names each control in full while printing its family once", async () => {
@@ -284,7 +262,7 @@ describe("CustomiseContent", () => {
   it("spans the solo row across the family cell so its slider still aligns", async () => {
     const out = await page();
     expect(/<div class="([^"]*)"><label data-slot="label" for="field-radius"/.exec(out)?.[1]).toBe("flex items-baseline gap-2 md:col-span-2");
-    const sliderClass = (field: string) => attrOf(out, `data-field="${field}"`, "class").split(" ");
+    const sliderClass = (field: string) => attrOf(out, "class", `data-field="${field}"`).split(" ");
     const base = [
       "state-disabled",
       "state-busy",
@@ -314,12 +292,12 @@ describe("CustomiseContent", () => {
   it("lists only the pairs a generated scheme can be measured on", async () => {
     const out = await page();
     expect(scalePairs()).toHaveLength(9);
-    expect(valuesOf(out, "data-pair")).toEqual(scalePairs().map((pair) => pair.token));
-    expect(valuesOf(out, "data-ratio")).toEqual(
+    expect(attrValuesOf(out, "data-pair")).toEqual(scalePairs().map((pair) => pair.token));
+    expect(attrValuesOf(out, "data-ratio")).toEqual(
       scalePairs().flatMap((pair) => (["light", "dark"] as const).map((mode) => ratioKey(pair.token, pair.background.token, mode))),
     );
-    expect(valuesOf(out, "data-ratio").map((key) => tagOf(out, `data-ratio="${key}"`))).toEqual(
-      valuesOf(out, "data-ratio").map((key) => `<td data-ratio="${key}" class="py-2 pe-4 text-foreground tabular-nums">`),
+    expect(attrValuesOf(out, "data-ratio").map((key) => tagOf(out, `data-ratio="${key}"`))).toEqual(
+      attrValuesOf(out, "data-ratio").map((key) => `<td data-ratio="${key}" class="py-2 pe-4 text-foreground tabular-nums">`),
     );
     expect(ratioTexts(out).filter((text) => !/^\d+\.\d\d:1 [✓✗]$/.test(text))).toEqual([]);
   });
@@ -329,7 +307,7 @@ describe("CustomiseContent", () => {
     expect(elementsOf(out, "td", 'data-ratio="--muted-foreground|--gray-3:light"')).toEqual([
       '<td data-ratio="--muted-foreground|--gray-3:light" class="py-2 pe-4 text-foreground tabular-nums">5.19:1 ✓</td>',
     ]);
-    expect(textOf(out, "td", 'data-ratio="--input|--gray-3:light"')).toBe("3.33:1 ✓");
+    expect(innerOf(elementOf(out, "td", 'data-ratio="--input|--gray-3:light"'))).toBe("3.33:1 ✓");
   });
 
   it("shows no failing pair at the default dials", async () => {
@@ -342,17 +320,17 @@ describe("CustomiseContent", () => {
     expect(tagOf(out, 'data-pair="--primary-foreground"')).toBe(
       '<tr data-pair="--primary-foreground" class="border-b border-border last:border-0">',
     );
-    expect(valuesOf(out, "data-ratio").filter((key) => key.startsWith("--primary-foreground|"))).toEqual([
+    expect(attrValuesOf(out, "data-ratio").filter((key) => key.startsWith("--primary-foreground|"))).toEqual([
       "--primary-foreground|--accent-9:light",
       "--primary-foreground|--accent-9:dark",
     ]);
   });
 
   // `--accent-contrast` re-points from `--gray-1` to the darker `--gray-12`, so dark reads lower than
-  // light at every dial position. This is the tightest the accent dials get, and it now clears 4.5.
-  it("keeps both accent cells above the floor in the green band that once broke dark", async () => {
+  // light at every dial position. This is the tightest the accent dials get.
+  it("keeps both accent cells above the floor at the green band's tightest dial position", async () => {
     const out = await page("?ah=144&ac=170");
-    expect(ratioTexts(elementsOf(out, "tr", 'data-pair="--primary-foreground"')[0] ?? "")).toEqual(["4.86:1 ✓", "4.65:1 ✓"]);
+    expect(ratioTexts(elementOf(out, "tr", 'data-pair="--primary-foreground"'))).toEqual(["4.86:1 ✓", "4.65:1 ✓"]);
   });
 
   it("gives the scale preview a heading, so h1 is followed by h2 with no skip", async () => {
@@ -366,7 +344,7 @@ describe("CustomiseContent", () => {
 
   it("emits a scheme file whose shape is a scheme file", async () => {
     const dials = readDials(new URLSearchParams("?gh=256&gc=45"));
-    const emitted = textOf(await page("?gh=256&gc=45"), "pre", "data-scheme-output");
+    const emitted = innerOf(elementOf(await page("?gh=256&gc=45"), "pre", "data-scheme-output"));
     // The waiver's apostrophes arrive as entities, which is what the renderer owes any text node.
     expect(emitted).toBe(`<code>${schemeCss(buildTheme(dials), dials).replaceAll("'", "&#39;")}</code>`);
     // Unmoved shape dials emit no shape block, so the scheme's own `:root` is the only one.
@@ -384,7 +362,7 @@ describe("CustomiseContent", () => {
   it("tells a reader where the copied scheme goes, naming the file validate-contrast measures", async () => {
     const out = await page();
     const output = out.slice(out.indexOf('id="output"'));
-    expect(textOf(output, "p", 'class="text-sm text-muted-foreground"').replace(/\s+/g, " ")).toBe(
+    expect(innerOf(elementOf(output, "p", 'class="text-sm text-muted-foreground"')).replace(/\s+/g, " ")).toBe(
       "A scheme file is exactly twelve steps per family. This is the scheme, followed by the shape block the shape dials drive. The scheme replaces <code>src/assets/css/custom.css</code>, the file validate-contrast measures; a scheme saved under another name is not measured. The shape block goes in its own file, the way <code>shape-compact.css</code> does, or folded into the scheme.",
     );
   });
@@ -392,7 +370,7 @@ describe("CustomiseContent", () => {
   it("points the unmeasured pairs at this app's own contrast audit", async () => {
     const out = await page();
     const wcag = out.slice(out.indexOf('id="wcag"'), out.indexOf('id="compositions"'));
-    expect(textOf(wcag, "p", 'class="text-sm text-muted-foreground"').replace(/\s+/g, " ")).toBe(
+    expect(innerOf(elementOf(wcag, "p", 'class="text-sm text-muted-foreground"')).replace(/\s+/g, " ")).toBe(
       "The nine audited pairs the levers can actually move — both sides generated from the scales above, so each recomputes as you drag. The other twenty have a side on a fixed palette stop no dial reaches; they are checked against this app&#39;s scheme by validate-contrast rather than reported here.",
     );
   });
@@ -421,7 +399,7 @@ describe("CustomiseContent", () => {
     const out = await page();
     const classes = buttonVariants({ tone: "neutral", appearance: "outline", size: "sm" });
     for (const target of COPY_TARGETS) {
-      expect(attrOf(out, `${COPY_TARGET_ATTR}="${target.id}"`, "class")).toBe(classes);
+      expect(attrOf(out, "class", `${COPY_TARGET_ATTR}="${target.id}"`)).toBe(classes);
     }
     expect(out.match(/<button[^>]*data-copy-target[^>]*>/g) ?? []).toHaveLength(COPY_TARGETS.length);
   });
@@ -437,7 +415,7 @@ describe("CustomiseContent", () => {
 
   it("carries no style attribute anywhere, which the renderer would drop in any case", async () => {
     const out = await page("?gc=45&gh=256");
-    expect(valuesOf(out, "style")).toEqual([]);
+    expect(attrValuesOf(out, "style")).toEqual([]);
     expect([...out.matchAll(/<([a-z]+)/g)].map(([, tag]) => tag).filter((tag) => tag === "style")).toEqual([]);
   });
 });

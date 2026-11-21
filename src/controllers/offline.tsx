@@ -9,5 +9,6 @@ import { OfflineView } from "../views/offline";
 /** The offline page the service worker precaches and serves when a navigation fails. */
 export const offlineController = definePage(routes.offline, {
   cache: "no-store",
-  view: (c) => renderShell(c, <OfflineView />, { mount: "app", page: "offline", meta: { title: "Offline", robots: "noindex" } }),
+  view: (c) =>
+    renderShell(c, <OfflineView homeHref={routes.home.href()} />, { mount: "app", page: "offline", meta: { title: "Offline", robots: "noindex" } }),
 });

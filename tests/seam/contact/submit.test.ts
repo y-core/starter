@@ -1,22 +1,24 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
-import { CSRF_FIELD_DEFAULT, TURNSTILE_FIELD_DEFAULT } from "@y-core/forge/form";
-import { createTestContext, fakeD1, fakeKV, mintTestCsrfToken } from "@y-core/forge/testing";
+import { CSRF_FIELD_DEFAULT, FORM_MAX_BYTES_DEFAULT, TURNSTILE_FIELD_DEFAULT } from "@y-core/forge/form";
+import { kvLogChannel } from "@y-core/forge/logging";
+import { buildRequest, captureLogs, createTestContext, fakeKV, mintTestCsrfToken, TURNSTILE_TEST_KEYS } from "@y-core/forge/testing";
 
-import { configStore } from "../../../src/app/config";
+import { configStore, securityHeaders } from "../../../src/app/config";
+import { RATELIMITS } from "../../../src/app/env.schema";
 import type { AppConfig, AppEnv } from "../../../src/app/types";
 import { contactAction } from "../../../src/contact/controllers/submit";
 import { ContactSchema } from "../../../src/contact/model/schema";
-import { app } from "../../../src/worker";
+import { createWorker } from "../../../src/worker";
 import { CONFIG_ENV, CSRF_SECRET } from "../../env";
-
-const SITE_ORIGIN = "https://example.com";
+import { app } from "../app";
+import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
+import { PRODUCTION_CSP, normalisedCsp } from "../headers";
 
 /** A hostname the site origin does not name, which a production build refuses whatever secret verified it. */
 const DEV_HOSTNAME = "elsewhere.example";
 
 /** One of Cloudflare's three published testing secrets, whose siteverify answer names no hostname of this site. */
-const TESTING_SECRET = "1x0000000000000000000000000000000AA";
 
 const BASE_TEST_CONFIG: AppConfig = configStore.get({ SITE_ORIGIN, ...CONFIG_ENV });
 
@@ -39,20 +41,20 @@ const TURNSTILE_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify
 const EXPECTED_SUCCESS_HTML =
   '<div class="rounded-2xl border border-status-success-border bg-status-success-subtle px-4 py-3 text-sm text-status-success-subtle-foreground" data-success><p>Thanks. We&#39;ll review your note and get back to you soon.</p></div>';
 const EXPECTED_EMAIL_ERROR_HTML =
-  '<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground"><p>Something went wrong. Please try again or contact us directly.</p></div>';
+  '<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="Something went wrong. Please try again or contact us directly."><p>Something went wrong. Please try again or contact us directly.</p></div>';
 
 /** The whole refusal body forge's pipeline renders for a declined submission: one `<li>` naming the failing field and nothing else. */
 function refusal(field: string): string {
-  return `<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground"><p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5"><li>${field}</li></ul></div>`;
+  return `<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="Please correct the following fields."><p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5"><li>${field}</li></ul></div>`;
 }
 
-const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) };
+/** The panel the contact group's refusal hook answers with, carrying `message` for the announcer. */
+function refusedPanel(message: string): string {
+  return `<div data-announce-failure="${message}"><div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="${message}"><p>${message}</p></div></div>`;
+}
 
 const MINIMUM_ENV = {
-  ASSETS: MOCK_ASSETS,
-  SITE_ORIGIN,
-  ...CONFIG_ENV,
-  DB: fakeD1(),
+  ...createMinimumEnv(),
   // Present because an absent `RATE_LIMITER` is a 503 on the production entry rather than a skipped
   // guard; the cases that judge the limiter replace it.
   RATE_LIMITER: { limit: async () => ({ success: true }) },
@@ -113,13 +115,77 @@ describe("POST /api/contact", () => {
   it("includes required security headers", async () => {
     const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: VALID_FORM.toString() }, MINIMUM_ENV);
 
-    expect(response.headers.get("content-security-policy")).not.toBeNull();
+    expect(normalisedCsp(response)).toBe(PRODUCTION_CSP);
     expect(response.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
 });
 
-describe("POST /api/contact — CSRF protection", () => {
+describe("POST /api/contact — the message it delivers", () => {
+  async function deliveredPayload(form = VALID_FORM_WITH_TOKEN): Promise<{ status: number; payload: Record<string, unknown> }> {
+    const savedFetch = globalThis.fetch;
+    const sent: string[] = [];
+    globalThis.fetch = async (url, init) => {
+      if (url.toString() === EMAIL_API_URL) {
+        sent.push(String(init?.body));
+        return new Response(null, { status: 202 });
+      }
+      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost" }));
+      return savedFetch(url, init);
+    };
+    try {
+      const res = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: form.toString() }, MINIMUM_ENV);
+      expect(sent).toHaveLength(1);
+      return { status: res.status, payload: JSON.parse(sent[0] ?? "{}") as Record<string, unknown> };
+    } finally {
+      globalThis.fetch = savedFetch;
+    }
+  }
+
+  it("mails the submission to the configured recipient under a subject naming the enquirer", async () => {
+    const { status, payload } = await deliveredPayload();
+
+    expect(status).toBe(200);
+    expect(payload.subject).toBe("Enquiry from Jane Example");
+    expect(payload.personalizations).toEqual([{ to: [{ email: "to@example.com" }] }]);
+  });
+
+  it("makes the enquirer the address a reply to the mail reaches", async () => {
+    expect((await deliveredPayload()).payload.reply_to).toEqual({ email: "jane@example.com", name: "Jane Example" });
+  });
+
+  it("carries every submitted field in the mail's HTML body, each under its label", async () => {
+    expect((await deliveredPayload()).payload.content).toEqual([
+      {
+        type: "text/html",
+        value:
+          "<p><strong>Name:</strong> Jane Example</p>" +
+          "<p><strong>Email:</strong> jane@example.com</p>" +
+          "<p><strong>Phone:</strong> +1 555 012 3456</p>" +
+          "<p><strong>Message:</strong></p><p>I would like help building a digital product.</p>",
+      },
+    ]);
+  });
+
+  it("escapes a hostile name and message in the mail's HTML body", async () => {
+    const hostile = new URLSearchParams(VALID_FORM_WITH_TOKEN);
+    hostile.set("name", "<script>alert(1)</script>");
+    hostile.set("message", "<img src=x onerror=alert(1)> and more text here");
+    const { payload } = await deliveredPayload(hostile);
+    expect(payload.content).toEqual([
+      {
+        type: "text/html",
+        value:
+          "<p><strong>Name:</strong> &lt;script&gt;alert(1)&lt;/script&gt;</p>" +
+          "<p><strong>Email:</strong> jane@example.com</p>" +
+          "<p><strong>Phone:</strong> +1 555 012 3456</p>" +
+          "<p><strong>Message:</strong></p><p>&lt;img src=x onerror=alert(1)&gt; and more text here</p>",
+      },
+    ]);
+  });
+});
+
+describe("POST /api/contact — the htmx-only, CSRF-token and origin guards", () => {
   it("returns 403 when HX-Request header is absent", async () => {
     const response = await app.request(
       "/api/contact",
@@ -143,6 +209,7 @@ describe("POST /api/contact — CSRF protection", () => {
     );
 
     expect(response.status).toBe(403);
+    expect(await response.text()).toBe("Forbidden");
   });
 
   it("returns 403 when X-CSRF-Token header is absent", async () => {
@@ -150,6 +217,7 @@ describe("POST /api/contact — CSRF protection", () => {
     const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM.toString() }, MINIMUM_ENV);
 
     expect(response.status).toBe(403);
+    expect(await response.text()).toBe(refusedPanel(REFUSED));
   });
 
   it("returns 403 when X-CSRF-Token is forged (invalid value)", async () => {
@@ -164,6 +232,7 @@ describe("POST /api/contact — CSRF protection", () => {
     );
 
     expect(response.status).toBe(403);
+    expect(await response.text()).toBe(refusedPanel(REFUSED));
   });
 
   it("returns 403 when Origin is not in the allow-list", async () => {
@@ -174,7 +243,7 @@ describe("POST /api/contact — CSRF protection", () => {
     );
 
     expect(response.status).toBe(403);
-    expect(await response.text()).toBe("Forbidden");
+    expect(await response.text()).toBe(refusedPanel(REFUSED));
   });
 
   it("returns 403 when the request carries neither Origin nor Sec-Fetch-Site", async () => {
@@ -182,7 +251,7 @@ describe("POST /api/contact — CSRF protection", () => {
     const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM.toString() }, MINIMUM_ENV);
 
     expect(response.status).toBe(403);
-    expect(await response.text()).toBe("Forbidden");
+    expect(await response.text()).toBe(refusedPanel(REFUSED));
   });
 });
 
@@ -206,6 +275,61 @@ describe("POST /api/contact — malformed requests", () => {
     const response = await app.request("/api/contact", { method: "POST", headers: { "HX-Request": "true", Origin: SITE_ORIGIN } }, MINIMUM_ENV);
 
     expect(response.status).toBe(415);
+  });
+});
+
+describe("POST /api/contact — the form body cap", () => {
+  /** A form of exactly `bytes` bytes, every byte past the declared fields spent on an overlong message. */
+  function formOfBytes(bytes: number, fields: Record<string, string> = {}): string {
+    const form = new URLSearchParams({ ...Object.fromEntries(VALID_FORM_WITH_TOKEN), ...fields, message: "" });
+    form.set("message", "a".repeat(bytes - form.toString().length));
+    return form.toString();
+  }
+
+  const TOO_LARGE_HTML =
+    '<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="The submitted form is too large. Please reduce its size and try again."><p>The submitted form is too large. Please reduce its size and try again.</p></div>';
+
+  it("refuses a body one byte over the cap with 413 and the too-large fragment, under a header token", async () => {
+    const body = formOfBytes(FORM_MAX_BYTES_DEFAULT + 1);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body }, MINIMUM_ENV);
+
+    expect(body.length).toBe(FORM_MAX_BYTES_DEFAULT + 1);
+    expect(response.status).toBe(413);
+    expect(await response.text()).toBe(TOO_LARGE_HTML);
+  });
+
+  it("admits a body of exactly the cap to validation, which refuses the overlong message with 422", async () => {
+    const body = formOfBytes(FORM_MAX_BYTES_DEFAULT);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body }, MINIMUM_ENV);
+
+    expect(body.length).toBe(FORM_MAX_BYTES_DEFAULT);
+    expect(response.status).toBe(422);
+    expect(await response.text()).toBe(refusal("message"));
+  });
+
+  it("refuses a body one byte over the cap with 413 at the CSRF guard into the result panel, when the token rides in the body", async () => {
+    const { "X-CSRF-Token": _header, ...headers } = postHeaders();
+    const body = formOfBytes(FORM_MAX_BYTES_DEFAULT + 1, { [CSRF_FIELD_DEFAULT]: _csrfToken });
+    const response = await app.request("/api/contact", { method: "POST", headers, body }, MINIMUM_ENV);
+
+    expect(body.length).toBe(FORM_MAX_BYTES_DEFAULT + 1);
+    expect(await refusalOf(response)).toEqual({
+      status: 413,
+      retarget: "#contact-result",
+      reswap: "innerHTML",
+      retryAfter: null,
+      body: refusedPanel(REFUSED),
+    });
+  });
+
+  it("admits a body of exactly the cap past the CSRF guard to validation, when the token rides in the body", async () => {
+    const { "X-CSRF-Token": _header, ...headers } = postHeaders();
+    const body = formOfBytes(FORM_MAX_BYTES_DEFAULT, { [CSRF_FIELD_DEFAULT]: _csrfToken });
+    const response = await app.request("/api/contact", { method: "POST", headers, body }, MINIMUM_ENV);
+
+    expect(body.length).toBe(FORM_MAX_BYTES_DEFAULT);
+    expect(response.status).toBe(422);
+    expect(await response.text()).toBe(refusal("message"));
   });
 });
 
@@ -377,8 +501,8 @@ describe("POST /api/contact — boundary values", () => {
     expect(await response.text()).toBe(refusal("email"));
   });
 
-  // No single check spells the address rule: the HTML living standard admits an apostrophe the old
-  // regex refused, and the domain check refuses a single-label domain the standard would accept.
+  // No single check spells the address rule: the HTML living standard admits an apostrophe a stricter
+  // regex would refuse, and the domain check refuses a single-label domain the standard would accept.
   it("accepts an apostrophe in the local part, which the HTML living standard admits", async () => {
     const body = new URLSearchParams({
       name: "Jane Example",
@@ -461,7 +585,7 @@ describe("POST /api/contact — XSS payloads", () => {
 
 describe("POST /api/contact — Turnstile verification", () => {
   const makeRequest = (body: URLSearchParams) =>
-    new Request("https://example.com/api/contact", { method: "POST", headers: HTMX_HEADERS, body: body.toString() });
+    buildRequest("/api/contact", { baseUrl: SITE_ORIGIN, method: "POST", headers: HTMX_HEADERS, body: body.toString() });
 
   // A tripped bot guard answers in the shape of a validation refusal so a bot cannot read which
   // guard it hit, which is why the status is asserted and never a guard-specific message.
@@ -522,7 +646,7 @@ describe("POST /api/contact — Turnstile verification", () => {
 });
 
 describe("POST /api/contact — Cloudflare's Turnstile testing secret", () => {
-  const TESTING_ENV = { ...MINIMUM_ENV, TURNSTILE_SECRET_KEY: TESTING_SECRET } as unknown as AppEnv;
+  const TESTING_ENV = { ...MINIMUM_ENV, TURNSTILE_SECRET_KEY: TURNSTILE_TEST_KEYS.secret.pass } as unknown as AppEnv;
 
   const siteverifyElsewhere = async (url: URL | RequestInfo) => {
     if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: DEV_HOSTNAME }));
@@ -557,7 +681,7 @@ describe("POST /api/contact — rate limiting", () => {
     );
 
     expect(response.status).toBe(429);
-    expect(await response.text()).toBe("Too many requests. Please try again later.");
+    expect(await response.text()).toBe(refusedPanel(LIMITED));
   });
 
   it("returns 503 when the RATE_LIMITER binding is absent on the production entry", async () => {
@@ -570,6 +694,198 @@ describe("POST /api/contact — rate limiting", () => {
     );
 
     expect(response.status).toBe(503);
+    expect(await response.text()).toBe(refusedPanel(UNAVAILABLE));
+  });
+});
+
+const REFUSED = "We could not accept this message. Please reload the page and try again.";
+const LIMITED = "Too many messages from here. Please wait a moment and try again.";
+const UNAVAILABLE = "Something went wrong. Please try again or contact us directly.";
+
+/** A limiter recording every key it is asked about, answering each with `success`. */
+function recordingLimiter(success: boolean) {
+  const keys: string[] = [];
+  const env = {
+    ...MINIMUM_ENV,
+    RATE_LIMITER: {
+      limit: async ({ key }: { key: string }) => {
+        keys.push(key);
+        return { success };
+      },
+    },
+  } as unknown as AppEnv;
+  return { keys, env };
+}
+
+/** What a refusal answers with, the htmx swap headers and Retry-After included. */
+async function refusalOf(response: Response) {
+  return {
+    status: response.status,
+    retarget: response.headers.get("hx-retarget"),
+    reswap: response.headers.get("hx-reswap"),
+    retryAfter: response.headers.get("retry-after"),
+    body: await response.text(),
+  };
+}
+
+const FOREIGN: Record<string, string> = { Origin: "https://evil.com", "Sec-Fetch-Site": "cross-site" };
+
+describe("POST /api/contact — refusals answered in the form's result panel", () => {
+  it("swaps an origin refusal into #contact-result", async () => {
+    const response = await app.request(
+      "/api/contact",
+      { method: "POST", headers: { ...postHeaders(), ...FOREIGN }, body: VALID_FORM_WITH_TOKEN.toString() },
+      MINIMUM_ENV,
+    );
+
+    expect(await refusalOf(response)).toEqual({
+      status: 403,
+      retarget: "#contact-result",
+      reswap: "innerHTML",
+      retryAfter: null,
+      body: refusedPanel(REFUSED),
+    });
+  });
+
+  it("swaps a spent budget into #contact-result, telling the browser to retry after the limiter's period", async () => {
+    const response = await app.request(
+      "/api/contact",
+      { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
+      recordingLimiter(false).env,
+    );
+
+    expect(await refusalOf(response)).toEqual({
+      status: 429,
+      retarget: "#contact-result",
+      reswap: "innerHTML",
+      retryAfter: String(RATELIMITS.RATE_LIMITER.period),
+      body: refusedPanel(LIMITED),
+    });
+  });
+
+  it("swaps an absent limiter binding into #contact-result as 503", async () => {
+    const { RATE_LIMITER: _limiter, ...env } = MINIMUM_ENV as unknown as Record<string, unknown>;
+    const response = await app.request(
+      "/api/contact",
+      { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
+      env as unknown as AppEnv,
+    );
+
+    expect(await refusalOf(response)).toEqual({
+      status: 503,
+      retarget: "#contact-result",
+      reswap: "innerHTML",
+      retryAfter: null,
+      body: refusedPanel(UNAVAILABLE),
+    });
+  });
+
+  it("swaps a request carrying no CF-Connecting-IP into #contact-result as 503, never asking the limiter", async () => {
+    const limiter = recordingLimiter(true);
+    const { "CF-Connecting-IP": _ip, ...headers } = postHeaders();
+    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiter.env);
+
+    expect(await refusalOf(response)).toEqual({
+      status: 503,
+      retarget: "#contact-result",
+      reswap: "innerHTML",
+      retryAfter: null,
+      body: refusedPanel(UNAVAILABLE),
+    });
+    expect(limiter.keys).toEqual([]);
+  });
+
+  it("swaps a CSRF refusal into #contact-result", async () => {
+    const response = await app.request(
+      "/api/contact",
+      { method: "POST", headers: { ...postHeaders(), "X-CSRF-Token": "invalid-forged-token" }, body: VALID_FORM_WITH_TOKEN.toString() },
+      MINIMUM_ENV,
+    );
+
+    expect(await refusalOf(response)).toEqual({
+      status: 403,
+      retarget: "#contact-result",
+      reswap: "innerHTML",
+      retryAfter: null,
+      body: refusedPanel(REFUSED),
+    });
+  });
+});
+
+describe("POST /api/contact — the guard order: shape, origin, rate limit, then CSRF", () => {
+  it("refuses a foreign token-less post the limiter has no budget for at the origin check, never asking the limiter", async () => {
+    const limiter = recordingLimiter(false);
+    const { "X-CSRF-Token": _token, ...headers } = postHeaders();
+    const response = await app.request(
+      "/api/contact",
+      { method: "POST", headers: { ...headers, ...FOREIGN }, body: VALID_FORM_WITH_TOKEN.toString() },
+      limiter.env,
+    );
+
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe(refusedPanel(REFUSED));
+    expect(limiter.keys).toEqual([]);
+  });
+
+  it("refuses a same-origin token-less post the limiter has no budget for with 429, before the CSRF check", async () => {
+    const limiter = recordingLimiter(false);
+    const { "X-CSRF-Token": _token, ...headers } = postHeaders();
+    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiter.env);
+
+    expect(response.status).toBe(429);
+    expect(await response.text()).toBe(refusedPanel(LIMITED));
+    expect(limiter.keys).toEqual([CALLER_IP]);
+  });
+
+  it("refuses a same-origin token-less post the limiter admits with 403 at the CSRF check, having spent the budget", async () => {
+    const limiter = recordingLimiter(true);
+    const { "X-CSRF-Token": _token, ...headers } = postHeaders();
+    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiter.env);
+
+    expect(await refusalOf(response)).toEqual({
+      status: 403,
+      retarget: "#contact-result",
+      reswap: "innerHTML",
+      retryAfter: null,
+      body: refusedPanel(REFUSED),
+    });
+    expect(limiter.keys).toEqual([CALLER_IP]);
+  });
+
+  it("refuses a foreign JSON post with 415 at the shape check, before the origin check could answer in the panel", async () => {
+    const limiter = recordingLimiter(true);
+    const response = await app.request(
+      "/api/contact",
+      { method: "POST", headers: { ...postHeaders(), ...FOREIGN, "content-type": "application/json" }, body: "{}" },
+      limiter.env,
+    );
+
+    expect(await refusalOf(response)).toEqual({ status: 415, retarget: null, reswap: null, retryAfter: null, body: "Unsupported Media Type" });
+    expect(limiter.keys).toEqual([]);
+  });
+
+  it("refuses a foreign post without HX-Request with the plain 403 of the htmx-only check, before the origin check", async () => {
+    const { "HX-Request": _hx, ...headers } = postHeaders();
+    const response = await app.request(
+      "/api/contact",
+      { method: "POST", headers: { ...headers, ...FOREIGN }, body: VALID_FORM_WITH_TOKEN.toString() },
+      MINIMUM_ENV,
+    );
+
+    expect(await refusalOf(response)).toEqual({ status: 403, retarget: null, reswap: null, retryAfter: null, body: "Forbidden" });
+  });
+
+  it("admits a same-origin post with a valid token the limiter admits, spending one unit of its budget", async () => {
+    const limiter = recordingLimiter(true);
+    const response = await app.request(
+      "/api/contact",
+      { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
+      limiter.env,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
+    expect(limiter.keys).toEqual([CALLER_IP]);
   });
 });
 
@@ -676,7 +992,7 @@ describe("POST /api/contact — edge cases", () => {
 
 describe("POST /api/contact — email delivery failure", () => {
   const makeRequest = (body: URLSearchParams) =>
-    new Request("https://example.com/api/contact", { method: "POST", headers: HTMX_HEADERS, body: body.toString() });
+    buildRequest("/api/contact", { baseUrl: SITE_ORIGIN, method: "POST", headers: HTMX_HEADERS, body: body.toString() });
 
   it("returns 500 when email API returns an error", async () => {
     const savedFetch = globalThis.fetch;
@@ -702,36 +1018,55 @@ describe("POST /api/contact — email delivery failure", () => {
     }
   });
 
+  it("answers 500 with the error fragment through the production entry when the email API refuses", async () => {
+    const savedFetch = globalThis.fetch;
+    globalThis.fetch = async (url, ...args) => {
+      if (url.toString() === EMAIL_API_URL) return new Response("Service Unavailable", { status: 503 });
+      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost" }));
+      return savedFetch(url, ...args);
+    };
+    try {
+      const res = await app.request(
+        "/api/contact",
+        { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
+        MINIMUM_ENV,
+      );
+
+      expect(res.status).toBe(500);
+      expect(await res.text()).toBe(EXPECTED_EMAIL_ERROR_HTML);
+    } finally {
+      globalThis.fetch = savedFetch;
+    }
+  });
+
   const REJECTION = `no such mailbox: ${VALID_FORM_WITH_TOKEN.get("email")}`;
 
   // The provider echoes the recipient address back in its rejection body, which `src/email/services/email.ts`
   // logs structurally — so this is the path a real address takes towards the store that outlives it.
-  /** Both channels of one submission, with the provider's answer chosen by the case. */
-  async function capturedDelivery(provider: () => Response, expectStatus: number): Promise<{ stored: string[]; console: string[] }> {
+  /** The KV store and an unpersisted channel beside it after one submission, with the provider's answer chosen by the case. */
+  async function capturedDelivery(provider: () => Response, expectStatus: number): Promise<{ stored: string[]; streamed: string[] }> {
     const savedFetch = globalThis.fetch;
-    const savedLog = console.log;
-    const logged: string[] = [];
     globalThis.fetch = async (url, ...args) => {
       if (url.toString() === EMAIL_API_URL) return provider();
       if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost" }));
       return savedFetch(url, ...args);
     };
-    console.log = (...args: unknown[]) => logged.push(args.map(String).join(" "));
 
     const kv = fakeKV();
+    const capture = captureLogs();
     try {
-      const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() }, {
-        ...MINIMUM_ENV,
-        LOGS_KV: kv,
-      } as unknown as AppEnv);
+      const response = await createWorker(securityHeaders, () => [capture.channel, kvLogChannel(kv)]).request(
+        "/api/contact",
+        { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
+        MINIMUM_ENV,
+      );
       expect(response.status).toBe(expectStatus);
     } finally {
       globalThis.fetch = savedFetch;
-      console.log = savedLog;
     }
 
     const stored = await Promise.all((await kv.list()).keys.map(async (entry) => (await kv.get(entry.name, { type: "text" })) ?? ""));
-    return { stored, console: logged };
+    return { stored, streamed: capture.records.map((record) => JSON.stringify(record)) };
   }
 
   const rejectedDelivery = () => capturedDelivery(() => new Response(REJECTION, { status: 503 }), 500);
@@ -745,21 +1080,20 @@ describe("POST /api/contact — email delivery failure", () => {
     expect(stored.some((record) => record.includes('"body":"[redacted]"'))).toBe(true);
   });
 
-  // §4a bans the address on **any** channel, and Workers Logs ingests all of this one: the console
-  // half is what a per-channel wrapper left unredacted, so it is asserted beside the KV half.
-  it("keeps it out of the console channel too, which observability ingests in full (BOUNDARIES §4a)", async () => {
-    const { console: logged } = await rejectedDelivery();
+  // §4a bans the address on **any** channel, the console Workers Logs ingests in full among them: a
+  // per-channel wrapper left that half unredacted, so a channel beside the KV one is asserted too.
+  it("keeps it out of a channel beside the KV store too (BOUNDARIES §4a)", async () => {
+    const { streamed } = await rejectedDelivery();
 
-    expect(logged.length).toBeGreaterThan(0);
-    expect(logged.join("\n")).not.toContain(REJECTION);
-    expect(logged.some((line) => line.includes('"body":"[redacted]"'))).toBe(true);
+    expect(streamed.join("\n")).not.toContain(REJECTION);
+    expect(streamed.some((line) => line.includes('"body":"[redacted]"'))).toBe(true);
   });
 
   it("puts none of the submitted name, phone or message on either channel (BOUNDARIES §4a)", async () => {
     const refused = await rejectedDelivery();
     const accepted = await acceptedDelivery();
 
-    const everything = [...refused.stored, ...refused.console, ...accepted.stored, ...accepted.console].join("\n");
+    const everything = [...refused.stored, ...refused.streamed, ...accepted.stored, ...accepted.streamed].join("\n");
     for (const field of ["name", "phone", "message"] as const) {
       expect(everything).not.toContain(VALID_FORM_WITH_TOKEN.get(field));
     }

@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 const ORIGIN = "https://127.0.0.1:8788";
 const ELSEWHERE = "/showcase/ui";
@@ -63,7 +64,7 @@ test("serves the offline page from the worker when a navigation cannot reach the
 }) => {
   test.skip(
     browserName === "firefox",
-    "bug-261031-99: Firefox's offline emulation leaves the service worker's own fetch online, so the fallback is never reached",
+    "Firefox's offline emulation leaves the service worker's own fetch online, so the fallback is never reached",
   );
   await page.goto(ELSEWHERE);
   const heading = await page.getByRole("heading", { level: 1 }).textContent();

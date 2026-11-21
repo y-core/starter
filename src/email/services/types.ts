@@ -1,2 +1,4 @@
-/** The outcome of an email send — the reason is a code, never a provider message. @public */
-export type EmailResult = { ok: true } | { ok: false; reason: string };
+import type { Result } from "@y-core/forge/result";
+
+/** The outcome of an email send — the error is a code, never a provider message. @public */
+export type EmailResult = Result<void, string>;

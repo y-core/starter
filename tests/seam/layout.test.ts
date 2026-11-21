@@ -3,17 +3,10 @@ import { describe, expect, it } from "bun:test";
 import { assets } from "@assets";
 import { attrOf, attrsOf, classesOf, elementOf, tagOf } from "@y-core/forge/testing";
 
-import type { AppEnv } from "../../src/app/types";
-import { app } from "../../src/worker";
-import { CONFIG_ENV } from "../env";
-import { createTestBindings } from "./bindings";
+import { app } from "./app";
+import { createMinimumEnv } from "./bindings";
 
-const MOCK_ASSETS = { fetch: async () => new Response("", { status: 200 }) } as unknown as Fetcher;
-
-/** The 404 page only renders once the asset binding has declined the path. */
-const MOCK_ASSETS_404 = { fetch: async () => new Response("Not Found", { status: 404 }) } as unknown as Fetcher;
-
-const MINIMUM_ENV = { ASSETS: MOCK_ASSETS, SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
+const MINIMUM_ENV = createMinimumEnv();
 
 const NOINDEX = '<meta name="robots" content="noindex">';
 
@@ -31,7 +24,7 @@ describe("Layout — page meta", () => {
   });
 
   it("composes a page's own title with the site's, and drops the canonical it is noindex against", async () => {
-    const res = await app.request("/does-not-exist", {}, { ...MINIMUM_ENV, ASSETS: MOCK_ASSETS_404 });
+    const res = await app.request("/does-not-exist", {}, MINIMUM_ENV);
     const text = await res.text();
     expect(res.status).toBe(404);
     expect(elementOf(text, "title")).toBe("<title>Page not found — Forge Studio</title>");
@@ -40,7 +33,7 @@ describe("Layout — page meta", () => {
   });
 
   it("carries the site's shared description and OG tags onto a page that states neither", async () => {
-    const res = await app.request("/does-not-exist", {}, { ...MINIMUM_ENV, ASSETS: MOCK_ASSETS_404 });
+    const res = await app.request("/does-not-exist", {}, MINIMUM_ENV);
     const text = await res.text();
     expect(elementOf(text, "meta", 'property="og:title"')).toBe('<meta property="og:title" content="Forge Studio">');
     expect(elementOf(text, "meta", 'property="og:type"')).toBe('<meta property="og:type" content="website">');
@@ -161,6 +154,34 @@ describe("Layout — brand link identity vs navigation", () => {
     expect(navIdx).toBeGreaterThan(-1);
     expect(brandIdx).toBeLessThan(navIdx);
   });
+});
+
+describe("Layout — the brand link on every page the shell renders", () => {
+  const BRAND = 'aria-label="Forge Studio — Home"';
+
+  it("points the home page's brand link at /", async () => {
+    expect(attrOf(await getHomeHtml(), "href", BRAND)).toBe("/");
+  });
+
+  it("points the offline page's brand link at /", async () => {
+    const res = await app.request("/offline", {}, MINIMUM_ENV);
+    expect(res.status).toBe(200);
+    expect(attrOf(await res.text(), "href", BRAND)).toBe("/");
+  });
+
+  it("points the not-found page's brand link at /", async () => {
+    const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
+    expect(res.status).toBe(404);
+    expect(attrOf(await res.text(), "href", BRAND)).toBe("/");
+  });
+  // feature:showcase:begin
+
+  it("points a slice page's brand link at /", async () => {
+    const res = await app.request("/showcase/ui", {}, MINIMUM_ENV);
+    expect(res.status).toBe(200);
+    expect(attrOf(await res.text(), "href", BRAND)).toBe("/");
+  });
+  // feature:showcase:end
 });
 
 describe("Layout — ThemeToggle single instance", () => {

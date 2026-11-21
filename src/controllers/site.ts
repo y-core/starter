@@ -1,12 +1,6 @@
 import { routePaths } from "@y-core/forge/router";
-import {
-  defineSiteConfig,
-  renderRobotsTxt,
-  renderSitemapXml,
-  type ResolvedSiteConfig,
-  resolveSiteConfig,
-  type RobotsConfig,
-} from "@y-core/forge/site";
+import { defineSiteConfig, renderRobotsTxt, renderSitemapXml, resolveSiteConfig } from "@y-core/forge/site";
+import type { ResolvedSiteConfig, RobotsConfig } from "@y-core/forge/site";
 
 import { definePage } from "../app/handlers";
 import { routes } from "../routes";

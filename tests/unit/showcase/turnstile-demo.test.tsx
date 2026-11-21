@@ -3,9 +3,9 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { render } from "@y-core/forge/testing";
+import { attrOf, attrsOf, elementOf, elementsOf, innerOf, render, TURNSTILE_TEST_KEYS, tagOf } from "@y-core/forge/testing";
 
-import { TURNSTILE_DEMO_DEFAULTS, TURNSTILE_TEST_KEYS } from "../../../src/showcase/model/turnstile";
+import { TURNSTILE_DEMO_DEFAULTS } from "../../../src/showcase/model/turnstile";
 import type { TurnstileDemoOptions } from "../../../src/showcase/model/types";
 import { ShowcaseContent } from "../../../src/showcase/views/components";
 import {
@@ -20,33 +20,28 @@ const page = (turnstile: TurnstileDemoOptions = TURNSTILE_DEMO_DEFAULTS) => rend
 
 const bodyOf = async (id: string, turnstile?: TurnstileDemoOptions) => sectionBodies(await page(turnstile)).get(id) ?? "";
 
-const attrOf = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1] ?? null;
-
-const widgetsIn = (html: string) => [...html.matchAll(/<div[^>]*data-ref="turnstile"[^>]*>/g)].map((match) => match[0]);
-
-/** Every code block the band prints, which is where the reproducing snippet lands. */
-const snippetsIn = (html: string) => [...html.matchAll(/<code[^>]*>([\s\S]*?)<\/code>/g)].map((match) => match[1]);
+const widgetIn = (html: string) => tagOf(elementOf(html, "div", 'data-ref="turnstile"'));
 
 /** A verdict alert's tone, title and description — each string pinned to the slot carrying it. */
 const alertParts = (html: string) => [
-  attrOf(html.match(/<div[^>]*data-slot="alert"[^>]*>/)?.[0] ?? "", "data-tone"),
-  html.match(/<div[^>]*data-slot="alert-title"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? null,
-  html.match(/<div[^>]*data-slot="alert-description"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? null,
+  attrOf(html, "data-tone", 'data-slot="alert"'),
+  innerOf(elementOf(html, "div", 'data-slot="alert-title"')),
+  innerOf(elementOf(html, "div", 'data-slot="alert-description"')),
 ];
 
 describe("turnstileSiteKey", () => {
   it("resolves the preset the options name", () => {
-    expect(turnstileSiteKey({ ...TURNSTILE_DEMO_DEFAULTS, key: "block" })).toBe("2x00000000000000000000AB");
+    expect(turnstileSiteKey({ ...TURNSTILE_DEMO_DEFAULTS, key: "block" })).toBe(TURNSTILE_TEST_KEYS.site.block);
   });
 
   it("answers the always-passes key for a preset that does not exist", () => {
-    expect(turnstileSiteKey({ ...TURNSTILE_DEMO_DEFAULTS, key: "nonesuch" })).toBe("1x00000000000000000000AA");
+    expect(turnstileSiteKey({ ...TURNSTILE_DEMO_DEFAULTS, key: "nonesuch" })).toBe(TURNSTILE_TEST_KEYS.site.pass);
   });
 });
 
 describe("turnstileSnippet", () => {
   it("prints only the sitekey when every other option is its default", () => {
-    expect(turnstileSnippet(TURNSTILE_DEMO_DEFAULTS)).toBe("<Turnstile siteKey='1x00000000000000000000AA' />");
+    expect(turnstileSnippet(TURNSTILE_DEMO_DEFAULTS)).toBe(`<Turnstile siteKey='${TURNSTILE_TEST_KEYS.site.pass}' />`);
   });
 
   it("prints every option that departs from its default, and nothing else", () => {
@@ -63,18 +58,18 @@ describe("turnstileSnippet", () => {
         tabindex: 0,
       }),
     ).toBe(
-      "<Turnstile siteKey='2x00000000000000000000AB' size='compact' load='focus' challenge='submit' appearance='interaction-only' action='sign_up' cData='order-4821' language='de' tabindex={0} />",
+      `<Turnstile siteKey='${TURNSTILE_TEST_KEYS.site.block}' size='compact' load='focus' challenge='submit' appearance='interaction-only' action='sign_up' cData='order-4821' language='de' tabindex={0} />`,
     );
   });
 
   it("omits the token-scoping string while it is empty, printing no prop for it", () => {
     const snippet = turnstileSnippet({ ...TURNSTILE_DEMO_DEFAULTS, cData: "" });
-    expect(snippet).toBe("<Turnstile siteKey='1x00000000000000000000AA' />");
+    expect(snippet).toBe(`<Turnstile siteKey='${TURNSTILE_TEST_KEYS.site.pass}' />`);
   });
 
   it("prints the token-scoping string once it is set", () => {
     expect(turnstileSnippet({ ...TURNSTILE_DEMO_DEFAULTS, cData: "order-4821" })).toBe(
-      "<Turnstile siteKey='1x00000000000000000000AA' cData='order-4821' />",
+      `<Turnstile siteKey='${TURNSTILE_TEST_KEYS.site.pass}' cData='order-4821' />`,
     );
   });
 });
@@ -93,8 +88,8 @@ describe("the Turnstile playground", () => {
       tabindex: 2,
     };
     const body = await bodyOf("turnstile-widget", options);
-    const widget = widgetsIn(body)[0] ?? "";
-    expect(attrOf(widget, "data-sitekey")).toBe("3x00000000000000000000FF");
+    const widget = widgetIn(body);
+    expect(attrOf(widget, "data-sitekey")).toBe(TURNSTILE_TEST_KEYS.site.interactive);
     expect(attrOf(widget, "data-size")).toBe("flexible");
     expect(attrOf(widget, "data-load")).toBe("focus");
     expect(attrOf(widget, "data-challenge")).toBe("submit");
@@ -103,20 +98,21 @@ describe("the Turnstile playground", () => {
     expect(attrOf(widget, "data-cdata")).toBe("order-4821");
     expect(attrOf(widget, "data-language")).toBe("de");
     expect(attrOf(widget, "data-tabindex")).toBe("2");
-    expect(snippetsIn(body)).toEqual([
-      "&lt;Turnstile siteKey=&#39;3x00000000000000000000FF&#39; size=&#39;flexible&#39; load=&#39;focus&#39; challenge=&#39;submit&#39; appearance=&#39;interaction-only&#39; action=&#39;sign_up&#39; cData=&#39;order-4821&#39; language=&#39;de&#39; tabindex={2} /&gt;",
+    expect(elementsOf(body, "code").map(innerOf)).toEqual([
+      `&lt;Turnstile siteKey=&#39;${TURNSTILE_TEST_KEYS.site.interactive}&#39; size=&#39;flexible&#39; load=&#39;focus&#39; challenge=&#39;submit&#39; appearance=&#39;interaction-only&#39; action=&#39;sign_up&#39; cData=&#39;order-4821&#39; language=&#39;de&#39; tabindex={2} /&gt;`,
     ]);
   });
 
   it("omits the attribute for every option left at its default, rather than stamping the default", async () => {
-    const widget = widgetsIn(await bodyOf("turnstile-widget"))[0] ?? "";
-    expect(attrOf(widget, "data-sitekey")).toBe("1x00000000000000000000AA");
-    expect(attrOf(widget, "data-challenge")).toBeNull();
-    expect(attrOf(widget, "data-appearance")).toBeNull();
-    expect(attrOf(widget, "data-action")).toBeNull();
-    expect(attrOf(widget, "data-cdata")).toBeNull();
-    expect(attrOf(widget, "data-language")).toBeNull();
-    expect(attrOf(widget, "data-tabindex")).toBeNull();
+    const widget = widgetIn(await bodyOf("turnstile-widget"));
+    expect(attrOf(widget, "data-sitekey")).toBe(TURNSTILE_TEST_KEYS.site.pass);
+    const attrs = attrsOf(widget);
+    expect(attrs["data-challenge"]).toBeUndefined();
+    expect(attrs["data-appearance"]).toBeUndefined();
+    expect(attrs["data-action"]).toBeUndefined();
+    expect(attrs["data-cdata"]).toBeUndefined();
+    expect(attrs["data-language"]).toBeUndefined();
+    expect(attrs["data-tabindex"]).toBeUndefined();
   });
 
   it("keeps the whole configuration in the URL: the panel is a GET form back to the page itself", async () => {
@@ -147,7 +143,7 @@ describe("the Turnstile playground", () => {
   it("offers no sitekey the page did not publish as a test key", async () => {
     const body = await bodyOf("turnstile-widget");
     const values = [...body.matchAll(/<option[^>]*\svalue="([^"]*)"[^>]*>/g)].map((match) => match[1]);
-    expect(values.slice(0, 4)).toEqual(TURNSTILE_TEST_KEYS.map((key) => key.id));
+    expect(values.slice(0, 4)).toEqual(["pass", "block", "interactive", "invisible"]);
   });
 });
 
@@ -164,11 +160,11 @@ describe("the Turnstile variants band", () => {
     const forms = [...body.matchAll(/<form([^>]*)>([\s\S]*?)<\/form>/g)];
     // The showcase adds no scope of its own — each widget carries `data-scope="turnstile"`, which is
     // the whole wiring a consuming app needs.
-    expect(forms.map((form) => attrOf(`<form${form[1]}>`, "data-scope"))).toEqual([null, null, null, null]);
+    expect(forms.map((form) => attrsOf(`<form${form[1]}>`)["data-scope"])).toEqual([undefined, undefined, undefined, undefined]);
     const widgets = forms.map((form) => (form[2] ?? "").match(/<div[^>]*data-ref="turnstile"[^>]*>/)?.[0] ?? "");
     expect(widgets.map((widget) => attrOf(widget, "data-scope"))).toEqual(["turnstile", "turnstile", "turnstile", "turnstile"]);
-    expect(widgets.map((widget) => attrOf(widget, "data-challenge"))).toEqual([null, null, null, "submit"]);
-    expect(forms.map((form) => attrOf(`<form${form[1]}>`, "hx-post"))).toEqual([null, null, null, "#"]);
+    expect(widgets.map((widget) => attrsOf(widget)["data-challenge"])).toEqual([undefined, undefined, undefined, "submit"]);
+    expect(forms.map((form) => attrsOf(`<form${form[1]}>`)["hx-post"])).toEqual([undefined, undefined, undefined, "#"]);
 
     const parts = /<input[^>]*type="email"[^>]*>|<div[^>]*data-ref="turnstile"[^>]*>|<button[^>]*type="submit"[^>]*>/g;
     for (const form of forms) {
@@ -185,7 +181,7 @@ describe("the Turnstile resilience band", () => {
     const body = await bodyOf("turnstile-resilience");
     const messages = [...body.matchAll(/<p[^>]*data-ref="turnstile-(fallback|unsupported)"[^>]*>([\s\S]*?)<\/p>/g)];
     expect(messages.map((match) => match[1])).toEqual(["fallback", "unsupported"]);
-    expect(messages.map((match) => attrOf(match[0] ?? "", "hidden"))).toEqual([null, null]);
+    expect(messages.map((match) => attrsOf(match[0]).hidden)).toEqual(["", ""]);
     expect(messages.map((match) => (match[0] ?? "").includes("hidden"))).toEqual([true, true]);
     expect(messages[0]?.[2]).toBe("Our bot check could not load. Turn off your blocker for this site and reload.");
     expect(messages[1]?.[2]).toBe("This browser is too old to run our bot check.");

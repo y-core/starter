@@ -14,12 +14,19 @@
   // Stated, not defaulted: this is a template nobody routes publicly, so a fork opts into exposure
   // deliberately rather than inheriting a `workers.dev` subdomain from an omitted key.
   "workers_dev": false,
-  // feature:email:begin
-  // Plain-text vars, not secrets: the envelope sender and the one address a submission is delivered
-  // to. `EMAIL_FROM`'s domain is what MailChannels checks for Domain Lockdown, so it must stay a
-  // domain the deployment controls even while `EMAIL_TO` points elsewhere.
-  "vars": { "EMAIL_FROM": "hello@yourdomain.com", "EMAIL_TO": "hello@yourdomain.com" },
-  // feature:email:end
+  "vars": {
+    // feature:email:begin
+    // Plain-text vars, not secrets: the envelope sender and the one address a submission is delivered
+    // to. `EMAIL_FROM`'s domain is what MailChannels checks for Domain Lockdown, so it must stay a
+    // domain the deployment controls even while `EMAIL_TO` points elsewhere.
+    "EMAIL_FROM": "hello@yourdomain.com",
+    "EMAIL_TO": "hello@yourdomain.com",
+    // feature:email:end
+    // feature:db:begin
+    // `d1_databases`' `database_id`, restated: a deployment sets both to its database's id.
+    "D1_DATABASE_ID": "db_local",
+    // feature:db:end
+  },
   "preview_urls": false,
   "routes": [],
   "dev": { "ip": "0.0.0.0", "port": 8787, "local_protocol": "https" },
@@ -38,7 +45,8 @@
       "AUTH_KEY_RING", // feature:auth
       "SESSION_SECRET", // feature:auth
       "ADMIN_APPROVAL_CODE", // feature:auth
-      "SIGNED_URL_KEY_RING", // feature:uploads
+      "SHOWCASE_SIGNED_URL_KEY_RING", // feature:showcase
+      "SHOWCASE_WEBHOOK_SECRET", // feature:showcase
       "CSRF_SECRET",
     ],
   },
@@ -69,25 +77,31 @@
   // an expired challenge or nonce is inert long before this reclaims its space.
   "triggers": { "crons": ["0 * * * *"] },
   // feature:auth:end
-  // feature:rate-limit:begin
-  "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
-  // feature:rate-limit:end
+  "ratelimits": [
+    { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }, // feature:rate-limit
+    { "name": "SHOWCASE_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }, // feature:showcase
+  ],
   "r2_buckets": [
-    { "binding": "UPLOADS", "bucket_name": "forge-starter-uploads" }, // feature:uploads
     { "binding": "BACKUPS", "bucket_name": "forge-starter-backups" }, // feature:db
+    { "binding": "SHOWCASE_BUCKET", "bucket_name": "forge-starter-showcase" }, // feature:showcase
   ],
   "kv_namespaces": [
     { "binding": "LOGS_KV", "id": "logs_kv_local", "preview_id": "logs_kv_local" },
+    { "binding": "SHOWCASE_KV", "id": "showcase_kv_local", "preview_id": "showcase_kv_local" }, // feature:showcase
   ],
   // Every binding, var and secret is non-inheritable, so `dev` restates them under the same names that
-  // `forge cf sync` resolves. `SITE_ORIGIN` and `LOG_LEVEL` are required here and nowhere else: the
-  // block is what lets wrangler load them from `.dev.vars`, and production declares neither.
+  // `forge cf sync` resolves. `SITE_ORIGIN` is required here and nowhere else: the
+  // block is what lets wrangler load it from `.dev.vars`, and production declares it nowhere.
   "env": {
     "dev": {
       "workers_dev": false,
       "preview_urls": false,
       "routes": [],
-      "vars": { "EMAIL_FROM": "hello@yourdomain.com", "EMAIL_TO": "hello@yourdomain.com" }, // feature:email
+      "vars": {
+        "EMAIL_FROM": "hello@yourdomain.com", // feature:email
+        "EMAIL_TO": "hello@yourdomain.com", // feature:email
+        "D1_DATABASE_ID": "db_local", // feature:db
+      },
       "secrets": {
         "required": [
           "EMAIL_API_KEY", // feature:email
@@ -96,9 +110,9 @@
           "AUTH_KEY_RING", // feature:auth
           "SESSION_SECRET", // feature:auth
           "ADMIN_APPROVAL_CODE", // feature:auth
-          "SIGNED_URL_KEY_RING", // feature:uploads
+          "SHOWCASE_SIGNED_URL_KEY_RING", // feature:showcase
+          "SHOWCASE_WEBHOOK_SECRET", // feature:showcase
           "SITE_ORIGIN",
-          "LOG_LEVEL",
           "CSRF_SECRET",
         ],
       },
@@ -113,15 +127,17 @@
         },
       ],
       // feature:db:end
-      // feature:rate-limit:begin
-      "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
-      // feature:rate-limit:end
+      "ratelimits": [
+        { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }, // feature:rate-limit
+        { "name": "SHOWCASE_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }, // feature:showcase
+      ],
       "r2_buckets": [
-        { "binding": "UPLOADS", "bucket_name": "forge-starter-uploads" }, // feature:uploads
         { "binding": "BACKUPS", "bucket_name": "forge-starter-backups" }, // feature:db
+        { "binding": "SHOWCASE_BUCKET", "bucket_name": "forge-starter-showcase" }, // feature:showcase
       ],
       "kv_namespaces": [
         { "binding": "LOGS_KV", "id": "logs_kv_local", "preview_id": "logs_kv_local" },
+        { "binding": "SHOWCASE_KV", "id": "showcase_kv_local", "preview_id": "showcase_kv_local" }, // feature:showcase
       ],
     },
   },

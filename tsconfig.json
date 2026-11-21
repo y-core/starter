@@ -1,25 +1,5 @@
 {
-  "compilerOptions": {
-    "target": "ESNext",
-    "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "noImplicitOverride": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
-    "allowUnreachableCode": false,
-    "erasableSyntaxOnly": true,
-    "noEmit": true,
-    "isolatedModules": true,
-    "verbatimModuleSyntax": true,
-    "skipLibCheck": true,
-    "types": [],
-    "jsx": "react-jsx",
-    "jsxImportSource": "@y-core/forge/render/jsx",
-    "paths": { "@assets": ["./.forge/assets.ts"] }
-  },
+  "extends": "./node_modules/@y-core/forge/src/tooling/config/tsconfig.app.json",
+  "compilerOptions": { "paths": { "@assets": ["./.forge/assets.ts"] } },
   "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", ".types/**/*.d.ts"]
 }

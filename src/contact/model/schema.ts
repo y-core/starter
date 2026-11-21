@@ -5,10 +5,10 @@ const MAX_EMAIL_LENGTH = 254;
 const MAX_PHONE_LENGTH = 20;
 const MIN_MESSAGE_LENGTH = 15;
 const MAX_MESSAGE_LENGTH = 2000;
-const phonePattern = /^[\d\s\-+()]*$/;
+const PHONE_PATTERN = /^[\d\s\-+()]*$/;
 // Forge's auth forms pair the same two checks, but their `emailField()` is private to forge and
 // carries forge's own copy — `v.rfcEmail` alone admits `ada@localhost`, which nothing can reply to.
-const deliverableDomain = /@[^@]+\.[^@]+$/;
+const DELIVERABLE_DOMAIN = /@[^@]+\.[^@]+$/;
 
 /** The contact form's shape: `v.strictObject`, which refuses an undeclared field, over form-aware string types. */
 export const ContactSchema = v.strictObject({
@@ -28,7 +28,7 @@ export const ContactSchema = v.strictObject({
     v.nonEmpty("A valid email address is required."),
     v.maxLength(MAX_EMAIL_LENGTH, "A valid email address is required."),
     v.rfcEmail("A valid email address is required."),
-    v.regex(deliverableDomain, "A valid email address is required."),
+    v.regex(DELIVERABLE_DOMAIN, "A valid email address is required."),
   ),
   // `formToObject` leaves an absent field absent rather than substituting `""`, so without
   // `v.optional` every submission with the input left blank would 422 (`INPUT_VALIDATION.md` §1d).
@@ -36,7 +36,7 @@ export const ContactSchema = v.strictObject({
     v.pipe(
       formText(),
       v.maxLength(MAX_PHONE_LENGTH, `Contact number must be ${MAX_PHONE_LENGTH} characters or fewer.`),
-      v.regex(phonePattern, "Contact number may only contain digits, spaces, dashes, and plus signs."),
+      v.regex(PHONE_PATTERN, "Contact number may only contain digits, spaces, dashes, and plus signs."),
       v.transform((val): string | undefined => (val === "" ? undefined : val)),
     ),
   ),

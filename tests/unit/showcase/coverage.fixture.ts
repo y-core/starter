@@ -297,6 +297,9 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
       { axis: "side", value: "bottom", marker: { kind: "attr", name: "data-side", value: "bottom" } },
       child("Trigger", "drawer-trigger"),
       child("Close", "drawer-close"),
+      child("Description", "drawer-description"),
+      { axis: "alert", value: "true", marker: { kind: "pattern", source: 'data-slot="drawer" role="alertdialog"' } },
+      { axis: "described", value: "true", marker: { kind: "attr", name: "aria-describedby", value: "show-drawer-alert-description" } },
     ],
   },
   {
@@ -327,6 +330,7 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
       child("Footer", "dialog-footer"),
       { axis: "open", value: "non-modal", marker: { kind: "pattern", source: "<dialog[^>]*open" } },
       { axis: "close", value: "request", marker: { kind: "attr", name: "command", value: "request-close" } },
+      { axis: "alert", value: "true", marker: { kind: "pattern", source: 'data-slot="dialog" role="alertdialog"' } },
     ],
   },
   {
@@ -638,7 +642,28 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
       { axis: "caption", value: "present", marker: { kind: "slot", token: "table-caption" } },
     ],
   },
-  { name: "Tabs", barrel: "core", section: "tabs", where: "TabsSection", axes: [ORIENTATION_VERTICAL] },
+  {
+    name: "Tabs",
+    barrel: "core",
+    section: "tabs",
+    where: "TabsSection",
+    axes: [
+      ORIENTATION_VERTICAL,
+      { axis: "disabled", value: "content", marker: { kind: "pattern", source: 'data-slot="tabs-content"[^>]*aria-labelledby="[^"]*" hidden ' } },
+    ],
+  },
+  {
+    name: "toneSurface",
+    barrel: "core",
+    section: "tone-surface",
+    where: "ToneSurfaceSection",
+    axes: [
+      { axis: "appearance", value: "solid", marker: { kind: "class", token: "bg-(--tone)" } },
+      { axis: "appearance", value: "soft", marker: { kind: "class", token: "bg-(--tone-soft)" } },
+      { axis: "appearance", value: "outline", marker: { kind: "class", token: "border-(--tone-text)" } },
+      { axis: "hover", value: "none", marker: { kind: "pattern", source: "^(?:(?!hover:)[\\s\\S])*$" } },
+    ],
+  },
   {
     name: "Textarea",
     barrel: "core",
@@ -849,6 +874,13 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     axes: [{ axis: "swap", value: "oob", marker: { kind: "pattern", source: "hx-swap-oob=" } }],
   },
   {
+    name: "createFlash",
+    barrel: "server",
+    section: "flash",
+    where: "FlashSection",
+    axes: [{ axis: "redirect", value: "post", marker: { kind: "pattern", source: '<form[^>]*method="post"[^>]*action="/showcase/ui/api/flash"' } }],
+  },
+  {
     name: "Resumable",
     barrel: "server",
     section: "resumable",
@@ -875,5 +907,12 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     section: "nav-drawer",
     where: "NavDrawerSection",
     axes: [{ axis: "scope", value: "drawer", marker: { kind: "pattern", source: 'data-scope="show-nav-drawer"' } }],
+  },
+  {
+    name: "afterTransitions",
+    barrel: "extra",
+    section: "after-transitions",
+    where: "AfterTransitionsSection",
+    axes: [{ axis: "scope", value: "transition", marker: { kind: "pattern", source: 'data-scope="show-after-transitions"' } }],
   },
 ];

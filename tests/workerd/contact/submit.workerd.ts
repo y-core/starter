@@ -1,6 +1,8 @@
 /** The deployed chain inside workerd, calling the real siteverify the seam suite stubs out. */
 import { expect, test } from "@playwright/test";
-import { type ServedWorker, serveWorker } from "@y-core/forge/testing/harness";
+import { CSRF_FIELD_DEFAULT } from "@y-core/forge/testing/form";
+import { serveWorker } from "@y-core/forge/testing/harness";
+import type { ServedWorker } from "@y-core/forge/testing/harness";
 
 import { TURNSTILE_TESTING_ENV } from "../../env";
 
@@ -16,7 +18,7 @@ const BOT_GUARD_WARN = "Submission refused by a bot guard";
 // The email API is reached for real and refuses the placeholder key, so a submission that clears
 // every guard ends here rather than at the success fragment.
 const EXPECTED_DELIVERY_ERROR =
-  '<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground"><p>Something went wrong. Please try again or contact us directly.</p></div>';
+  '<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="Something went wrong. Please try again or contact us directly."><p>Something went wrong. Please try again or contact us directly.</p></div>';
 
 let served: ServedWorker;
 
@@ -37,7 +39,7 @@ function logMark(): number {
 /** A CSRF token minted for `/api/contact`, read off the page that renders the form. */
 async function token(): Promise<string> {
   const html = await fetch(`${served.origin}/`).then((res) => res.text());
-  const match = html.match(/name="_csrf" value="([^"]*)"/);
+  const match = html.match(new RegExp(`name="${CSRF_FIELD_DEFAULT}" value="([^"]*)"`));
   if (match?.[1] === undefined) throw new Error("contact fixture: the home page rendered no CSRF token");
   return match[1];
 }

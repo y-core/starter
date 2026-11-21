@@ -5,7 +5,7 @@ import { CONFIG_ENV } from "../../env";
 
 const COMPLETE_ENV: Record<string, string> = { SITE_ORIGIN: "https://example.com", ...CONFIG_ENV };
 
-// 32 bytes of hex is the floor forge's key ring imports: 64 characters drawn from 0-9 and a-f.
+// 32 bytes of hex is the floor forge's key ring imports: 64 characters.
 const NEWER_KEY = "0123456789abcdef".repeat(4);
 const OLDER_KEY = "fedcba9876543210".repeat(4);
 
@@ -28,6 +28,15 @@ describe("configStore — SESSION_SECRET is a hex key ring", () => {
 
   it("refuses an empty entry between two commas", () => {
     expect(() => configStore.get({ ...COMPLETE_ENV, SESSION_SECRET: `${NEWER_KEY},,${OLDER_KEY}` })).toThrow();
+  });
+
+  it("accepts a key in uppercase hex", () => {
+    const upper = NEWER_KEY.toUpperCase();
+    expect(configStore.get({ ...COMPLETE_ENV, SESSION_SECRET: upper }).auth.sessionSecret).toEqual([upper]);
+  });
+
+  it("refuses a key one hex character short of 64 in AUTH_KEY_RING too", () => {
+    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_RING: NEWER_KEY.slice(1) })).toThrow();
   });
 
   it("accepts two comma-joined keys and keeps them newest first", () => {

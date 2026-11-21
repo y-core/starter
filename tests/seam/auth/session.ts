@@ -8,12 +8,13 @@ import { createD1Client } from "@y-core/forge/storage/db";
 import { securityHeaders } from "../../../src/app/config";
 import type { AppEnv } from "../../../src/app/types";
 import { createWorker } from "../../../src/worker";
+import { quietChannels } from "../app";
 
 const fixtureRouteMap = route({ session: get("/fixture/session") });
 
 // Built through the app's own session guard rather than serialized here, so the cookie is the one a
 // browser would hold, and a signed-in one names a real `auth_sessions` row in `env.DB`.
-const fixtureApp = createWorker(securityHeaders);
+const fixtureApp = createWorker(securityHeaders, quietChannels);
 fixtureApp.map(
   fixtureRouteMap,
   createController(fixtureRouteMap, {

@@ -59,109 +59,25 @@ import {
   Toggle,
   ToggleGroup,
   Toolbar,
+  toneSurface,
   Tooltip,
 } from "@y-core/forge/ui/core";
 import { FlashContainer, Resumable } from "@y-core/forge/ui/server";
 
+import { SHOWCASE_PATHS } from "../model/paths";
 import { SHOW_SCOPES } from "../model/scope-contract";
+import { ALERT_DIALOG, ALERT_DRAWER, DISABLED_TAB, TONE_SURFACE_NOTE } from "../model/showcase.content";
 import { TOAST_CYCLE_DURATION, TOAST_CYCLE_SCOPE } from "../model/toast-contract";
 import type { ShowcaseData, TurnstileDemoOptions } from "../model/types";
-import { showcaseRouteMap } from "../routes";
+import { CatalogNote, CatalogPurpose, CatalogSection, CatalogStack, SECTIONS } from "./catalog";
+import type { ShowcaseGroup } from "./catalog";
 import { ChromeDemos } from "./chrome-demos";
 import { ControlsDemos } from "./controls-demos";
-import { FlashSection, LazySection, NavDrawerSection, RovingFocusSection } from "./extra-demos";
+import { AfterTransitionsSection, FlashSection, LazySection, NavDrawerSection, RovingFocusSection } from "./extra-demos";
+import { AsyncDialogSection, InfiniteScrollSection, OobSection, ResponseHeadersSection, ValidationErrorsSection } from "./htmx-demos";
 import { DependentSection, PaginateSection, PreviewSection, SearchSection, ToastSection, ValidateSection } from "./sections";
 import { TurnstileDemos } from "./turnstile-demo";
-import type { CatalogAlternative, ShowcasePage } from "./types";
-
-/** The bands the table of contents reads in — a catalog entry names one, and nothing else groups. */
-type ShowcaseGroup = "Primitives" | "Forms & Controls" | "Bound Controls" | "Interaction & Overlay" | "Feedback" | "Chrome" | "Behaviour";
-
-/** Every catalog entry, keyed by the kebab-cased name of the component it shows. */
-export const SECTIONS: { id: string; label: string; group: ShowcaseGroup; page: ShowcasePage }[] = [
-  { id: "accordion", label: "Accordion", group: "Behaviour", page: "index" },
-  { id: "alert", label: "Alert", group: "Feedback", page: "interactive" },
-  { id: "avatar", label: "Avatar", group: "Primitives", page: "index" },
-  { id: "badge", label: "Badge", group: "Primitives", page: "index" },
-  { id: "breadcrumbs", label: "Breadcrumbs", group: "Behaviour", page: "index" },
-  { id: "drawer", label: "Drawer", group: "Interaction & Overlay", page: "interactive" },
-  { id: "empty-state", label: "EmptyState", group: "Feedback", page: "index" },
-  { id: "file-input", label: "FileInput", group: "Forms & Controls", page: "index" },
-  { id: "filter", label: "Filter", group: "Forms & Controls", page: "index" },
-  { id: "indicator", label: "Indicator", group: "Primitives", page: "index" },
-  { id: "join", label: "Join", group: "Forms & Controls", page: "index" },
-  { id: "kbd", label: "Kbd", group: "Primitives", page: "index" },
-  { id: "link", label: "Link", group: "Primitives", page: "index" },
-  { id: "pagination", label: "Pagination", group: "Behaviour", page: "index" },
-  { id: "stat", label: "Stat", group: "Primitives", page: "index" },
-  { id: "status", label: "Status", group: "Primitives", page: "index" },
-  { id: "steps", label: "Steps", group: "Behaviour", page: "index" },
-  { id: "timeline", label: "Timeline", group: "Behaviour", page: "index" },
-  { id: "carousel", label: "Carousel", group: "Behaviour", page: "interactive" },
-  { id: "table", label: "Table", group: "Primitives", page: "index" },
-  { id: "button", label: "Button", group: "Primitives", page: "index" },
-  { id: "card", label: "Card", group: "Primitives", page: "index" },
-  { id: "dialog", label: "Dialog", group: "Interaction & Overlay", page: "interactive" },
-  { id: "field", label: "Field", group: "Forms & Controls", page: "index" },
-  { id: "form", label: "Form", group: "Forms & Controls", page: "index" },
-  { id: "form-field", label: "FormField", group: "Forms & Controls", page: "index" },
-  { id: "icon", label: "Icon", group: "Primitives", page: "index" },
-  { id: "input", label: "Input", group: "Forms & Controls", page: "index" },
-  { id: "label", label: "Label", group: "Forms & Controls", page: "index" },
-  { id: "popover", label: "Popover", group: "Interaction & Overlay", page: "interactive" },
-  { id: "progress", label: "Progress", group: "Primitives", page: "index" },
-  { id: "select", label: "Select", group: "Forms & Controls", page: "index" },
-  { id: "separator", label: "Separator", group: "Primitives", page: "index" },
-  { id: "skeleton", label: "Skeleton", group: "Primitives", page: "index" },
-  { id: "slider", label: "Slider", group: "Forms & Controls", page: "interactive" },
-  { id: "spinner", label: "Spinner", group: "Primitives", page: "index" },
-  { id: "stack", label: "Stack", group: "Primitives", page: "index" },
-  { id: "switch", label: "Switch", group: "Forms & Controls", page: "index" },
-  { id: "textarea", label: "Textarea", group: "Forms & Controls", page: "index" },
-  { id: "toast", label: "Toast", group: "Feedback", page: "interactive" },
-  { id: "toggle", label: "Toggle", group: "Forms & Controls", page: "index" },
-  { id: "toggle-group", label: "ToggleGroup", group: "Forms & Controls", page: "interactive" },
-  { id: "toolbar", label: "Toolbar", group: "Chrome", page: "interactive" },
-  { id: "menu", label: "Menu", group: "Interaction & Overlay", page: "interactive" },
-  { id: "tabs", label: "Tabs", group: "Behaviour", page: "interactive" },
-  { id: "collapsible", label: "Collapsible", group: "Behaviour", page: "index" },
-  { id: "tooltip", label: "Tooltip", group: "Interaction & Overlay", page: "interactive" },
-  { id: "checkbox-group", label: "CheckboxGroup", group: "Forms & Controls", page: "index" },
-  { id: "radio-group", label: "RadioGroup", group: "Forms & Controls", page: "index" },
-  { id: "meter", label: "Meter", group: "Primitives", page: "index" },
-  { id: "number-field", label: "NumberField", group: "Forms & Controls", page: "interactive" },
-  { id: "otp-input", label: "OtpInput", group: "Forms & Controls", page: "index" },
-  { id: "scroll-area", label: "ScrollArea", group: "Behaviour", page: "index" },
-  { id: "turnstile-widget", label: "Turnstile playground", group: "Forms & Controls", page: "turnstile" },
-  { id: "turnstile-variants", label: "Turnstile sizes and modes", group: "Forms & Controls", page: "turnstile" },
-  { id: "turnstile-resilience", label: "Turnstile resilience", group: "Forms & Controls", page: "turnstile" },
-  { id: "turnstile-verify", label: "Turnstile verification", group: "Forms & Controls", page: "turnstile" },
-  { id: "turnstile-keys", label: "Turnstile test keys", group: "Forms & Controls", page: "turnstile" },
-  { id: "htmx-demos", label: "HTMX Demos", group: "Behaviour", page: "htmx" },
-  { id: "theme", label: "Theme", group: "Chrome", page: "chrome" },
-  { id: "tokens", label: "Shape tokens", group: "Chrome", page: "chrome" },
-  { id: "resumable", label: "Resumable", group: "Behaviour", page: "runtime" },
-  { id: "native-and-reactive", label: "Native vs Bound", group: "Bound Controls", page: "runtime" },
-  { id: "controls-input", label: "Bound Input", group: "Bound Controls", page: "runtime" },
-  { id: "controls-select", label: "Bound Select", group: "Bound Controls", page: "runtime" },
-  { id: "controls-slider", label: "Bound Slider", group: "Bound Controls", page: "runtime" },
-  { id: "controls-switch", label: "Bound Switch", group: "Bound Controls", page: "runtime" },
-  { id: "controls-textarea", label: "Bound Textarea", group: "Bound Controls", page: "runtime" },
-  { id: "controls-toggle-group", label: "Bound ToggleGroup", group: "Bound Controls", page: "runtime" },
-  { id: "controls-toggle", label: "Bound Toggle", group: "Bound Controls", page: "runtime" },
-  { id: "controls-number-field", label: "Bound NumberField", group: "Bound Controls", page: "runtime" },
-  { id: "controls-otp-input", label: "Bound OtpInput", group: "Bound Controls", page: "runtime" },
-  { id: "controls-radio-group", label: "Bound RadioGroup", group: "Bound Controls", page: "runtime" },
-  { id: "controls-checkbox-group", label: "Bound CheckboxGroup", group: "Bound Controls", page: "runtime" },
-  { id: "controls-file-input", label: "Bound FileInput", group: "Bound Controls", page: "runtime" },
-  { id: "chrome-dock", label: "Chrome Dock", group: "Chrome", page: "chrome" },
-  { id: "chrome-navbar", label: "Chrome Navbar", group: "Chrome", page: "chrome" },
-  { id: "chrome-toolbar", label: "Chrome Toolbar", group: "Chrome", page: "chrome" },
-  { id: "flash", label: "Flash", group: "Feedback", page: "htmx" },
-  { id: "lazy", label: "Lazy", group: "Behaviour", page: "runtime" },
-  { id: "roving-focus", label: "Roving focus", group: "Behaviour", page: "runtime" },
-  { id: "nav-drawer", label: "Nav drawer", group: "Behaviour", page: "runtime" },
-];
+import type { ShowcasePage } from "./types";
 
 export const SHOWCASE_PAGES: Record<ShowcasePage, { label: string; needs: string }> = {
   index: {
@@ -210,7 +126,7 @@ const GROUP_ORDER: ShowcaseGroup[] = [
 
 /** The leading rail: where the reader can go — every showcase page, as a route. */
 function pagesConfig(): NavDefinition {
-  const pages = PAGE_ORDER.map((key) => ({ label: SHOWCASE_PAGES[key].label, href: showcaseRouteMap[key].href() }));
+  const pages = PAGE_ORDER.map((key) => ({ label: SHOWCASE_PAGES[key].label, href: SHOWCASE_PATHS[key] }));
   return { sections: [{ items: [{ heading: "Pages", group: pages }] }] };
 }
 
@@ -229,96 +145,6 @@ function sectionsConfig(page: ShowcasePage): NavDefinition {
 const pageHref = (key: string) => key;
 
 const anchorHref = (key: string) => `#${key}`;
-
-interface CatalogSectionProps {
-  id: string;
-  title: string;
-  children: unknown;
-}
-
-// One heading treatment for every band on every page, so a reader scanning down the page reads the
-// same rule in the same place each time.
-const CatalogHeading: FC<{ children: unknown }> = ({ children }) => (
-  <h2 class='border-b border-border pb-2 text-base font-semibold text-foreground'>{children}</h2>
-);
-
-/** A row of specimens, wrapping — the shape a band takes when its children are variants of one thing. @internal */
-export const CatalogRow: FC<{ children: unknown }> = ({ children }) => <div class='flex flex-wrap items-start gap-4'>{children}</div>;
-
-/** One catalog band: an anchored section headed by its component's name. @internal */
-export const CatalogSection: FC<CatalogSectionProps> = ({ id, title, children }) => (
-  <section id={id} class='scroll-mt-24 space-y-4'>
-    <CatalogHeading>{title}</CatalogHeading>
-    <CatalogRow>{children}</CatalogRow>
-  </section>
-);
-
-/** The same band, for a demo that is one column rather than a row of specimens. @internal */
-export const CatalogStack: FC<CatalogSectionProps> = ({ id, title, children }) => (
-  <section id={id} class='scroll-mt-24 space-y-4'>
-    <CatalogHeading>{title}</CatalogHeading>
-    <div class='space-y-4'>{children}</div>
-  </section>
-);
-
-// `w-full` and no cap: a band is a flex row, and an item measured at a cap leaves room on its line
-// for the next specimen to land beside the sentence.
-/** A band's own note — a line about the specimens, on a row of its own. @internal */
-export const CatalogNote: FC<{ children: unknown }> = ({ children }) => <p class='w-full text-sm text-pretty text-muted-foreground'>{children}</p>;
-
-/** A titled column within a band, for a demo read as two things side by side. @internal */
-export const CatalogGroup: FC<{ title: string; children: unknown }> = ({ title, children }) => (
-  <div class='min-w-56 flex-1 space-y-2'>
-    <h3 class='text-sm font-semibold text-foreground'>{title}</h3>
-    {children}
-  </div>
-);
-
-// Varied so a band with three alternatives does not read as a list of identical clauses.
-const ALTERNATIVE_VERDICT = ["is likely more useful", "is the better choice", "is the better fit"] as const;
-
-/** A catalog band's own anchor, reached across pages when the section is not on this one. */
-function sectionHref(id: string): string {
-  const section = SECTIONS.find((entry) => entry.id === id);
-  return section === undefined ? `#${id}` : `${showcaseRouteMap[section.page].href()}#${id}`;
-}
-
-const sectionLabel = (id: string): string => SECTIONS.find((entry) => entry.id === id)?.label ?? id;
-
-/** What a band's component is best at, and which neighbour answers the jobs it does not. @internal */
-export const CatalogPurpose: FC<{ id: string; best: string; instead: readonly CatalogAlternative[] }> = ({ id, best, instead }) => (
-  // `tone='secondary'` keeps every link on the same muted step as the sentence around it: the line is
-  // a note, and the underline is enough of an affordance without a second colour in it.
-  <CatalogNote>
-    {sectionLabel(id)} is best when {best}.{" "}
-    {instead.map((alternative, index) => (
-      <>
-        {index === 0 ? "When " : " — or when "}
-        {alternative.when},{" "}
-        <Link tone='secondary' href={sectionHref(alternative.id)}>
-          {sectionLabel(alternative.id)}
-        </Link>{" "}
-        {ALTERNATIVE_VERDICT[index] ?? "is the better choice"}
-        {index === instead.length - 1 ? "." : ""}
-      </>
-    ))}
-  </CatalogNote>
-);
-
-interface CatalogPanelProps extends CatalogSectionProps {
-  description: string;
-}
-
-/** A card-shaped band: a heading, a line saying what it demonstrates, and the demo itself. @internal */
-export const CatalogPanel: FC<CatalogPanelProps> = ({ id, title, description, children }) => (
-  <section id={id} class='scroll-mt-24 space-y-4 rounded-2xl border border-border bg-card p-6'>
-    <div>
-      <h2 class='text-base font-semibold text-foreground'>{title}</h2>
-      <p class='mt-1 text-sm text-muted-foreground'>{description}</p>
-    </div>
-    {children}
-  </section>
-);
 
 const BADGE_APPEARANCES = ["solid", "soft", "outline"] as const;
 const PANEL_APPEARANCES = ["soft", "solid"] as const;
@@ -399,7 +225,7 @@ const AlertSection: FC = () => (
 const AvatarSection: FC = () => (
   <CatalogSection id='avatar' title='Avatar'>
     <Avatar size='lg'>
-      <Avatar.Image src={showcaseRouteMap.api.avatar.href()} alt='Ada Lovelace' />
+      <Avatar.Image src={SHOWCASE_PATHS.api.avatar} alt='Ada Lovelace' />
     </Avatar>
     <Avatar size='sm'>
       <Avatar.Fallback>AB</Avatar.Fallback>
@@ -744,6 +570,21 @@ const DrawerSection: FC = () => (
         </Drawer>
       </div>
     ))}
+    <div>
+      <Drawer.Trigger for='show-drawer-alert'>{ALERT_DRAWER.trigger}</Drawer.Trigger>
+      <Drawer id='show-drawer-alert' side='bottom' titled alert described>
+        <Drawer.Header>
+          <Drawer.Title for='show-drawer-alert'>{ALERT_DRAWER.title}</Drawer.Title>
+        </Drawer.Header>
+        <Drawer.Content>
+          <Drawer.Description for='show-drawer-alert'>{ALERT_DRAWER.description}</Drawer.Description>
+        </Drawer.Content>
+        <Drawer.Footer>
+          <Drawer.Close for='show-drawer-alert'>{ALERT_DRAWER.cancel}</Drawer.Close>
+          <Drawer.Close for='show-drawer-alert'>{ALERT_DRAWER.confirm}</Drawer.Close>
+        </Drawer.Footer>
+      </Drawer>
+    </div>
   </CatalogSection>
 );
 
@@ -1308,6 +1149,27 @@ const ToggleSection: FC = () => (
   </CatalogSection>
 );
 
+const SURFACE_APPEARANCES = ["solid", "soft", "outline"] as const;
+
+const ToneSurfaceSection: FC = () => (
+  <CatalogSection id='tone-surface' title='toneSurface'>
+    <CatalogNote>{TONE_SURFACE_NOTE}</CatalogNote>
+    <div class='grid w-full grid-cols-[5rem_repeat(3,minmax(0,1fr))] items-center gap-2'>
+      <ToneMatrixHead appearances={SURFACE_APPEARANCES} />
+      {TONES.map((tone) => (
+        <>
+          <ToneLabel key={tone} tone={tone} />
+          {SURFACE_APPEARANCES.map((appearance) => (
+            <div key={`${tone}-${appearance}`} class={`${toneSurface({ tone, appearance })} rounded-box border-field px-3 py-2 text-sm`}>
+              {tone}
+            </div>
+          ))}
+        </>
+      ))}
+    </div>
+  </CatalogSection>
+);
+
 const AccordionSection: FC = () => {
   return (
     <CatalogSection id='accordion' title='Accordion'>
@@ -1355,15 +1217,13 @@ const DialogSection: FC = () => (
         { when: "hiding one optional block behind a disclosure", id: "collapsible" },
       ]}
     />
-    <Dialog.Trigger for='show-dialog' class='rounded-md border border-border px-3 py-1.5 text-sm'>
-      Open dialog
-    </Dialog.Trigger>
+    <Dialog.Trigger for='show-dialog'>Open dialog</Dialog.Trigger>
     <Dialog id='show-dialog' titled class='max-w-sm'>
       <Dialog.Header>
         <Dialog.Title for='show-dialog' class='text-foreground'>
           A native modal
         </Dialog.Title>
-        <Dialog.Close for='show-dialog' aria-label='Close dialog' shape='icon' class='text-muted-foreground'>
+        <Dialog.Close for='show-dialog' aria-label='Close dialog' shape='icon'>
           ×
         </Dialog.Close>
       </Dialog.Header>
@@ -1373,9 +1233,7 @@ const DialogSection: FC = () => (
         </p>
       </Dialog.Content>
       <Dialog.Footer class='justify-end'>
-        <Dialog.Close for='show-dialog' class='rounded-md border border-border px-3 py-1.5 text-sm'>
-          Close
-        </Dialog.Close>
+        <Dialog.Close for='show-dialog'>Close</Dialog.Close>
       </Dialog.Footer>
     </Dialog>
     {/* `open` is the platform's non-modal spelling: no backdrop, no top layer, the page behind stays live. */}
@@ -1392,9 +1250,22 @@ const DialogSection: FC = () => (
         </p>
       </Dialog.Content>
       <Dialog.Footer class='justify-end'>
-        <Dialog.Close for='show-dialog-inline' request class='rounded-md border border-border px-3 py-1.5 text-sm'>
+        <Dialog.Close for='show-dialog-inline' request>
           Request close
         </Dialog.Close>
+      </Dialog.Footer>
+    </Dialog>
+    <Dialog.Trigger for='show-dialog-alert'>{ALERT_DIALOG.trigger}</Dialog.Trigger>
+    <Dialog id='show-dialog-alert' titled alert described class='max-w-sm'>
+      <Dialog.Header>
+        <Dialog.Title for='show-dialog-alert'>{ALERT_DIALOG.title}</Dialog.Title>
+      </Dialog.Header>
+      <Dialog.Content>
+        <Dialog.Description for='show-dialog-alert'>{ALERT_DIALOG.description}</Dialog.Description>
+      </Dialog.Content>
+      <Dialog.Footer class='justify-end'>
+        <Dialog.Close for='show-dialog-alert'>{ALERT_DIALOG.cancel}</Dialog.Close>
+        <Dialog.Close for='show-dialog-alert'>{ALERT_DIALOG.confirm}</Dialog.Close>
       </Dialog.Footer>
     </Dialog>
   </CatalogSection>
@@ -1413,33 +1284,25 @@ const PopoverSection: FC = () => (
     {/* `side=top` opens over whatever sits directly above the trigger, so this row keeps a gutter above it. */}
     <div class='mt-6 flex w-full flex-wrap items-start justify-between gap-4'>
       <Popover>
-        <Popover.Trigger for='show-popover' class='rounded-md border border-border px-3 py-1.5 text-sm'>
-          Details
-        </Popover.Trigger>
+        <Popover.Trigger for='show-popover'>Details</Popover.Trigger>
         <Popover.Content id='show-popover' label='Details' class='p-3 text-sm text-muted-foreground'>
           An anchored surface with light-dismiss, and no JavaScript to open it.
         </Popover.Content>
       </Popover>
       <Popover>
-        <Popover.Trigger for='show-popover-top' class='rounded-md border border-border px-3 py-1.5 text-sm'>
-          side=top
-        </Popover.Trigger>
+        <Popover.Trigger for='show-popover-top'>side=top</Popover.Trigger>
         <Popover.Content id='show-popover-top' label='side=top' side='top' class='p-3 text-sm text-muted-foreground'>
           Opens above the trigger instead of below it.
         </Popover.Content>
       </Popover>
       <Popover>
-        <Popover.Trigger for='show-popover-center' class='rounded-md border border-border px-3 py-1.5 text-sm'>
-          align=center
-        </Popover.Trigger>
+        <Popover.Trigger for='show-popover-center'>align=center</Popover.Trigger>
         <Popover.Content id='show-popover-center' label='align=center' align='center' class='p-3 text-sm text-muted-foreground'>
           Centred on the trigger along the bottom side.
         </Popover.Content>
       </Popover>
       <Popover>
-        <Popover.Trigger for='show-popover-end' class='rounded-md border border-border px-3 py-1.5 text-sm'>
-          align=end
-        </Popover.Trigger>
+        <Popover.Trigger for='show-popover-end'>align=end</Popover.Trigger>
         <Popover.Content id='show-popover-end' label='align=end' align='end' class='p-3 text-sm text-muted-foreground'>
           Right edges aligned, so it grows leftward.
         </Popover.Content>
@@ -1574,9 +1437,7 @@ const MenuSection: FC = () => (
       instead={[{ when: "showing secondary controls anchored to a trigger", id: "popover" }]}
     />
     <Menu>
-      <Menu.Trigger for='show-file-menu' class='rounded-md border border-input px-3 py-1.5 text-sm'>
-        File
-      </Menu.Trigger>
+      <Menu.Trigger for='show-file-menu'>File</Menu.Trigger>
       <Menu.Popup triggered id='show-file-menu'>
         <Menu.Group aria-labelledby='show-menu-group-label'>
           <Menu.GroupLabel id='show-menu-group-label'>Document</Menu.GroupLabel>
@@ -1603,9 +1464,7 @@ const MenuSection: FC = () => (
     </Menu>
 
     <Menu>
-      <Menu.Trigger for='show-view-menu' class='rounded-md border border-input px-3 py-1.5 text-sm'>
-        View
-      </Menu.Trigger>
+      <Menu.Trigger for='show-view-menu'>View</Menu.Trigger>
       <Menu.Popup triggered id='show-view-menu' side='top' align='end'>
         <Menu.Item for='show-view-menu'>Zoom in</Menu.Item>
         <Menu.Item for='show-view-menu'>Zoom out</Menu.Item>
@@ -1646,6 +1505,9 @@ const TabsSection: FC = () => (
         </Tabs.Tab>
         <Tabs.Tab for='show-tab-b'>Details</Tabs.Tab>
         <Tabs.Tab for='show-tab-c'>History</Tabs.Tab>
+        <Tabs.Tab for='show-tab-d' disabled>
+          {DISABLED_TAB.label}
+        </Tabs.Tab>
       </Tabs.List>
       <Tabs.Content id='show-tab-a' selected>
         <p class='text-sm text-muted-foreground'>Arrow keys move between tabs; selection follows focus.</p>
@@ -1655,6 +1517,9 @@ const TabsSection: FC = () => (
       </Tabs.Content>
       <Tabs.Content id='show-tab-c'>
         <p class='text-sm text-muted-foreground'>Home and End reach the ends.</p>
+      </Tabs.Content>
+      <Tabs.Content id='show-tab-d' disabled>
+        <p class='text-sm text-muted-foreground'>{DISABLED_TAB.panel}</p>
       </Tabs.Content>
     </Tabs>
     <Tabs orientation='vertical' class='w-full max-w-md'>
@@ -1716,40 +1581,30 @@ const TooltipSection: FC = () => (
       instead={[{ when: "the user must read the text rather than be hinted at", id: "form-field" }]}
     />
     <Tooltip>
-      <Tooltip.Trigger for='show-tooltip-save' class='rounded-md border border-input px-3 py-1.5 text-sm'>
-        Save
-      </Tooltip.Trigger>
+      <Tooltip.Trigger for='show-tooltip-save'>Save</Tooltip.Trigger>
       <Tooltip.Content id='show-tooltip-save'>Writes the file to disk</Tooltip.Content>
     </Tooltip>
     <Tooltip>
-      <Tooltip.Trigger for='show-tooltip-bottom' class='rounded-md border border-input px-3 py-1.5 text-sm'>
-        side=bottom align=start
-      </Tooltip.Trigger>
+      <Tooltip.Trigger for='show-tooltip-bottom'>side=bottom align=start</Tooltip.Trigger>
       <Tooltip.Content id='show-tooltip-bottom' side='bottom' align='start'>
         Below the trigger, left edges aligned
       </Tooltip.Content>
     </Tooltip>
     <Tooltip>
-      <Tooltip.Trigger for='show-tooltip-right' class='rounded-md border border-input px-3 py-1.5 text-sm'>
-        side=right
-      </Tooltip.Trigger>
+      <Tooltip.Trigger for='show-tooltip-right'>side=right</Tooltip.Trigger>
       <Tooltip.Content id='show-tooltip-right' side='right'>
         To the right of the trigger
       </Tooltip.Content>
     </Tooltip>
     <Tooltip>
-      <Tooltip.Trigger for='show-tooltip-left' class='rounded-md border border-input px-3 py-1.5 text-sm'>
-        side=left align=end
-      </Tooltip.Trigger>
+      <Tooltip.Trigger for='show-tooltip-left'>side=left align=end</Tooltip.Trigger>
       <Tooltip.Content id='show-tooltip-left' side='left' align='end'>
         Left of the trigger, bottom edges aligned
       </Tooltip.Content>
     </Tooltip>
     <Tooltip>
       <Tooltip.Trigger for='show-tooltip-link' asChild>
-        <a href='#tooltip' class='text-sm underline underline-offset-4'>
-          asChild anchor
-        </a>
+        <Link href='#tooltip'>asChild anchor</Link>
       </Tooltip.Trigger>
       <Tooltip.Content id='show-tooltip-link'>Jumps back to this section</Tooltip.Content>
     </Tooltip>
@@ -1778,13 +1633,13 @@ const ToggleGroupSection: FC = () => (
       </ToggleGroup.Item>
     </ToggleGroup>
     <ToggleGroup type='multiple' label='Overlays'>
-      <ToggleGroup.Item type='multiple' name='overlay' value='grid' pressed title='Grid'>
+      <ToggleGroup.Item name='overlay' value='grid' pressed title='Grid'>
         Grid
       </ToggleGroup.Item>
-      <ToggleGroup.Item type='multiple' name='overlay' value='rulers' pressed title='Rulers'>
+      <ToggleGroup.Item name='overlay' value='rulers' pressed title='Rulers'>
         Rulers
       </ToggleGroup.Item>
-      <ToggleGroup.Item type='multiple' name='overlay' value='safe-area' title='Safe area'>
+      <ToggleGroup.Item name='overlay' value='safe-area' title='Safe area'>
         Safe area
       </ToggleGroup.Item>
     </ToggleGroup>
@@ -1840,7 +1695,7 @@ const ToastCatalog: FC = () => (
       <div class='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
         {TOAST_SAMPLES.map(({ position, tone, title, body }) => (
           <div key={position} class={TOAST_BOX}>
-            {/* No container scope: six position samples render at once, and each would announce its toast on load. */}
+            {/* No container scope: every position sample renders at once, and each would announce its toast on load. */}
             <Toast.Container position={position} aria-label={`Notifications (${position})`} data-scope={undefined} class={TOAST_CONTAINER}>
               <Toast tone={tone} dismissible={tone === "info"} class='w-auto'>
                 <Toast.Title>{title}</Toast.Title>
@@ -1958,6 +1813,7 @@ const TokensSection: FC = () => (
 
 interface PageBodyProps {
   turnstile: TurnstileDemoOptions;
+  csrfToken?: string | undefined;
 }
 
 const IndexBody: FC<PageBodyProps> = () => (
@@ -2002,6 +1858,7 @@ const IndexBody: FC<PageBodyProps> = () => (
     <SwitchSection />
     <TextareaSection />
     <ToggleSection />
+    <ToneSurfaceSection />
   </div>
 );
 
@@ -2023,7 +1880,7 @@ const InteractiveBody: FC<PageBodyProps> = () => (
   </div>
 );
 
-const TurnstileBody: FC<PageBodyProps> = ({ turnstile }) => <TurnstileDemos data={turnstile} />;
+const TurnstileBody: FC<PageBodyProps> = ({ turnstile, csrfToken }) => <TurnstileDemos data={turnstile} csrfToken={csrfToken} />;
 
 const RuntimeBody: FC<PageBodyProps> = () => (
   <div class='space-y-10'>
@@ -2032,10 +1889,11 @@ const RuntimeBody: FC<PageBodyProps> = () => (
     <LazySection />
     <RovingFocusSection />
     <NavDrawerSection />
+    <AfterTransitionsSection />
   </div>
 );
 
-const HtmxBody: FC<PageBodyProps> = () => (
+const HtmxBody: FC<PageBodyProps> = ({ csrfToken }) => (
   <div class='space-y-10'>
     <section id='htmx-demos' class='scroll-mt-24 space-y-6'>
       <h2 class='border-b border-border pb-2 text-xl font-semibold text-foreground'>HTMX Demos</h2>
@@ -2045,8 +1903,13 @@ const HtmxBody: FC<PageBodyProps> = () => (
       <PaginateSection />
       <DependentSection />
       <ToastSection />
+      <InfiniteScrollSection />
+      <AsyncDialogSection />
+      <OobSection />
+      <ValidationErrorsSection />
+      <ResponseHeadersSection />
     </section>
-    <FlashSection />
+    <FlashSection csrfToken={csrfToken} />
   </div>
 );
 
@@ -2069,7 +1932,7 @@ const PAGE_BODY: Record<ShowcasePage, FC<PageBodyProps>> = {
 
 /** One showcase page. @public */
 export const ShowcaseContent: FC<{ data: ShowcaseData; page?: ShowcasePage | undefined }> = ({ data, page = "index" }) => {
-  const { turnstile } = data;
+  const { turnstile, flash, csrfToken } = data;
   const { label, needs } = SHOWCASE_PAGES[page];
   const Body = PAGE_BODY[page];
   return (
@@ -2094,9 +1957,9 @@ export const ShowcaseContent: FC<{ data: ShowcaseData; page?: ShowcasePage | und
           <p class='mt-2 text-muted-foreground'>{needs}</p>
         </div>
 
-        <Body turnstile={turnstile} />
+        <Body turnstile={turnstile} csrfToken={csrfToken} />
 
-        <FlashContainer />
+        <FlashContainer messages={flash ?? []} />
       </div>
       <Resumable
         name={SHOW_SCOPES.toc}

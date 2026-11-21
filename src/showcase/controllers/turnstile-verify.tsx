@@ -1,11 +1,10 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
-import { type ActionTurnstileOptions } from "@y-core/forge/app";
+import type { ActionTurnstileOptions } from "@y-core/forge/app";
 import { TURNSTILE_FIELD_DEFAULT } from "@y-core/forge/form";
 import { fragmentResponse } from "@y-core/forge/http";
 import { renderToString } from "@y-core/forge/render/jsx";
-import { createMiddleware, type RouteParams } from "@y-core/forge/router";
-import { crossOriginProtection, requireFormContentType } from "@y-core/forge/security";
+import type { RouteParams } from "@y-core/forge/router";
 import { v } from "@y-core/forge/validation";
 
 import { defineAction } from "../../app/handlers";
@@ -28,15 +27,12 @@ async function renderTurnstileVerdict(verdict: TurnstileVerdict): Promise<Respon
 export function createTurnstileVerifyController(
   secretKey?: ActionTurnstileOptions<AppEnv, RouteParams<typeof showcaseRouteMap.api.turnstileVerify>, AppConfig>["secretKey"],
 ) {
-  return {
-    middleware: createMiddleware(requireFormContentType(), crossOriginProtection()),
-    handler: defineAction(showcaseRouteMap.api.turnstileVerify, {
-      schema: TURNSTILE_VERIFY_SCHEMA,
-      ...(secretKey === undefined ? {} : { turnstile: { secretKey } }),
-      // The one place a showcase departs from a real route: an app answers every guard the same way,
-      // so a bot cannot read off which one spoke. Naming it is the whole point of this page.
-      onBotDetected: (rejection) => renderTurnstileVerdict({ kind: "rejected", guard: "turnstile", reason: rejection.reason }),
-      handle: () => renderTurnstileVerdict(secretKey === undefined ? { kind: "unconfigured" } : { kind: "verified" }),
-    }),
-  };
+  return defineAction(showcaseRouteMap.api.turnstileVerify, {
+    schema: TURNSTILE_VERIFY_SCHEMA,
+    ...(secretKey === undefined ? {} : { turnstile: { secretKey } }),
+    // The one place a showcase departs from a real route: an app answers every guard the same way,
+    // so a bot cannot read off which one spoke. Naming it is the whole point of this page.
+    onBotDetected: (rejection) => renderTurnstileVerdict({ kind: "rejected", guard: "turnstile", reason: rejection.reason }),
+    handle: () => renderTurnstileVerdict(secretKey === undefined ? { kind: "unconfigured" } : { kind: "verified" }),
+  });
 }

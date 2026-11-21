@@ -1,18 +1,12 @@
 /** The theme customiser as this app serves it: inside the shell, kept out of the index, and read entirely off its URL. */
 import { describe, expect, it } from "bun:test";
 
-import { attrOf, elementOf, fakeD1, innerOf, tagOf } from "@y-core/forge/testing";
+import { attrOf, attrsOf, elementOf, innerOf, tagOf } from "@y-core/forge/testing";
 
-import type { AppEnv } from "../../../src/app/types";
-import { app } from "../../../src/worker";
-import { CONFIG_ENV } from "../../env";
+import { app } from "../app";
+import { createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = {
-  ASSETS: { fetch: async () => new Response("", { status: 200 }) },
-  SITE_ORIGIN: "https://example.com",
-  ...CONFIG_ENV,
-  DB: fakeD1(),
-} as unknown as AppEnv;
+const MINIMUM_ENV = createMinimumEnv();
 
 const NOINDEX = '<meta name="robots" content="noindex">';
 
@@ -30,7 +24,7 @@ describe("the theme customiser page", () => {
     expect(res.status).toBe(200);
     expect(elementOf(text, "title")).toBe("<title>Theme — Forge Studio</title>");
     expect(elementOf(text, "meta", 'name="robots"')).toBe(NOINDEX);
-    expect(tagOf(text, 'id="primary-nav"')).not.toBe("");
+    expect(attrsOf(text, 'id="primary-nav"')).toEqual({ "data-slot": "navbar", id: "primary-nav", "data-navbar-drawer": "", "data-side": "top" });
   });
 
   it("heads the page Theme customiser", async () => {

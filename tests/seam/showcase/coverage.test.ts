@@ -1,23 +1,17 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 
-import { fakeD1 } from "@y-core/forge/testing";
 import { COVERAGE_COMPONENTS } from "@y-core/forge/testing/coverage";
 
-import type { AppEnv } from "../../../src/app/types";
 import { showcaseRouteMap } from "../../../src/showcase/routes";
-import { PAGE_ORDER, SECTIONS, SHOWCASE_PAGES } from "../../../src/showcase/views/components";
-import { app } from "../../../src/worker";
-import { CONFIG_ENV } from "../../env";
+import { SECTIONS } from "../../../src/showcase/views/catalog";
+import { PAGE_ORDER, SHOWCASE_PAGES } from "../../../src/showcase/views/components";
 import { COVERAGE_MISSING } from "../../unit/showcase/coverage-missing.fixture";
 import { coverageKeys, coverageReport, DEMO_COVERAGE, explainGap, explainStale } from "../../unit/showcase/coverage.fixture";
 import type { CoverageReport } from "../../unit/showcase/coverage.fixture";
+import { app } from "../app";
+import { createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = {
-  ASSETS: { fetch: async () => new Response("", { status: 200 }) },
-  SITE_ORIGIN: "https://example.com",
-  ...CONFIG_ENV,
-  DB: fakeD1(),
-} as unknown as AppEnv;
+const MINIMUM_ENV = createMinimumEnv();
 
 const excused = new Set(COVERAGE_MISSING.map((gap) => gap.key));
 

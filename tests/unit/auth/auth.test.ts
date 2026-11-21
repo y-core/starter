@@ -1,54 +1,79 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 
-import { createTestContext } from "@y-core/forge/testing";
+import { AuthStoreError } from "@y-core/forge/auth";
+import type { AuthSecondFactorRequirement } from "@y-core/forge/auth";
+import { captureLogs, fakeD1, quietChannel } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
-import { resolveAuthRing, resolveSessionRing } from "../../../src/auth/app/auth";
+import { purgeStaleTotpStores } from "../../../src/auth/app/auth";
+import { SECOND_FACTOR_REQUIREMENTS } from "../../../src/auth/app/config";
 import { CONFIG_ENV } from "../../env";
 
 const SITE_ORIGIN = "https://example.com";
 
 const ENV = { SITE_ORIGIN, ...CONFIG_ENV } as unknown as AppEnv;
 
-function freshEnv(): AppEnv {
-  return { ...ENV };
-}
+describe("purgeStaleTotpStores", () => {
+  const shipped = { ...SECOND_FACTOR_REQUIREMENTS };
 
-function context(env: AppEnv) {
-  return createTestContext<AppEnv>(new Request(`${SITE_ORIGIN}/`), { env });
-}
-
-describe("resolveSessionRing", () => {
-  it("hands two requests under one env the same ring", async () => {
-    const env = freshEnv();
-    expect(await resolveSessionRing(context(env))).toBe(await resolveSessionRing(context(env)));
+  afterEach(() => {
+    Object.assign(SECOND_FACTOR_REQUIREMENTS, shipped);
   });
 
-  it("builds a new ring for a fresh env holding the same secrets", async () => {
-    expect(await resolveSessionRing(context(freshEnv()))).not.toBe(await resolveSessionRing(context(freshEnv())));
-  });
-});
+  /** A database refusing every statement as an unreachable D1 would. */
+  function unreachableDb() {
+    return fakeD1(undefined, { failOn: () => new Error("D1_ERROR: Network connection lost.") });
+  }
 
-describe("resolveAuthRing", () => {
-  it("hands two requests under one env the same ring", async () => {
-    const env = freshEnv();
-    expect(await resolveAuthRing(context(env))).toBe(await resolveAuthRing(context(env)));
+  /** The `auth.totp-purge` records one purge over `db` logs. */
+  async function purgeRecords(db: unknown) {
+    const capture = captureLogs();
+    await purgeStaleTotpStores({ ...ENV, DB: db } as unknown as AppEnv, [capture.channel]);
+    return capture.records.filter((record) => record.message === "auth.totp-purge");
+  }
+
+  async function expectSkipped(requirement: AuthSecondFactorRequirement | "off"): Promise<void> {
+    SECOND_FACTOR_REQUIREMENTS["totp-app"] = requirement;
+    const db = fakeD1();
+
+    expect(await purgeRecords(db)).toEqual([]);
+    expect(db.calls).toEqual([]);
+  }
+
+  it("sends no statement and logs nothing where the authenticator app is optional", async () => {
+    await expectSkipped("optional");
   });
 
-  it("builds a new ring for a fresh env holding the same secrets", async () => {
-    expect(await resolveAuthRing(context(freshEnv()))).not.toBe(await resolveAuthRing(context(freshEnv())));
-  });
-});
-
-describe("key ring resolution under one env", () => {
-  it("hands concurrent cold requests the same session ring", async () => {
-    const env = freshEnv();
-    const [first, second] = await Promise.all([resolveSessionRing(context(env)), resolveSessionRing(context(env))]);
-    expect(first).toBe(second);
+  it("sends no statement and logs nothing where the authenticator app is off", async () => {
+    await expectSkipped("off");
   });
 
-  it("keeps the session ring and the auth ring apart", async () => {
-    const env = freshEnv();
-    expect(await resolveSessionRing(context(env))).not.toBe(await resolveAuthRing(context(env)));
+  it("sends its statements and logs one record where the authenticator app is mandatory, so the skip above is the requirement's doing", async () => {
+    SECOND_FACTOR_REQUIREMENTS["totp-app"] = "mandatory";
+    const db = fakeD1();
+
+    const records = await purgeRecords(db);
+
+    expect(db.calls.length).toBeGreaterThan(0);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ level: "info", message: "auth.totp-purge", data: { purged: 0, kept: 0 } });
+  });
+
+  it("throws the store's refusal rather than reporting a purge the database never ran", async () => {
+    SECOND_FACTOR_REQUIREMENTS["totp-app"] = "mandatory";
+    const purged = purgeStaleTotpStores({ ...ENV, DB: unreachableDb() } as unknown as AppEnv, [quietChannel()]);
+
+    await expect(purged).rejects.toBeInstanceOf(AuthStoreError);
+    await expect(purged).rejects.toMatchObject({ code: "unavailable", cause: { kind: "transient" } });
+  });
+
+  it("logs nothing for a purge the store refused", async () => {
+    SECOND_FACTOR_REQUIREMENTS["totp-app"] = "mandatory";
+    const capture = captureLogs();
+
+    await expect(purgeStaleTotpStores({ ...ENV, DB: unreachableDb() } as unknown as AppEnv, [capture.channel])).rejects.toBeInstanceOf(
+      AuthStoreError,
+    );
+    expect(capture.records).toEqual([]);
   });
 });

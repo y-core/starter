@@ -1,10 +1,12 @@
 /** What a `forge cf dev` build adds to the app, served armed inside workerd: the CSP hash, the log viewer, its bar link and the revealing notifier. */
 import { expect, test } from "@playwright/test";
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/testing/form"; // feature:auth
-import { type ServedWorker, serveWorker } from "@y-core/forge/testing/harness";
+import { serveWorker } from "@y-core/forge/testing/harness";
+import type { ServedWorker } from "@y-core/forge/testing/harness";
+import { elementOf } from "@y-core/forge/testing/markup";
 
-import type { AppEnv } from "../../src/app/types";
-import { CONFIG_ENV } from "../env";
+import type { AppEnv } from "../../src/app/types"; // feature:auth
+import { CONFIG_ENV, WIDGET_ORIGINS } from "../env";
 import { TURNSTILE_TESTING_ENV } from "../env"; // feature:auth
 
 const LOGS_PATH = "/logs";
@@ -36,11 +38,6 @@ function directive(csp: string, name: string): string[] {
   return found === undefined ? [] : found.trim().split(/\s+/).slice(1);
 }
 
-/** The first element `tag` whose opening tag carries `attribute`, children included. */
-function element(html: string, tag: string, attribute: string): string {
-  return new RegExp(`<${tag}\\b[^>]*${attribute}[^>]*>[\\s\\S]*?</${tag}>`).exec(html)?.[0] ?? "";
-}
-
 test.describe("the CSP of a `forge cf dev` build", () => {
   test("admits exactly one inline script by its SHA-256 hash, the live-reload one", async () => {
     const res = await get("/api/health", "10.1.0.1");
@@ -69,7 +66,10 @@ test.describe("GET /logs on a `forge cf dev` build", () => {
     expect(res.headers.get("strict-transport-security")).toBe(HSTS);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
-    expect(directive(res.headers.get("content-security-policy") ?? "", "script-src")).toContain("'self'");
+    const scriptSrc = directive(res.headers.get("content-security-policy") ?? "", "script-src").map((source) =>
+      source.replace(/^'nonce-[^']+'$/, "'nonce-N'"),
+    );
+    expect(scriptSrc).toEqual(["'self'", "'nonce-N'", ...WIDGET_ORIGINS, ...scriptSrc.filter((source) => source.startsWith("'sha256-"))]);
   });
 
   test("answers an htmx partial request with the log table's body alone", async () => {
@@ -77,7 +77,7 @@ test.describe("GET /logs on a `forge cf dev` build", () => {
     const body = await res.text();
 
     expect(res.status).toBe(200);
-    expect(body).toBe(element(body, "tbody", 'id="log-tbody"'));
+    expect(body).toBe(elementOf(body, "tbody", 'id="log-tbody"'));
   });
 
   test("answers an htmx request that does not ask for a partial with the whole page", async () => {
@@ -89,7 +89,7 @@ test.describe("GET /logs on a `forge cf dev` build", () => {
 
 test.describe("the navbar of a `forge cf dev` build", () => {
   test("links the log viewer from the bar", async () => {
-    const nav = element(await (await get("/", "10.1.0.6")).text(), "nav", 'aria-label="Primary"');
+    const nav = elementOf(await (await get("/", "10.1.0.6")).text(), "nav", 'aria-label="Primary"');
 
     expect(/<a\b[^>]*href="\/logs"[^>]*>([^<]*)<\/a>/.exec(nav)?.[1]).toBe("Logs");
   });
@@ -100,11 +100,13 @@ const SIGNIN_PATH = "/auth/signin";
 
 const ACCOUNT_EMAIL = "ada@example.com";
 
-/** One string field of an object workerd logged in node's inspect format, colours stripped. */
-function loggedField(line: string, name: string): string | undefined {
-  // oxlint-disable-next-line no-control-regex -- the ANSI escape is the colour code being stripped.
-  const plain = line.replace(/\u001b\[[0-9;]*m/g, "");
-  return new RegExp(`^\\s*${name}: '([^']*)',?$`, "m").exec(plain)?.[1];
+/** The console channel's line parsed back into its record, or nothing for a line it did not write. */
+function loggedRecord(line: string): Record<string, unknown> | undefined {
+  try {
+    return JSON.parse(line) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The notifier's lines logged since `mark`, waited for because it runs in the work the sign-in hands to `waitUntil`. */
@@ -115,7 +117,7 @@ async function notifierLinesSince(mark: number): Promise<string[]> {
       .getLogs()
       .slice(mark)
       .map((log) => log.message)
-      .filter((message) => message.startsWith("auth.notify"));
+      .filter((message) => loggedRecord(message)?.["message"] === "auth.notify");
     if (lines.length > 0 || Date.now() > deadline) return lines;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
@@ -157,8 +159,8 @@ test.describe("the sign-in notifier of a `forge cf dev` build", () => {
 
     expect(res.status).toBe(303);
     expect(notified).toHaveLength(1);
-    expect(loggedField(notified[0] ?? "", "to")).toBe(ACCOUNT_EMAIL);
-    expect(loggedField(notified[0] ?? "", "code")).toMatch(/^\d{6}$/);
+    expect(loggedRecord(notified[0] ?? "")?.["to"]).toBe(ACCOUNT_EMAIL);
+    expect(loggedRecord(notified[0] ?? "")?.["code"]).toMatch(/^\d{6}$/);
   });
 });
 // feature:auth:end

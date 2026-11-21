@@ -4,7 +4,7 @@
 import { CoreIcon } from "@assets";
 import type { FC } from "@y-core/forge/render/jsx";
 import { ACTIVE_COMPOSITE_ITEM } from "@y-core/forge/ui/contracts";
-import { Button, Collapsible, Link } from "@y-core/forge/ui/core";
+import { Button, Collapsible, Form, Link } from "@y-core/forge/ui/core";
 import type { FlashMessage } from "@y-core/forge/ui/server";
 import { Flash, FlashOob, Resumable } from "@y-core/forge/ui/server";
 
@@ -18,8 +18,8 @@ import {
   ROVING_GROUP_REF,
   ROVING_ITEM_ATTR,
   ROVING_ITEMS,
-  type RovingItem,
 } from "../model/focus-demo-contract";
+import type { RovingItem } from "../model/focus-demo-contract";
 import {
   LAZY_DEMO_PENDING,
   LAZY_DEMO_REF,
@@ -30,9 +30,20 @@ import {
   LAZY_RETRY_REF,
   LAZY_RETRY_STATUS_REF,
 } from "../model/lazy-contract";
+import { SHOWCASE_PATHS } from "../model/paths";
 import { SHOW_SCOPES } from "../model/scope-contract";
-import { showcaseRouteMap } from "../routes";
-import { CatalogGroup, CatalogNote, CatalogPurpose, CatalogSection } from "./components";
+import { FLASH_REDIRECT } from "../model/showcase.content";
+import {
+  TRANSITION_BUTTON,
+  TRANSITION_DEMO_SCOPE,
+  TRANSITION_IDLE,
+  TRANSITION_NOTE,
+  TRANSITION_PANEL,
+  TRANSITION_PANEL_REF,
+  TRANSITION_STATUS_REF,
+  TRANSITION_TOGGLE,
+} from "../model/transition-contract";
+import { CatalogGroup, CatalogNote, CatalogPurpose, CatalogSection } from "./catalog";
 
 /** One message of each severity, so the section shows every variant `Flash` can emit. */
 const FLASH_SAMPLE: FlashMessage[] = [
@@ -45,7 +56,7 @@ const FLASH_SAMPLE: FlashMessage[] = [
 const OOB_MARKUP = '<div hx-swap-oob="beforeend:#flash-container"> … </div>';
 
 /** The Flash channel demo — server-pushed messages into the page's toast container. @internal */
-export const FlashSection: FC = () => (
+export const FlashSection: FC<{ csrfToken?: string | undefined }> = ({ csrfToken }) => (
   <CatalogSection id='flash' title='Flash'>
     <CatalogNote>
       Flash is the server channel to the reader: <code>createFlash</code> writes the messages onto a signed, single-read cookie, and the next render
@@ -53,9 +64,14 @@ export const FlashSection: FC = () => (
       each message to <code>announce()</code>, which speaks it through the layout's <code>Announcer</code>. <code>FlashOob</code> swaps one message
       into that same container mid-page, with no reload.
     </CatalogNote>
-    <Button tone='neutral' appearance='outline' size='sm' hx-get={`${showcaseRouteMap.api.toast.href()}?type=info`} hx-swap='none'>
+    <Button tone='neutral' appearance='outline' size='sm' hx-get={`${SHOWCASE_PATHS.api.toast}?type=info`} hx-swap='none'>
       Flash a message
     </Button>
+    <Form action={SHOWCASE_PATHS.api.flash} method='post' csrfToken={csrfToken}>
+      <Button type='submit' tone='neutral' appearance='outline' size='sm'>
+        {FLASH_REDIRECT.submit}
+      </Button>
+    </Form>
     <CatalogNote>
       Each message renders as a dismissible Toast that removes itself after five seconds. Below is exactly what the three server components emit,
       rendered inline so the markup is on the page rather than only described by it.
@@ -177,6 +193,26 @@ export const NavDrawerSection: FC = () => (
           ))}
         </Collapsible.Content>
       </Collapsible>
+    </Resumable>
+  </CatalogSection>
+);
+
+/** The `afterTransitions` demo — a status line that waits for a fade to settle. @internal */
+export const AfterTransitionsSection: FC = () => (
+  <CatalogSection id='after-transitions' title='afterTransitions'>
+    <Resumable name={TRANSITION_DEMO_SCOPE} class='w-full space-y-3'>
+      <CatalogNote>{TRANSITION_NOTE}</CatalogNote>
+      <div
+        data-ref={TRANSITION_PANEL_REF}
+        class='rounded-xl border border-border p-4 text-sm text-foreground data-faded:opacity-0 motion-safe:transition-opacity motion-safe:duration-500'>
+        {TRANSITION_PANEL}
+      </div>
+      <Button tone='neutral' appearance='outline' size='sm' data-on-click={TRANSITION_TOGGLE}>
+        {TRANSITION_BUTTON}
+      </Button>
+      <p data-ref={TRANSITION_STATUS_REF} class='text-sm text-muted-foreground'>
+        {TRANSITION_IDLE}
+      </p>
     </Resumable>
   </CatalogSection>
 );

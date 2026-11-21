@@ -2,11 +2,14 @@ import { defineAssetsConfig } from "@y-core/forge/tooling/assets";
 import { forgeUiSpriteSources } from "@y-core/forge/ui/assets/build";
 
 import { securityHeaders } from "../src/app/config";
+import { ASSET_PUBLIC_PREFIX } from "./paths";
 
 export default defineAssetsConfig({
   securityHeaders,
-  paths: { publicDir: "public/assets", publicPrefix: "/assets" },
+  paths: { publicDir: "public/assets", publicPrefix: ASSET_PUBLIC_PREFIX },
   css: [{ tool: "tailwindcss", input: "src/assets/tailwind.css", output: "css/main.css" }],
+  copy: [{ from: "src/showcase/assets/report-chart.png", to: "img/report-chart.png" }], // feature:showcase
+  marks: [{ from: "src/showcase/assets/report-mark.svg", to: "marks/report-mark.json" }], // feature:showcase
   js: { bundles: [{ entry: "src/client/main.ts", outdir: "js", splitting: true, format: "esm" }], serviceWorker: { entry: "src/client/sw.ts" } },
   sprites: {
     core: {

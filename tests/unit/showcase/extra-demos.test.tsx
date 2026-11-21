@@ -3,9 +3,8 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { render } from "@y-core/forge/testing";
+import { attrOf, attrsOf, elementOf, elementsOf, innerOf, render, tagOf } from "@y-core/forge/testing";
 
-import { LAZY_DEMO_LOADED, LAZY_DEMO_PENDING, LAZY_DEMO_REF, LAZY_DEMO_SCOPE } from "../../../src/showcase/model/lazy-contract";
 import { TURNSTILE_DEMO_DEFAULTS } from "../../../src/showcase/model/turnstile";
 import { ShowcaseContent } from "../../../src/showcase/views/components";
 import type { ShowcasePage } from "../../../src/showcase/views/types";
@@ -21,14 +20,12 @@ const bodyOf = async (which: ShowcasePage, id: string) => {
   return end === -1 ? body : body.slice(0, end);
 };
 
-const attrOf = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1] ?? null;
-
 const occurrences = (html: string, needle: string) => html.split(needle).length - 1;
 
 describe("FlashSection", () => {
   it("points the flash trigger at the toast endpoint as an out-of-band swap", async () => {
     const body = await bodyOf("htmx", "flash");
-    const trigger = [...body.matchAll(/<button[^>]*>/g)].map((match) => match[0]).find((tag) => attrOf(tag, "hx-get") !== null);
+    const trigger = [...body.matchAll(/<button[^>]*>/g)].map((match) => match[0]).find((tag) => attrsOf(tag)["hx-get"] !== undefined);
     expect(trigger).toBeDefined();
     expect([attrOf(trigger ?? "", "hx-get"), attrOf(trigger ?? "", "hx-swap")]).toEqual(["/showcase/ui/api/toast?type=info", "none"]);
   });
@@ -51,6 +48,12 @@ describe("FlashSection", () => {
     expect(occurrences(body, 'data-slot="toast-container"')).toBe(0);
   });
 
+  it("posts a form to the createFlash action, so the toast below arrives after a real redirect", async () => {
+    const form = elementOf(await bodyOf("htmx", "flash"), "form", 'action="/showcase/ui/api/flash"');
+    expect(attrsOf(form)).toEqual({ "data-slot": "form", method: "post", action: "/showcase/ui/api/flash" });
+    expect(attrsOf(form, 'type="submit"')).toEqual({ type: "submit", "data-slot": "button" });
+  });
+
   it("renders the out-of-band wrapper hidden, since it is an instruction and not page content", async () => {
     const body = await bodyOf("htmx", "flash");
     expect(/<div hidden><div hx-swap-oob="beforeend:#flash-container">/.test(body)).toBe(true);
@@ -61,22 +64,22 @@ describe("LazySection", () => {
   it("stamps the lazy scope around the panel", async () => {
     const out = await page("runtime");
     const body = sectionBodies(out).get("lazy") ?? "";
-    expect(body.match(new RegExp(`<div data-scope="${LAZY_DEMO_SCOPE}"[^>]*>`))?.[0]).toBe('<div data-scope="show-lazy" class="w-full space-y-3">');
-    expect(occurrences(out, `data-ref="${LAZY_DEMO_REF}"`)).toBe(1);
+    expect(body.match(/<div data-scope="show-lazy"[^>]*>/)?.[0]).toBe('<div data-scope="show-lazy" class="w-full space-y-3">');
+    expect(occurrences(out, 'data-ref="lazy-demo"')).toBe(1);
   });
 
   it("renders the pending line and never the loaded line", async () => {
     const body = await bodyOf("runtime", "lazy");
-    expect([occurrences(body, LAZY_DEMO_PENDING), occurrences(body, LAZY_DEMO_LOADED)]).toEqual([1, 0]);
+    expect([
+      occurrences(body, "Not loaded yet — the module for this panel arrives when it scrolls into view."),
+      occurrences(body, "Loaded — the module was fetched and evaluated on first sight of this panel."),
+    ]).toEqual([1, 0]);
   });
 });
 
 const ROVING_LABELS = ["Inbox", "Drafts", "Sent", "Archive", "Spam", "Trash"];
 
-const buttonsOf = (html: string) =>
-  [...html.matchAll(/(<button[^>]*>)([^<]*)<\/button>/g)].map((match) => ({ tag: match[1] ?? "", label: match[2] ?? "" }));
-
-const hasBareAttr = (tag: string, name: string) => new RegExp(`\\s${name}(?=[\\s>])`).test(tag);
+const buttonsOf = (html: string) => elementsOf(html, "button").map((button) => ({ tag: tagOf(button), label: innerOf(button) }));
 
 const labelsWhere = (html: string, predicate: (tag: string) => boolean) =>
   buttonsOf(html)
@@ -103,19 +106,19 @@ describe("RovingFocusSection", () => {
   it("renders every folder as a ring item, in order", async () => {
     const body = await bodyOf("runtime", "roving-focus");
     expect(buttonsOf(body).map((button) => button.label)).toEqual(ROVING_LABELS);
-    expect(labelsWhere(body, (tag) => hasBareAttr(tag, "data-roving-item"))).toEqual(ROVING_LABELS);
+    expect(labelsWhere(body, (tag) => attrsOf(tag)["data-roving-item"] === "")).toEqual(ROVING_LABELS);
   });
 
   it("marks exactly one initial tab stop, on Drafts", async () => {
     const body = await bodyOf("runtime", "roving-focus");
     expect(occurrences(body, "data-composite-item-active")).toBe(1);
-    expect(labelsWhere(body, (tag) => hasBareAttr(tag, "data-composite-item-active"))).toEqual(["Drafts"]);
+    expect(labelsWhere(body, (tag) => attrsOf(tag)["data-composite-item-active"] === "")).toEqual(["Drafts"]);
   });
 
   it("disables only Sent natively and only Archive through aria-disabled", async () => {
     const body = await bodyOf("runtime", "roving-focus");
-    expect(labelsWhere(body, (tag) => hasBareAttr(tag, "disabled"))).toEqual(["Sent"]);
-    expect(labelsWhere(body, (tag) => attrOf(tag, "aria-disabled") !== null)).toEqual(["Archive"]);
+    expect(labelsWhere(body, (tag) => attrsOf(tag).disabled === "")).toEqual(["Sent"]);
+    expect(labelsWhere(body, (tag) => attrsOf(tag)["aria-disabled"] !== undefined)).toEqual(["Archive"]);
     expect(labelsWhere(body, (tag) => attrOf(tag, "aria-disabled") === "true")).toEqual(["Archive"]);
   });
 
@@ -169,5 +172,19 @@ describe("NavDrawerSection", () => {
   it("stamps the nav-drawer scope once on the runtime page and never on the interactive page", async () => {
     const [runtime, interactive] = await Promise.all([page("runtime"), page("interactive")]);
     expect([occurrences(runtime, 'data-scope="show-nav-drawer"'), occurrences(interactive, 'data-scope="show-nav-drawer"')]).toEqual([1, 0]);
+  });
+});
+
+describe("AfterTransitionsSection", () => {
+  it("stamps the transition scope around a fading panel, its toggle and the idle status line", async () => {
+    const body = await bodyOf("runtime", "after-transitions");
+    expect(attrsOf(body, 'data-scope="show-after-transitions"')).toEqual({ "data-scope": "show-after-transitions" });
+    expect(elementOf(body, "div", 'data-ref="transition-panel"')).toBe(
+      '<div data-ref="transition-panel" class="rounded-xl border border-border p-4 text-sm text-foreground data-faded:opacity-0 motion-safe:transition-opacity motion-safe:duration-500">This panel fades over half a second.</div>',
+    );
+    expect(attrsOf(body, 'data-on-click="toggle-fade"')).toEqual({ type: "button", "data-slot": "button", "data-on-click": "toggle-fade" });
+    expect(elementOf(body, "p", 'data-ref="transition-status"')).toBe(
+      '<p data-ref="transition-status" class="text-sm text-muted-foreground">Idle — press the button to fade the panel.</p>',
+    );
   });
 });

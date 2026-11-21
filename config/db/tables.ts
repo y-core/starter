@@ -115,6 +115,13 @@ export interface AuthUsersRow {
   email_change_requested_at: number | null;
 }
 
+export interface ShowcaseNotesRow {
+  id: string;
+  topic: string;
+  body: string;
+  created_at: number;
+}
+
 export interface Tables {
   auth_access_tokens: AuthAccessTokensRow;
   auth_challenges: AuthChallengesRow;
@@ -127,4 +134,5 @@ export interface Tables {
   auth_security_events: AuthSecurityEventsRow;
   auth_sessions: AuthSessionsRow;
   auth_users: AuthUsersRow;
+  showcase_notes: ShowcaseNotesRow;
 }

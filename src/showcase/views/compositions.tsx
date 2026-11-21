@@ -5,7 +5,7 @@ import { CoreIcon } from "@assets";
 import type { FC } from "@y-core/forge/render/jsx";
 import { Alert, Badge, Button, Card, Field, Form, FormField, Select, Skeleton, Slider, Spinner, Switch, Toast } from "@y-core/forge/ui/core";
 
-import { CatalogStack } from "./components";
+import { CatalogStack } from "./catalog";
 
 /** Forge's own feedback components, as the corpus every surface below renders. */
 const FEEDBACK_ROWS = [

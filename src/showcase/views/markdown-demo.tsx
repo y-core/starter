@@ -7,16 +7,18 @@ import { Resumable } from "@y-core/forge/ui/server";
 
 import {
   MARKDOWN_VIEWPORT_HOST_REF,
+  MARKDOWN_VIEWPORT_HTML_REF,
   MARKDOWN_VIEWPORT_PAGES_ATTR,
   MARKDOWN_VIEWPORT_STYLED_REF,
   MARKDOWN_VIEWPORT_REF,
+  MARKDOWN_VIEWPORT_SAVED_REF,
   MARKDOWN_VIEWPORT_SCROLLER_REF,
   MARKDOWN_VIEWPORT_SOURCE_REF,
 } from "../model/markdown-contract";
+import { SHOWCASE_PATHS } from "../model/paths";
 import { SHOW_SCOPES } from "../model/scope-contract";
 import type { MarkdownDemoData, ShowcaseTaskList } from "../model/types";
-import { showcaseRouteMap } from "../routes";
-import { CatalogPanel } from "./components";
+import { CatalogPanel } from "./catalog";
 
 /** The element the preview action's fragment replaces the contents of. @public */
 export const SHOW_MARKDOWN_PREVIEW_ID = "show-markdown-preview";
@@ -75,7 +77,7 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
             field={{ name: "source" }}
             data-markdown
             {...hxAttrs({
-              post: showcaseRouteMap.api.markdownPreview.href(),
+              post: SHOWCASE_PATHS.api.markdownPreview,
               target: `#${SHOW_MARKDOWN_PREVIEW_ID}`,
               swap: SWAP.innerHtml,
               trigger: "input changed delay:300ms",
@@ -95,14 +97,19 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
     <CatalogPanel
       id='markdown-editor'
       title='CodeMirror editor'
-      description='The editor arrives when this panel is first seen, hiding markdown syntax off the line the cursor is on; until then the textarea edits. Each edit posts to the same allowlist renderer as the live preview.'>
+      description='The editor arrives when this panel is first seen, hiding markdown syntax off the line the cursor is on; until then the textarea edits. Each edit posts to the same allowlist renderer as the live preview, and Show HTML swaps the editor for that rendering, read-only.'>
       <Resumable name={SHOW_SCOPES.markdownViewport} class={SPLIT_CLASS}>
         <div data-ref={MARKDOWN_VIEWPORT_REF} class={PANE_CLASS} {...{ [MARKDOWN_VIEWPORT_PAGES_ATTR]: JSON.stringify(data.pages) }}>
           <div class={`${PANE_HEAD_CLASS} justify-between gap-2`}>
             <span>Editor</span>
-            <Toggle data-ref={MARKDOWN_VIEWPORT_STYLED_REF} size='sm' pressed disabled>
-              Style markdown
-            </Toggle>
+            <span class='flex gap-2'>
+              <Toggle data-ref={MARKDOWN_VIEWPORT_STYLED_REF} size='sm' pressed disabled>
+                Style markdown
+              </Toggle>
+              <Toggle data-ref={MARKDOWN_VIEWPORT_HTML_REF} size='sm' disabled>
+                Show HTML
+              </Toggle>
+            </span>
           </div>
           <Textarea
             name='source'
@@ -111,7 +118,7 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
             aria-label='Markdown source'
             data-ref={MARKDOWN_VIEWPORT_SOURCE_REF}
             {...hxAttrs({
-              post: showcaseRouteMap.api.markdownPreview.href(),
+              post: SHOWCASE_PATHS.api.markdownPreview,
               target: `#${SHOW_MARKDOWN_VIEWER_ID}`,
               swap: SWAP.innerHtml,
               trigger: "input changed delay:300ms",
@@ -121,6 +128,9 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
           <div data-ref={MARKDOWN_VIEWPORT_SCROLLER_REF} class={VIEWPORT_SCROLLER_CLASS} hidden>
             <div data-ref={MARKDOWN_VIEWPORT_HOST_REF} />
           </div>
+          <output data-ref={MARKDOWN_VIEWPORT_SAVED_REF} aria-live='off' class='border-t border-border px-4 py-2 text-xs text-muted-foreground'>
+            Autosave starts when the editor loads.
+          </output>
         </div>
         <Separator orientation='vertical' class='max-lg:hidden' />
         <div class={`${PANE_CLASS} max-lg:border-t max-lg:border-border`}>
@@ -138,12 +148,7 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
       <form
         id={SHOW_MARKDOWN_TASKS_ID}
         class='space-y-3'
-        {...hxAttrs({
-          post: showcaseRouteMap.api.markdownTasks.href(),
-          target: `#${SHOW_MARKDOWN_TASKS_ID}`,
-          swap: SWAP.innerHtml,
-          trigger: "change",
-        })}>
+        {...hxAttrs({ post: SHOWCASE_PATHS.api.markdownTasks, target: `#${SHOW_MARKDOWN_TASKS_ID}`, swap: SWAP.innerHtml, trigger: "change" })}>
         <MarkdownTasksFields tasks={data.tasks} />
       </form>
     </CatalogPanel>

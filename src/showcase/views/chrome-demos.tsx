@@ -9,7 +9,7 @@ import { Badge, Button, Switch } from "@y-core/forge/ui/core";
 import { Resumable } from "@y-core/forge/ui/server";
 
 import { SHOW_SCOPES } from "../model/scope-contract";
-import { CatalogNote, CatalogSection } from "./components";
+import { CatalogNote, CatalogSection } from "./catalog";
 
 const TOOLBAR_SCOPE_ID = SHOW_SCOPES.toolbar;
 const PANEL_REF = "toolbar-panel";

@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import type { AuthMessage } from "@y-core/forge/auth";
+import { captureLogs, quietChannel } from "@y-core/forge/testing";
 
 import { createConsoleNotifier } from "../../../src/auth/services/auth.notify";
 
@@ -18,22 +19,10 @@ const SECURITY_EVENT: AuthMessage = {
   notice: { type: "factor-added", factorKind: "totp-app", at: 1_800_000_000_000 },
 };
 
-let captured: string[] = [];
-let originalLog: typeof console.log;
-
-beforeEach(() => {
-  captured = [];
-  originalLog = console.log;
-  console.log = (...args: unknown[]) => captured.push(args.map((arg) => JSON.stringify(arg) ?? String(arg)).join(" "));
-});
-
-afterEach(() => {
-  console.log = originalLog;
-});
-
 async function written(message: AuthMessage): Promise<string> {
-  await createConsoleNotifier().send(message, new AbortController().signal);
-  return captured.join("\n");
+  const capture = captureLogs();
+  await createConsoleNotifier([capture.channel]).send(message, new AbortController().signal);
+  return JSON.stringify(capture.records);
 }
 
 describe("createConsoleNotifier — the notifier every entry gets unless the dev wiring replaces it", () => {
@@ -67,7 +56,7 @@ describe("createConsoleNotifier — the notifier every entry gets unless the dev
   });
 
   it("reports success, so a suppressed credential is not read as a delivery failure", async () => {
-    const result = await createConsoleNotifier().send(OTP, new AbortController().signal);
+    const result = await createConsoleNotifier([quietChannel()]).send(OTP, new AbortController().signal);
 
     expect(result.ok).toBe(true);
   });

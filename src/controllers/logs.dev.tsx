@@ -1,14 +1,13 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { CoreIcon } from "@assets";
-import { type Forge } from "@y-core/forge/app";
+import type { Forge } from "@y-core/forge/app";
 import { kvLogChannel } from "@y-core/forge/logging";
 import { loadLogViewer } from "@y-core/forge/logging/viewer";
 import { createController } from "@y-core/forge/router";
 
 import { definePage } from "../app/handlers";
-import type { PrimaryNav } from "../app/nav";
-import type { AppEnv } from "../app/types";
+import type { AppEnv, AppNavContribution } from "../app/types";
 import { logsRoutes } from "../routes";
 
 // Open to every request, because the route carries no auth guard and only `forge cf dev` builds mount it.
@@ -19,8 +18,10 @@ export const logsController = definePage(logsRoutes.logs, {
   view: (_c, _cfg, state) => state.data,
 });
 
-/** Mounts the log viewer at `/logs` and links it from the navbar. */
-export function mountLogViewer(app: Forge<AppEnv>, nav: PrimaryNav): void {
+/** Mounts the log viewer at `/logs`. */
+export function mountLogViewer(app: Forge<AppEnv>): void {
   app.map(logsRoutes, createController(logsRoutes, { actions: { logs: logsController } }));
-  nav.contribute({ items: [{ label: "Logs", href: "logs" }], hrefs: { logs: logsRoutes.logs.href() } });
 }
+
+/** The navbar link to the log viewer. */
+export const logsNav: AppNavContribution<"logs"> = { items: [{ label: "Logs", href: "logs" }], hrefs: { logs: logsRoutes.logs.href() } };

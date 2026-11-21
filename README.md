@@ -93,7 +93,7 @@ hand, `bun run dev:browser` starts that server with the same port, bind address 
 | --- | --- |
 | `src/` | routes, controllers, middleware, SSR views, CSP — never ships to the browser |
 | `src/model/` | typed page and site content shapes |
-| `src/services/` | external integrations, reached only from a controller |
+| `src/<feature>/` | one optional feature, with the same layer directories inside it |
 | `src/client/` | HTMX wiring and mounted scopes — the only code that runs in the browser |
 | `tests/unit/` | a module in isolation |
 | `tests/seam/` | driven through the composition root |
@@ -135,25 +135,6 @@ satisfy; a deployed Worker refuses every submission made with them. They are saf
 reach production.
 <!-- feature:turnstile:end -->
 
-<!-- feature:uploads:begin -->
-`SIGNED_URL_KEY_RING` signs the download links the uploads page hands out. Production needs its own:
-
-```sh
-openssl rand -hex 32 | wrangler secret put SIGNED_URL_KEY_RING
-```
-
-It is a key ring, newest first, so rotation is prepending a secret. A link lives 15 minutes: drop the old secret 15 minutes after the deploy
-that demoted it, and drop a leaked one at once.
-
-`bun run cf:sync` creates the `forge-starter-uploads` bucket by name. Nothing in the Worker deletes an upload, so give the bucket a lifecycle
-rule that expires `uploads/` after a day:
-
-```sh
-wrangler r2 bucket lifecycle add forge-starter-uploads expire-uploads uploads/ --expire-days 1
-```
-
-<!-- feature:uploads:end -->
-
 <!-- feature:auth:begin -->
 
 ## Claiming the first administrator
@@ -170,15 +151,16 @@ present the code after signing in, not before. The flow is forge's: its `AUTH_FL
 
 ## Deploying
 
-**The zone allow-list applies once the Worker has a route on a zone**: `routes` in `wrangler.jsonc`, with `exposure: "unroutable"` relaxed in
-`config/steps.config.ts` in the same commit, and `SITE_ORIGIN` in `src/app/config.ts` set to that origin. Until then nothing runs it and nothing
-fails without it. `config/site.config.ts` derives the allowed paths from every route map, and the credentials go in the shell, never in
-`.dev.vars`:
+**The zone allow-list applies once the Worker has a route on a zone**: `routes` in `wrangler.jsonc`, with `exposure: { require: "unroutable" }`
+relaxed in `config/steps.config.ts` in the same commit, and `SITE_ORIGIN` in `src/app/config.ts` set to that origin. Until then nothing runs it
+and nothing fails without it. `config/site.config.ts` derives the allowed paths from every route map. **This template defines no `cf:*`
+script**, because every resource id in `wrangler.jsonc` is a local placeholder (forge's `CONFIG_BASELINE.md` §4); a fork adds them in the
+commit that gives it real ids. The credentials go in the shell, never in `.dev.vars`:
 
 ```sh
 export CLOUDFLARE_ZONE_ID=… CLOUDFLARE_API_TOKEN=…
-bun run cf:zone:status   # compare the zone's rules with config/site.config.ts, change nothing
-bun run cf:zone:sync     # write them
+bunx forge cf sync zone            # compare the zone's rules with config/site.config.ts, change nothing
+bunx forge cf sync zone --commit   # write them
 ```
 
 **Sync the zone, then push, then deploy.** Allowing a route early is harmless; deploying a route the zone does not allow challenges every real
@@ -189,21 +171,21 @@ rest is forge's `src/tooling/cf/README.md`, section "Reconciling zone rules".
 <!-- feature:db:begin -->
 
 **Create the database before the first deploy.** `forge cf sync` holds the account to `wrangler.jsonc`, and takes its credentials from the shell
-through the scripts' flags. The token must be user-scoped and hold Workers CI, since `package.json` pins `bun@`:
+through its own flags. The token must be user-scoped and hold Workers CI, since `package.json` pins `bun@`:
 
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=…
-bun run cf:status   # report what differs from the account, change nothing
-bun run cf:sync     # create a missing database by name and write its id into wrangler.jsonc
+bunx forge cf sync --account-id "$CLOUDFLARE_ACCOUNT_ID" --api-token "$CLOUDFLARE_API_TOKEN"            # report what differs, change nothing
+bunx forge cf sync --commit --account-id "$CLOUDFLARE_ACCOUNT_ID" --api-token "$CLOUDFLARE_API_TOKEN"   # create and write the ids
 ```
 
-`cf:sync` also creates `forge-starter-backups`, the `BACKUPS` bucket `bun run db:backup` writes its dumps to, apart from user uploads.
+The commit also creates `forge-starter-backups`, the `BACKUPS` bucket `bun run db:backup` writes its dumps to.
 
-A database that needs a jurisdiction or a location hint is created first, under the name the sync would give it, and `cf:sync` then adopts it by
-name:
+A database that needs a jurisdiction or a location hint is created first, under the `database_name` in `wrangler.jsonc`, and the commit then
+adopts it by name:
 
 ```sh
-wrangler d1 create <PREFIX>_DB --jurisdiction eu
+wrangler d1 create forge-starter --jurisdiction eu
 ```
 
 A preview database is created with `wrangler d1 create` and its id set as `preview_database_id` by hand; read replication is turned on in the
@@ -220,12 +202,12 @@ bunx forge db migrate status --check --target remote --account-id "$CLOUDFLARE_A
 deployed database, so the previous Worker keeps serving. Apply each migration by hand before pushing the code that needs it:
 
 ```sh
-bun run db:migrate:remote   # then push
+bunx forge db schema check && bunx forge db migrate --target remote --account-id "$CLOUDFLARE_ACCOUNT_ID" --api-token "$CLOUDFLARE_API_TOKEN"
 ```
 
 Keeping the apply a human step means a preview branch or two overlapping builds can never write the deployed schema. Set
 `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as build secrets; the build's token needs `Account → D1 → Read`, and the one
-`db:migrate:remote` reads from your shell `Account → D1 → Edit` (forge's `DATABASE_MANAGEMENT.md` §9a). `public/` is generated and
+the apply reads from your shell `Account → D1 → Edit` (forge's `DATABASE_MANAGEMENT.md` §9a). `public/` is generated and
 gitignored, so never force a deploy past a failed asset build.
 <!-- feature:db:end -->
 
@@ -238,8 +220,8 @@ gitignored, so never force a deploy past a failed asset build.
 here needs. `rg SITE_ORIGIN` finds every place it is
 set — `wrangler.jsonc` is deliberately none of them.
 
-**`SITE_ORIGIN` and `LOG_LEVEL` are required only by `env.dev`, which `bun run dev` selects** — production declares neither, so it
-falls through to the literal in `src/app/config.ts` with debug off.
+**`SITE_ORIGIN` is required only by `env.dev`, which `bun run dev` selects** — production does not declare it, so it
+falls through to the literal in `src/app/config.ts`.
 
 **Nothing installs the browser.** The workspace image bakes Chromium and sets `CHROME_PATH`, which
 is what the gate's prerequisite probe resolves and what `playwright.config.ts` points

@@ -1,22 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { jsx } from "@y-core/forge/render/jsx/jsx-runtime";
-import { attrOf, attrsOf, elementOf, fakeD1, innerOf, mintTestCsrfToken, render } from "@y-core/forge/testing";
+import { attrOf, attrsOf, elementOf, elementsOf, innerOf, mintTestCsrfToken, render } from "@y-core/forge/testing";
 import { Button } from "@y-core/forge/ui/core";
 
 import type { AppEnv } from "../../../src/app/types";
-import { app } from "../../../src/worker";
-import { CONFIG_ENV, CSRF_SECRET } from "../../env";
+import { CSRF_SECRET } from "../../env";
+import { app } from "../app";
+import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 
-const SITE_ORIGIN = "https://example.com";
-
-const MINIMUM_ENV = {
-  ASSETS: { fetch: async () => new Response("", { status: 200 }) },
-  SITE_ORIGIN,
-  ...CONFIG_ENV,
-  DB: fakeD1(),
-  RATE_LIMITER: { limit: async () => ({ success: true }) },
-} as unknown as AppEnv;
+const MINIMUM_ENV = { ...createMinimumEnv(), RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;
 
 /** Cloudflare's published origin for the Turnstile script, its siteverify call and its challenge frame. */
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
@@ -26,6 +19,11 @@ const TURNSTILE_URL = `${TURNSTILE_ORIGIN}/turnstile/v0/siteverify`;
 
 const SUCCESS_HTML =
   '<div class="rounded-2xl border border-status-success-border bg-status-success-subtle px-4 py-3 text-sm text-status-success-subtle-foreground" data-success><p>Thanks. We&#39;ll review your note and get back to you soon.</p></div>';
+
+/** The signed part of a forge CSRF token, `kid|path|subject|issued-at ms|nonce`, as text. */
+function csrfPayload(token: string): string {
+  return atob((token.split(".")[0] ?? "").replaceAll("-", "+").replaceAll("_", "/"));
+}
 
 let savedFetch: typeof globalThis.fetch;
 
@@ -46,14 +44,9 @@ async function homeHtml(): Promise<string> {
   return (await app.request("/", {}, MINIMUM_ENV)).text();
 }
 
-/** Every `<a>` in `html`, whole, with its attributes, label and offset. */
-function anchors(html: string): { markup: string; attrs: Record<string, string>; label: string; at: number }[] {
-  return [...html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map((match) => ({
-    markup: match[0],
-    attrs: attrsOf(match[0]),
-    label: innerOf(match[0]),
-    at: match.index ?? -1,
-  }));
+/** Every `<a>` in `html`, whole, with its attributes and label. */
+function anchors(html: string): { markup: string; attrs: Record<string, string>; label: string }[] {
+  return elementsOf(html, "a").map((markup) => ({ markup, attrs: attrsOf(markup), label: innerOf(markup) }));
 }
 
 function submit(token: string): Promise<Response> {
@@ -126,15 +119,42 @@ describe("the contact form's CSRF token, minted on GET / and verified on POST /a
     const token = /name="_csrf" value="([^"]*)"/.exec(await homeHtml())?.[1] ?? "";
     const res = await submit(token);
 
-    expect(token).not.toBe("");
+    expect(csrfPayload(token)).toMatch(/^[^|]+\|\/api\/contact\|\|\d{13}\|[0-9a-f]{32}$/);
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(SUCCESS_HTML);
   });
 
-  it("refuses a token minted for another path", async () => {
+  it("refuses a token minted for another path in the form's result panel", async () => {
     const res = await submit(await mintTestCsrfToken(CSRF_SECRET, "/auth/signin"));
 
-    expect(res.status).toBe(403);
-    expect(await res.text()).toBe("Forbidden");
+    expect([res.status, res.headers.get("hx-retarget")]).toEqual([403, "#contact-result"]);
+    expect(await res.text()).toBe(
+      '<div data-announce-failure="We could not accept this message. Please reload the page and try again."><div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="We could not accept this message. Please reload the page and try again."><p>We could not accept this message. Please reload the page and try again.</p></div></div>',
+    );
   });
+});
+
+// The token is what lets the request past the CSRF policy to the router: without it the policy
+// refuses the unrouted mutation with 403 before any route is matched.
+describe("a wrong method on POST /api/contact", () => {
+  for (const method of ["PUT", "DELETE"]) {
+    it(`answers a validly tokened ${method} with 404, since the form-shape guard holds only the POST`, async () => {
+      const res = await app.request(
+        "/api/contact",
+        {
+          method,
+          headers: {
+            Origin: SITE_ORIGIN,
+            "CF-Connecting-IP": "203.0.113.9",
+            "Content-Type": "application/json",
+            "X-CSRF-Token": await mintTestCsrfToken(CSRF_SECRET, "/api/contact"),
+          },
+          body: "{}",
+        },
+        MINIMUM_ENV,
+      );
+
+      expect(res.status).toBe(404);
+    });
+  }
 });

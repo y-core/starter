@@ -1,14 +1,13 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
 
-import { fakeD1 } from "@y-core/forge/testing";
+import { fakeD1, fakeR2 } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
-import { app } from "../../../src/worker";
-import { CONFIG_ENV } from "../../env";
-import { createTestBindings } from "../bindings";
+import { app } from "../app";
+import { backupObjects, createMinimumEnv } from "../bindings";
 
 function healthEnv(db: unknown): AppEnv {
-  return { SITE_ORIGIN: "https://example.com", ...CONFIG_ENV, ...createTestBindings(), DB: db } as unknown as AppEnv;
+  return { ...createMinimumEnv(), DB: db } as unknown as AppEnv;
 }
 
 describe("GET /api/health — the DB and DB:schema checks", () => {
@@ -16,7 +15,7 @@ describe("GET /api/health — the DB and DB:schema checks", () => {
     const res = await app.request("/api/health", {}, healthEnv(fakeD1()));
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, checks: { DB: true, "DB:schema": true, csrf: true } });
+    expect(await res.json()).toMatchObject({ ok: true, checks: { DB: true, "DB:schema": true, "DB:backup": true, csrf: true } });
   });
 
   it("answers 503 with DB:schema failing and DB still passing when the recorded fingerprint has drifted", async () => {
@@ -24,7 +23,7 @@ describe("GET /api/health — the DB and DB:schema checks", () => {
     const res = await app.request("/api/health", {}, healthEnv(drifted));
 
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ ok: false, checks: { DB: true, "DB:schema": false, csrf: true } });
+    expect(await res.json()).toMatchObject({ ok: false, checks: { DB: true, "DB:schema": false, "DB:backup": true, csrf: true } });
   });
 });
 
@@ -44,5 +43,59 @@ describe("GET /api/health — without a usable DB binding", () => {
 
     expect(res.status).toBe(500);
     expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
+  });
+});
+
+describe("GET /api/health — the DB:backup check", () => {
+  const TAKEN_AT = "2026-11-20T03:00:00.000Z";
+
+  afterEach(() => {
+    setSystemTime();
+  });
+
+  async function backupCheck(objects: Record<string, string>): Promise<{ status: number; backup: boolean | undefined }> {
+    const env = { ...healthEnv(fakeD1()), BACKUPS: fakeR2(objects) } as unknown as AppEnv;
+    const res = await app.request("/api/health", {}, env);
+    const body = (await res.json()) as { checks: Record<string, boolean> };
+    return { status: res.status, backup: body.checks["DB:backup"] };
+  }
+
+  it("passes 25 hours after the newest complete backup", async () => {
+    setSystemTime(new Date("2026-11-21T04:00:00.000Z"));
+
+    expect(await backupCheck(backupObjects(TAKEN_AT))).toEqual({ status: 200, backup: true });
+  });
+
+  it("passes at exactly 26 hours after the newest complete backup", async () => {
+    setSystemTime(new Date("2026-11-21T05:00:00.000Z"));
+
+    expect(await backupCheck(backupObjects(TAKEN_AT))).toEqual({ status: 200, backup: true });
+  });
+
+  it("fails with a 503 once the newest complete backup is older than 26 hours", async () => {
+    setSystemTime(new Date("2026-11-21T05:00:00.001Z"));
+
+    expect(await backupCheck(backupObjects(TAKEN_AT))).toEqual({ status: 503, backup: false });
+  });
+
+  it("fails with a 503 when the bucket holds no backup at all", async () => {
+    setSystemTime(new Date("2026-11-20T04:00:00.000Z"));
+
+    expect(await backupCheck({})).toEqual({ status: 503, backup: false });
+  });
+
+  it("judges the newest complete backup, passing over a fresher dump that never finished", async () => {
+    setSystemTime(new Date("2026-11-21T06:00:00.000Z"));
+    const objects = { ...backupObjects(TAKEN_AT), ...backupObjects("2026-11-21T05:30:00.000Z", false) };
+
+    expect(await backupCheck(objects)).toEqual({ status: 503, backup: false });
+  });
+
+  it("reads only the dumps of the configured database id", async () => {
+    setSystemTime(new Date("2026-11-20T04:00:00.000Z"));
+    const env = { ...healthEnv(fakeD1()), D1_DATABASE_ID: "db_other", BACKUPS: fakeR2(backupObjects(TAKEN_AT)) } as unknown as AppEnv;
+    const res = await app.request("/api/health", {}, env);
+
+    expect(((await res.json()) as { checks: Record<string, boolean> }).checks["DB:backup"]).toBe(false);
   });
 });
