@@ -7,9 +7,21 @@ on its own: fetch-router over Tailwind v4 and HTMX, rendered SSR, with static as
 The rules are the governing documents, served by warden: `knowledge_search` and `knowledge_read`, or `warden search --dependency` and
 `warden read <id>`. Search before inferring one (`AGENT_GUIDE.md` §1), and cite the canon by document and section. **This repository adds no
 governing document and keeps no `docs/`**: a ruling that binds only this app is a budgeted comment at the code it governs, and one that would bind
-every forge app is filed against forge. Agents are `cc-plan` → `cc-dev` → `cc-test`, with `cc-doc` and `cc-tester`; sessions are
-`claude -n forge-dev` and `claude -n forge-review`, and a task moved to review ends with the `handoff` skill. A code review starts with the
-`warden-review` skill. When compacting, keep the task ids and their lanes, the epic, any open handoff and the last check.
+every forge app is filed against forge. A brief to a built-in subagent (Explore, Plan, general-purpose) tells it to search warden first
+(`AGENT_GUIDE.md` §1).
+
+Agents are `cc-plan` → `cc-dev` → `cc-test`, with `cc-doc`, `cc-tester` and `cc-reviewer`. A task moved to review ends with the `handoff` skill,
+which records its scope and dispatches `cc-reviewer` in a detached worktree of the task's own, `~/work/starter-review-<id>`. Reviewed work lands on
+`dev`, which lives only in the clone, and reaches `origin` by promotion through the `push` skill, which pushes one sha the user approved
+(`AGENT_WORKFLOW.md` §5b). A release the user asked for goes through the `release` skill, which pushes the release commit alone under its fixed
+subject (`AGENT_WORKFLOW.md` §4b). A code review starts with the `warden-review` skill.
+
+Sessions start in `/src/starter`, the repository's own checkout, and stay there. Agents work in `~/work/starter`, a clone whose `origin` is
+`/src/starter`, which the workspace script makes: `bun .claude/skills/handoff/scripts/workspace.ts` prints it, and `task <id>` prints a task's
+worktree. Every branch and worktree stays in the clone, and no agent edits files or runs git in `/src/starter` (`AGENT_WORKFLOW.md` §4b).
+
+When compacting, keep the task ids and their lanes, the epic, each task's worktree path and branch, any open handoff, each in-review task's scope
+and review worktree, the approved but unpushed sha with its subject, and the last check.
 
 ## Checks
 
@@ -17,23 +29,25 @@ every forge app is filed against forge. Agents are `cc-plan` → `cc-dev` → `c
 | --- | --- | --- |
 | Interim | `bun run verify:static` | While writing — every step that judges the source without running it |
 | Task | `bun run verify:unit` | Before a task moves to review; yours to run |
-| Epic | `bun run verify` | Once, when an epic closes — sent to `cc-tester` |
+| Integrate | `bun run verify:unit` on the merged tree, through the check cache | On a clean verdict, before a task lands on `dev`; the integrate script runs it |
+| Promotion | `bun run verify` on the approved sha | Before every push to `main`, a hotfix and a release commit included — sent to `cc-tester` |
 | Browser spec | `bun run test:browser -- <spec>`, one spec | Only where a UI change needs confirming (`TESTING.md` §6e) |
 
 Not findable from `package.json`: `bun run verify --only <step>` runs one step, and `bun run verify --list` prints a tier's steps. The steps live
 in `config/steps.config.ts`: `cloudflareWorkerSteps()`, merged with `wardenAppSteps()` and the rows the canon has an app add itself — the comment
 budget (`FORGE_CONSUMPTION.md` §1d) and the cross-engine browser run (`TESTING.md` §6e). This app proves the preset sufficient, so any other row
 it needs is a bug report against the preset. `static` accepts a types-only `.forge/assets.ts` that every later tier fails. `verify:scheduled`
-belongs to the release command and the daily cron; agents do not run it.
+belongs to the release command and the daily cron; agents run it only through a release the user asked for.
 
 Use `oxlint` (not `eslint`), `bun fmt` (not `prettier` or `oxfmt`), `bun check` (not `tsc`), and the hand-written `.types/` stubs — never
 `bun-types`, which overrides DOM's `fetch` type. `bun run dev` builds assets and starts `forge cf dev`; `bun run build:assets` is the production
 asset build.
 
 **`@y-core/forge` is the released tarball `bun i` installs, and nothing else.** To work on forge and this app together, `bun run dev:forge` packs
-`../forge` as it would publish and extracts it over `node_modules/@y-core/forge`; re-run it after every `bun i` and every forge edit, and undo it
-with `bun i`. Never point the dependency at a `codeload.github.com` snapshot or a `file:../forge` directory: the first ships forge's tests and
-configs, the second leaves symlinks an editor outside the container cannot follow.
+`/src/forge` as it would publish and extracts it over `node_modules/@y-core/forge`, and syncs nothing where `/src/forge` is absent, as in a
+`~/work` clone; re-run it after every `bun i` and every forge edit, and undo it with `bun i`. Never point the dependency at a
+`codeload.github.com` snapshot or a `file:` directory: the first ships forge's tests and configs, the second leaves symlinks an editor outside
+the container cannot follow.
 
 ## Architecture
 
@@ -114,7 +128,7 @@ in a real browser; a spec's filename matches the source it covers. A dotted comp
 | Adding… | Goes to | Recipe |
 | --- | --- | --- |
 | a page or a form endpoint | a route in `src/routes.ts`, bound to a controller in `src/controllers/` | `APP_ARCHITECTURE.md` §5a |
-| a route or helper only development may serve | a `*.dev.ts` beside its concern, reached through `#app/relax` | — |
+| a route or helper only development may serve | a `*.dev.ts` beside its concern, reached through `#app/relax` | `APP_ARCHITECTURE.md` §1c |
 | a guard on a route | that route's middleware list — never inline in a controller | `BOUNDARIES.md` §2b |
 | global middleware | `src/app/middleware.ts`, in the order the boundaries doc sets | `BOUNDARIES.md` §2a |
 | a call to an external API | a module in `src/<feature>/services/`, taking typed domain shapes | `APP_ARCHITECTURE.md` §2a |

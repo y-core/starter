@@ -7,7 +7,7 @@ import { SHOWCASE_REPORT } from "../../../src/showcase/model/report";
 import type { Report } from "../../../src/showcase/model/types";
 import { reportPdf } from "../../../src/showcase/views/report-pdf";
 
-const CHART: PdfImage = { width: 2, height: 1, bytes: new Uint8Array(6), bitsPerComponent: 8, colourSpace: "/DeviceRGB", filter: "FlateDecode" };
+const CHART: PdfImage = { width: 2, height: 1, bytes: new Uint8Array(6), bitsPerComponent: 8, colorSpace: "/DeviceRGB", filter: "FlateDecode" };
 
 const ARTWORK = {
   mark: { width: 10, height: 10, paths: [{ commands: [{ op: "rect" as const, x: 0, y: 0, width: 10, height: 10 }], fill: [0, 0, 0] as const }] },

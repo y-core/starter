@@ -1,59 +1,78 @@
 ---
 name: handoff
 description: >
-  Hand finished work to the forge-review session — check the tasks are in review, then ring the
-  reviewer's doorbell over SendMessage. Use after moving work to `review`. Takes task ids, an epic
-  or a wave, and defaults to what this session just moved.
+  Hand finished work to review and land what passes on `dev` — record each task's scope and check its tip with the handoff script, move the
+  tasks to review with the printed prefix, dispatch the `cc-reviewer` agent in the background with the printed brief alone, then integrate
+  each task the verdict closes. Use when work moves to `review`, or when the push skill reopens a stale task or hands off a promotion's
+  integrated review. Takes task ids, an epic or a wave, and defaults to the tasks this session just finished.
 argument-hint: "[task-ids|epic|wave]"
 ---
 
 # Handoff
 
-You are the **`forge-dev`** session. The peer is **`forge-review`**.
+Hand each finished task to review as a recorded, checked scope, then start a reviewer in the background. You own the work; the reviewer is
+**`cc-reviewer`**, which starts with nothing but the ledger. A task the reviewer closes lands on `dev`, the trunk that lives only in the clone
+under `~/work` and is never pushed (`AGENT_WORKFLOW.md` §4b).
 
-**The ledger is the payload and this message is only a doorbell.** Everything the reviewer needs —
-the resolution, the criterion it was filed against, any constraint on how to read the code — is
-already on the task. Prose in the message is a second copy of a record that exists, free to
-disagree with it.
+**The ledger is the payload and the brief is only a doorbell.** Prose in the brief is a second copy that can disagree with the record. It also
+anchors a reader whose value is that it has no opinion yet.
 
-## Settle the set
+**Where the work happens.** A task's worktree is `~/work/forge-starter.task-<id>`, on `task/<id>` cut from `dev`. Make it, or find it, with
+`bun .claude/skills/handoff/scripts/workspace.ts task <id>`, which prints its path; add `--from main` to cut a hotfix from `origin/main`. Run
+`bun install --frozen-lockfile` in a new worktree. Agents work only in that worktree. The session stays in `/src/forge-starter`: every script below
+runs from there and acts on the clone. Never make a worktree or a branch in `/src/forge-starter`, and never run git there yourself
+(`AGENT_WORKFLOW.md` §5b).
 
-Resolve what you were given to a list of task ids. Given nothing, that is the tasks you moved to
-`review` in this session. An epic or a wave identifies a set; neither widens one past the ids you
-were handed.
+1. **Settle the set.** Take the ids you were given. If you were given none, take the tasks this session just finished. An epic or a wave names
+   a set; it never widens one.
+2. **Record each task's scope and check it** (`AGENT_WORKFLOW.md` §5a, §5b) with one call:
 
-Every task must be in `review`, its task check — `bun run verify:unit` — green on the tree as it
-stands; the lane is what offers it for a verdict. Say so and stop if one is not.
+   ```bash
+   bun .claude/skills/handoff/scripts/handoff.ts <id>[=<scope>] … [--since <id>=<reviewed tip>] [--integrated <id>]
+   ```
 
-## Check the reviewer is up
+   A scope is `<base>..<tip>`, with ` -- <paths>` after it to limit the scope to those paths. One commit is `<sha>^..<sha>`. With no scope, the
+   script takes `dev..task/<id>`, or the branch's fork point from `dev` once a promotion rewrote `dev` under it; with neither it stops and asks
+   for the scope. Name the scope whenever the work is not exactly that range: a hotfix (`<id>=origin/main..task/<id>`), a commit shared with
+   another task, or a reopened task's proposed scope. Quote an argument whose scope holds ` -- <paths>`, so the shell passes it as one word.
 
-`ListAgents`. If no `forge-review` session is listed, stop and tell the user the handoff was not
-sent. Do not review your own work, and do not spawn a subagent to stand in for it — a review by the
-session that wrote the code is the thing this split exists to prevent.
+   - **`--since <id>=<reviewed tip>`** goes only on a task that was reviewed and reopened: by the push skill's `stale:` line, exactly as it
+     prints it, or by a refused integration. The brief then names that tip, and the reviewer reads only the change since. When a rebase left
+     that tip off the new tip's history, the brief names the reviewed scope instead, `since <old base>..<old tip>`, and the reviewer reads the
+     range-diff between it and the new scope: the task's own change and its conflict resolution, none of what `dev` gained. A tip handed off
+     but never judged is no reviewed tip, so a plain re-handoff names none.
+   - **`--integrated <id>`** goes only on a promotion's integrated review, which the push skill hands off with the scope
+     `origin/main..<X>`. The brief marks its scope line `integrated`. The script refuses it with paths.
 
-## Ring
+   The script moves no branch: it does not rebase and does not squash. For each task it checks every commit message in the scope, runs
+   `bun run verify:unit` on the tip's tree, and records the scope. A green log for the same tree is reused, so that tree is not checked again.
+   The script then prints each resolution prefix and the brief.
 
-`SendMessage` to `forge-review`:
+   **A non-zero exit is not a handoff**: fix the cause, commit, and run the script again. If a commit message is refused, reword that commit.
+3. **Move each task to `review`** with a resolution that starts with the printed `scope: …; check: verify:unit green;` and then says what was
+   done. A `done` task that was reopened moves back the same way. For a task already in `review`, write the new prefix with `edit_task`.
+4. **Dispatch** one background `Agent`, `subagent_type: cc-reviewer`, whose prompt is the printed brief and nothing else: no summary, no hint
+   where to look, no expected verdict.
 
-```text
-handoff: <n> task(s) in review
-ids: <task-id>, <task-id>, ...
-action: invoke the `review-handoff` skill on the ids above — /review-handoff
-```
+**Do not review in this thread**, and do not review by an agent that wrote the work. **One review per tip**: only a new tip gets a new review.
+**The verdict is the reviewer's**: do not close, reopen or re-word what it wrote. Tell the user the review is running, then stop; the
+notification is the verdict.
 
-**The `action` line is not decoration.** A cross-session message is not the user typing a command,
-so the reviewer's trigger is not guaranteed to fire on the `handoff:` line alone.
+**On the verdict**, act on each closed task:
 
-## Then stop
+- **A task cut from `dev`** lands on `dev` at once, with no prompt. Call `get_task`: its resolution starts `reviewed <tip>;`, and its summary
+  is the commit subject. Run one call per task:
 
-Tell the user what you sent. **Do not close the tasks yourself** — `move_lane` reaches `done` only
-from `review`. Do not poll; the reply wakes this session on its own.
+  ```bash
+  bun .claude/skills/handoff/scripts/integrate.ts <id>=<reviewed tip> --subject "<task summary>"
+  ```
 
-## When the reply comes
+  The script lands the task as one commit on `dev`, once `bun run verify:unit` is green on the merged tree, and then removes the task's review
+  worktree, and its worktree and branch once `dev` holds them. **A refusal moves nothing.** On a conflict or a red check, move the task back to
+  `doing`, rebase `task/<id>` onto `dev` in its worktree, and hand it off again with `--since <id>=<reviewed tip>`. Report any other refusal
+  and stop.
+- **A hotfix or a promotion's integrated review** is not integrated: invoke the `push` skill with its id, which pushes it.
 
-- **Findings filed or tasks reopened** — work them, move them to `review`, and hand off again.
-- **No task of the epic left open** — the epic is closed; for tasks filed under no epic, the set you
-  handed off is. Send the full gate — `bun run verify` — to `cc-tester` once and report its
-  verdict. A red verdict is filed as a task and worked like any other.
-- **Tasks of the epic still open elsewhere** — report the verdict and stop; the gate waits for the
-  last of them.
+Fix a filed finding inside the scope of the task it was found in, never as a task of its own. Hand off the task and its bugs together, and let
+each bug's resolution name the task's new tip (`AGENT_WORKFLOW.md` §5b). Integration puts work on `dev` only: when `dev` reaches `origin` is the
+user's call, through the `push` skill.

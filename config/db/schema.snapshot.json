@@ -2,7 +2,7 @@
   "version": 6,
   "desired": {
     "@y-core/forge/auth/schema.sql": "49ba5926af53b2ce814d170916da51e89d5f8361275ae10de1cefcb228f823ce",
-    "config/db.schema.sql": "7e41171ce1f10bca27a28253ba7f8a9be96f7e809fc2b46d8ac1d4f1fa44ae69"
+    "config/db/schema.sql": "7e41171ce1f10bca27a28253ba7f8a9be96f7e809fc2b46d8ac1d4f1fa44ae69"
   },
   "declared": {
     "@y-core/forge/auth/schema.sql": [
@@ -37,7 +37,7 @@
       "auth_users_unverified_created_at",
       "auth_users_webauthn_id"
     ],
-    "config/db.schema.sql": [
+    "config/db/schema.sql": [
       "showcase_notes",
       "showcase_notes_topic_id"
     ]

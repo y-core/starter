@@ -64,7 +64,13 @@ describe("the built public/sw.js", () => {
     const otherScope = `forge-precache ${ORIGIN}/admin/ v1`;
     await caches.open("0123456789abcdef0123456789abcdef");
     await caches.open(otherScope);
-    await dispatchLifecycle("activate");
-    expect((await caches.keys()).toSorted()).toEqual([installed ?? "", otherScope].toSorted());
+    try {
+      await dispatchLifecycle("activate");
+      expect((await caches.keys()).toSorted()).toEqual([installed ?? "", otherScope].toSorted());
+    } finally {
+      // The gate randomizes test order, so leave the one installed cache the other tests read.
+      await caches.delete(otherScope);
+      await caches.delete("0123456789abcdef0123456789abcdef");
+    }
   });
 });

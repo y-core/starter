@@ -191,11 +191,12 @@ wrangler d1 create forge-starter --jurisdiction eu
 A preview database is created with `wrangler d1 create` and its id set as `preview_database_id` by hand; read replication is turned on in the
 Cloudflare dashboard. The rest is forge's `src/tooling/cf/README.md`, section "Setting up a D1 database".
 
-**Set the Workers Builds build command to `bun run build:assets`, and the deploy command to:**
+**Set the Workers Builds build command to `bun run build:assets`, the non-production branch deploy command to `bunx forge cf preview`, and the
+deploy command to:**
 
 ```sh
 bunx forge db migrate status --check --target remote --account-id "$CLOUDFLARE_ACCOUNT_ID" --api-token "$CLOUDFLARE_API_TOKEN" \
-  && bunx wrangler deploy
+  && bunx forge cf deploy
 ```
 
 **A deploy never applies a migration; it refuses to ship code ahead of one.** The check exits non-zero while any migration is pending on the

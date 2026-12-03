@@ -13,7 +13,7 @@ export default defineFeatures({
         "src/client/main.ts",
         "config/assets.config.ts",
         "config/db.config.ts",
-        "config/db.schema.sql",
+        "config/db/schema.sql",
         "config/site.config.ts",
         "config/steps.config.ts",
         "wrangler.jsonc",

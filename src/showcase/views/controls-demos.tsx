@@ -18,11 +18,12 @@ import {
   Toggle,
   ToggleGroup,
 } from "@y-core/forge/ui/controls";
-import { Button, fieldId, Form, Input as InputPrimitive, Label } from "@y-core/forge/ui/core";
+import { fieldId, Label } from "@y-core/forge/ui/core";
 import { Resumable } from "@y-core/forge/ui/server";
 
 import { CONTROLS_DEMO_SCOPE, CONTROLS_DEMO_STATE, controlsReadout } from "../model/controls-demo-contract";
 import { CatalogGroup, CatalogNote, CatalogSection } from "./catalog";
+import { NativeFormDemo } from "./native-form-demo";
 
 const Readout: FC<{ field: string; value: unknown }> = ({ field, value }) => (
   <output {...bindTextAttr(field)} class='text-sm text-muted-foreground tabular-nums'>
@@ -54,13 +55,7 @@ const NativeAndBoundSection: FC = () => (
       The same control twice: the native one is read by the server on submit, the bound one is read by a signal as it is typed.
     </CatalogNote>
     <CatalogGroup title='Native SSR'>
-      <Form action='#' method='post' class='max-w-xs space-y-2'>
-        <Label for={fieldId("native-name")}>Display name</Label>
-        <InputPrimitive type='text' name='native-name' field={{ name: "native-name" }} />
-        <Button type='submit' size='sm'>
-          Save
-        </Button>
-      </Form>
+      <NativeFormDemo />
     </CatalogGroup>
     <CatalogGroup title='Bound'>
       <BoundRow field='mirror' label='Display name' value={CONTROLS_DEMO_STATE.mirror}>
