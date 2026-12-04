@@ -6,7 +6,7 @@ fetch-router over Tailwind v4 and HTMX, rendered SSR; static assets in `public/`
 Wrangler.
 
 This file is the day-one guide for a human. Agent-facing detail lives in
-[`CLAUDE.md`](CLAUDE.md) and in the fleet canon, which warden indexes from the installed
+[`CLAUDE.md`](CLAUDE.md) and in the fleet canon, which ships in the installed
 `@y-core/forge` alongside that library's own documents. This repository adds no governing prose of
 its own: every ruling is in the canon, or in a comment at the code it governs.
 
@@ -99,7 +99,7 @@ hand, `bun run dev:browser` starts that server with the same port, bind address 
 | `tests/seam/` | driven through the composition root |
 | `tests/workerd/` | under wrangler's test harness, run by Playwright's `workerd` project |
 | `tests/browser/` | under a real browser |
-| `config/` | build-time config: the gate's step table, the asset pipeline, the database, the retrieval set |
+| `config/` | build-time config: the gate's step table, the asset pipeline, the database |
 
 `src/worker.ts` is the composition root and the one Worker entry. What development adds — the
 Wrangler live-reload script hash, the log viewer — comes through the `#app/relax` package
@@ -235,4 +235,4 @@ dev server on `0.0.0.0`; 8788 is the browser slot the canon's `TESTING.md` reser
 ## See also
 
 [`CLAUDE.md`](CLAUDE.md) for the architecture, the layer rules and the toolchain. Every governing
-rule is in the fleet canon, reachable with `warden search` or the `knowledge_search` MCP tool.
+rule is in the fleet canon, which ships in the installed package under `node_modules/@y-core/forge/warden/canon/`.

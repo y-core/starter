@@ -7,7 +7,6 @@ import { wardenAppSteps } from "@y-core/forge/warden/steps";
 import pkg from "../package.json" with { type: "json" };
 import { ACCEPTED } from "./contrast";
 import { MARKDOWN } from "./markdown";
-import { GOLDEN, NEGATIVE } from "./warden";
 
 const ROOT = resolveAppRoot();
 
@@ -88,6 +87,6 @@ export default defineSteps({
     ),
     // No `decisionsDir`: this app owns no governing prose, and naming a directory that does not exist
     // is itself a failure here. `CLAUDE.md` and the front page are what the check reads by default.
-    wardenAppSteps({ root: ROOT, packageName: pkg.name, queries: GOLDEN, negative: NEGATIVE }),
+    wardenAppSteps({ root: ROOT, packageName: pkg.name }),
   ),
 });

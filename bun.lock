@@ -10,7 +10,7 @@
         "@codemirror/language": "^6.12.0",
         "@codemirror/state": "^6.7.0",
         "@codemirror/view": "^6.43.0",
-        "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.8.2/y-core-forge-0.8.2.tgz",
+        "@y-core/forge": "https://pkg-forge.ysite.workers.dev/v0.8.3/y-core-forge-0.8.3.tgz",
       },
       "devDependencies": {
         "@playwright/test": "1.65.1",
@@ -329,7 +329,7 @@
 
     "@tailwindcss/oxide-win32-x64-msvc": ["@tailwindcss/oxide-win32-x64-msvc@4.3.5", "", { "os": "win32", "cpu": "x64" }, "sha512-XiKFfIy1RWe7qK4WqByxNW7Oz1/nkOy8o/BWhHminyV1PmpUd8Eedj5v2A8h2kpqeVlz6xRnwk9Fr/ZXNLcZfg=="],
 
-    "@y-core/forge": ["@y-core/forge@https://pkg-forge.ysite.workers.dev/v0.8.2/y-core-forge-0.8.2.tgz", { "dependencies": { "@remix-run/fetch-router": "^1.0.0", "@remix-run/headers": "^1.1.0", "@remix-run/route-pattern": "^1.0.0", "@remix-run/session": "^1.0.1", "htmx.org": "^4.0.0", "valibot": "^1.5.0" }, "peerDependencies": { "@codemirror/commands": "^6.11.0", "@codemirror/lang-markdown": "^6.5.0", "@codemirror/language": "^6.12.0", "@codemirror/state": "^6.7.0", "@codemirror/view": "^6.43.0", "@playwright/test": ">=1.65.0", "@tailwindcss/cli": ">=4.0.0", "esbuild": ">=0.20.0", "harfbuzzjs": ">=1.6.0", "sharp": "^0.35.5", "tailwindcss": ">=4.0.0", "wrangler": ">=4.164.0" }, "optionalPeers": ["@codemirror/commands", "@codemirror/lang-markdown", "@codemirror/language", "@codemirror/state", "@codemirror/view", "@playwright/test", "@tailwindcss/cli", "esbuild", "harfbuzzjs", "sharp", "tailwindcss", "wrangler"], "bin": { "forge": "./src/tooling/root/bin.ts", "warden": "./warden/src/bin.ts" } }, "sha512-9tVXW4Bet/1Qs7WNOfgfqSGNY7GqeRW+2j8dt617aJ80ABQ6CA4gS/2Jh42dAoo7prhNUfRIQRWer3kXpCfN7w=="],
+    "@y-core/forge": ["@y-core/forge@https://pkg-forge.ysite.workers.dev/v0.8.3/y-core-forge-0.8.3.tgz", { "dependencies": { "@remix-run/fetch-router": "^1.0.0", "@remix-run/headers": "^1.1.0", "@remix-run/route-pattern": "^1.0.0", "@remix-run/session": "^1.0.1", "htmx.org": "^4.0.0", "valibot": "^1.5.0" }, "peerDependencies": { "@codemirror/commands": "^6.11.0", "@codemirror/lang-markdown": "^6.5.0", "@codemirror/language": "^6.12.0", "@codemirror/state": "^6.7.0", "@codemirror/view": "^6.43.0", "@playwright/test": ">=1.65.0", "@tailwindcss/cli": ">=4.0.0", "esbuild": ">=0.20.0", "harfbuzzjs": ">=1.6.0", "sharp": "^0.35.5", "tailwindcss": ">=4.0.0", "wrangler": ">=4.164.0" }, "optionalPeers": ["@codemirror/commands", "@codemirror/lang-markdown", "@codemirror/language", "@codemirror/state", "@codemirror/view", "@playwright/test", "@tailwindcss/cli", "esbuild", "harfbuzzjs", "sharp", "tailwindcss", "wrangler"], "bin": { "forge": "./src/tooling/root/bin.ts", "warden": "./warden/src/bin.ts" } }, "sha512-50Vam5ksa5FDEFm5iKEYS9+cHlJpwlgZw20Kw2HELcorlTIEgBJiQcw/IdcHAJrAA4QbtU7a6lBUDWqYy7CeDA=="],
 
     "blake3-wasm": ["blake3-wasm@2.1.5", "", {}, "sha512-F1+K8EbfOZE49dtoPtmxUQrpXaBIl3ICvasLh+nJta0xkz+9kF/7uet9fLnwKqhDrmj6g+6K3Tw9yQPUg2ka5g=="],
 

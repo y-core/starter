@@ -4,11 +4,10 @@ A Cloudflare Workers application on `@y-core/forge` — the fleet's **starter**,
 on its own: fetch-router over Tailwind v4 and HTMX, rendered SSR, with static assets in `public/` served by Wrangler. While
 `config/features.config.ts` exists, this working tree is the **demonstrator**: the starter plus the optional features that manifest lists.
 
-The rules are the governing documents, served by warden: `knowledge_search` and `knowledge_read`, or `warden search --dependency` and
-`warden read <id>`. Search before inferring one (`AGENT_GUIDE.md` §1), and cite the canon by document and section. **This repository adds no
-governing document and keeps no `docs/`**: a ruling that binds only this app is a budgeted comment at the code it governs, and one that would bind
-every forge app is filed against forge. A brief to a built-in subagent (Explore, Plan, general-purpose) tells it to search warden first
-(`AGENT_GUIDE.md` §1).
+The rules are the governing documents: the canon, which ships in the installed package under `warden/canon/` (`warden/CATALOGUE.md` lists it),
+and forge's consumer docs in the installed package's `docs/`. Cite the canon by document and section (`AGENT_GUIDE.md` §1). **This repository
+adds no governing document and keeps no `docs/`**: a ruling that binds only this app is a budgeted comment at the code it governs, and one that
+would bind every forge app is filed against forge.
 
 Agents are `cc-plan` → `cc-dev` → `cc-test`, with `cc-doc`, `cc-tester` and `cc-reviewer`. A task moved to review ends with the `handoff` skill,
 which records its scope and dispatches `cc-reviewer` in a detached worktree of the task's own, `~/work/starter-review-<id>`. Reviewed work lands on
