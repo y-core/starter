@@ -76,8 +76,8 @@ export const SHOWCASE_REPORT: Report = {
       heading: "Appendix",
       paragraphs: [
         "The letterhead mark is an SVG converted to paths by the asset build's marks step, so no Worker ever parses XML to draw it.",
-        "The palette names the colours of the headings, the rules and the letterhead once, and the engine reads the names rather than carrying values around.",
-        "Colour is decoration here: nothing in this report is told apart by colour alone.",
+        "The palette names the colors of the headings, the rules and the letterhead once, and the engine reads the names rather than carrying values around.",
+        "Color is decoration here: nothing in this report is told apart by color alone.",
       ],
       subsections: [],
     },

@@ -18,7 +18,7 @@ its own: every ruling is in the canon, or in a comment at the code it governs.
 devctl up starter
 ```
 
-Then browse **<https://starter.devbox.test:8443>**. The same URL works from inside the container, so
+Then browse **[the devbox site](https://starter.devbox.test:8443)**. The same URL works from inside the container, so
 a link you paste from a terminal is the link you open in a browser.
 
 Registration is auto-detected from the `dev` block in `wrangler.jsonc` — already
@@ -34,7 +34,7 @@ cp .dev.vars.example .dev.vars   # then set each secret, as Secrets below says
 bun run dev
 ```
 
-Browse **<https://localhost:8787>** and accept the self-signed certificate.
+Browse **[the local site](https://localhost:8787)** and accept the self-signed certificate.
 
 Wrangler serves dev over https, so `SITE_ORIGIN` must name the origin the browser actually uses.
 `.dev.vars` ships the canonical devbox origin, so for the proxy-less path set the override it
@@ -141,7 +141,7 @@ reach production.
 
 A fresh deployment has no administrator, and the first one claims the role from the browser:
 
-1. Sign up and sign in, finishing any second-factor enrolment you are asked for.
+1. Sign up and sign in, finishing any second-factor enrollment you are asked for.
 2. Open `/admin/elevate`. You are sent to the approval prompt first; enter the `ADMIN_APPROVAL_CODE` of the environment you are on.
 3. Back on the claim page, confirm. The account is now an administrator.
 

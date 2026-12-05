@@ -37,7 +37,7 @@ async function ssr(page: Page, search: string, selector: string, attribute?: str
 }
 
 // Painted through a canvas because `light-dark()` resolves at used-value time and a non-legacy
-// colour serializes in its own space, so a computed `oklch()` is comparable to nothing.
+// color serializes in its own space, so a computed `oklch()` is comparable to nothing.
 function paintedHex(page: Page, value: string): Promise<string> {
   return page.evaluate((color) => {
     const probe = document.createElement("div");
@@ -58,7 +58,7 @@ function paintedToken(page: Page, property: string): Promise<string> {
   return paintedHex(page, `var(${property})`);
 }
 
-/** The `rgb()` a computed colour serializes a `#rrggbb` as. */
+/** The `rgb()` a computed color serializes a `#rrggbb` as. */
 function rgbOf(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
   return `rgb(${r}, ${g}, ${b})`;
@@ -220,7 +220,7 @@ test.describe("the customiser's levers", () => {
   test("repaint a real composed surface, not only the swatches", async ({ page }) => {
     await openCustomiser(page);
 
-    const descriptionColour = async () => {
+    const descriptionColor = async () => {
       const declared = await page.evaluate(() => {
         const el = document.querySelector("#compositions [data-slot~='card-description']");
         return el === null ? null : getComputedStyle(el).color;
@@ -228,7 +228,7 @@ test.describe("the customiser's levers", () => {
       return declared === null ? null : await paintedHex(page, declared);
     };
 
-    const before = await descriptionColour();
+    const before = await descriptionColor();
     expect(before).not.toBeNull();
 
     await drag(page, [
@@ -236,7 +236,7 @@ test.describe("the customiser's levers", () => {
       ["grayHue", "256"],
     ]);
 
-    const after = await descriptionColour();
+    const after = await descriptionColor();
     expect(after).not.toBe(before);
     expect(after).toBe("#53667e");
   });

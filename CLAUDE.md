@@ -10,17 +10,16 @@ adds no governing document and keeps no `docs/`**: a ruling that binds only this
 would bind every forge app is filed against forge.
 
 Agents are `cc-plan` → `cc-dev` → `cc-test`, with `cc-doc`, `cc-tester` and `cc-reviewer`. A task moved to review ends with the `handoff` skill,
-which records its scope and dispatches `cc-reviewer` in a detached worktree of the task's own, `~/work/starter-review-<id>`. Reviewed work lands on
-`dev`, which lives only in the clone, and reaches `origin` by promotion through the `push` skill, which pushes one sha the user approved
-(`AGENT_WORKFLOW.md` §5b). A release the user asked for goes through the `release` skill, which pushes the release commit alone under its fixed
-subject (`AGENT_WORKFLOW.md` §4b). A code review starts with the `warden-review` skill.
+which records its scope, `uncommitted` or `HEAD~<n>..HEAD`, and dispatches `cc-reviewer` to review it in place. On a clean verdict `cc-tester`
+runs the full gate, and the task is committed on `main` once the user approves the commit; the user pushes (`AGENT_WORKFLOW.md` §5b). A release
+the user asked for goes through the `release` skill, which commits and tags the release on `main` (`AGENT_WORKFLOW.md` §4b). A code review
+starts with the `warden-review` skill.
 
-Sessions start in `/src/starter`, the repository's own checkout, and stay there. Agents work in `~/work/starter`, a clone whose `origin` is
-`/src/starter`, which the workspace script makes: `bun .claude/skills/handoff/scripts/workspace.ts` prints it, and `task <id>` prints a task's
-worktree. Every branch and worktree stays in the clone, and no agent edits files or runs git in `/src/starter` (`AGENT_WORKFLOW.md` §4b).
+Sessions and agents work in `/src/starter`, the repository's own checkout, on `main`, one handoff at a time. No agent commits without the user's
+approval, and none pushes, switches branch or makes a worktree (`AGENT_WORKFLOW.md` §4b).
 
-When compacting, keep the task ids and their lanes, the epic, each task's worktree path and branch, any open handoff, each in-review task's scope
-and review worktree, the approved but unpushed sha with its subject, and the last check.
+When compacting, keep the task ids and their lanes, the epic, any open handoff, each in-review task's scope, the reviewed but uncommitted task
+awaiting approval, and the last check.
 
 ## Checks
 
@@ -28,15 +27,15 @@ and review worktree, the approved but unpushed sha with its subject, and the las
 | --- | --- | --- |
 | Interim | `bun run verify:static` | While writing — every step that judges the source without running it |
 | Task | `bun run verify:unit` | Before a task moves to review; yours to run |
-| Integrate | `bun run verify:unit` on the merged tree, through the check cache | On a clean verdict, before a task lands on `dev`; the integrate script runs it |
-| Promotion | `bun run verify` on the approved sha | Before every push to `main`, a hotfix and a release commit included — sent to `cc-tester` |
+| Approval | `bun run verify` on the reviewed tree | Before the user approves a commit — sent to `cc-tester`; a release is gated by `verify:scheduled` in the release command instead |
 | Browser spec | `bun run test:browser -- <spec>`, one spec | Only where a UI change needs confirming (`TESTING.md` §6e) |
 
 Not findable from `package.json`: `bun run verify --only <step>` runs one step, and `bun run verify --list` prints a tier's steps. The steps live
 in `config/steps.config.ts`: `cloudflareWorkerSteps()`, merged with `wardenAppSteps()` and the rows the canon has an app add itself — the comment
 budget (`FORGE_CONSUMPTION.md` §1d) and the cross-engine browser run (`TESTING.md` §6e). This app proves the preset sufficient, so any other row
 it needs is a bug report against the preset. `static` accepts a types-only `.forge/assets.ts` that every later tier fails. `verify:scheduled`
-belongs to the release command and the daily cron; agents run it only through a release the user asked for.
+belongs to the release command and the daily cron; agents run it only through a release the user asked for. `bun run verify --json` prints only
+the failures, and `warden check --diff HEAD` runs the register's review patterns over the uncommitted change.
 
 Use `oxlint` (not `eslint`), `bun fmt` (not `prettier` or `oxfmt`), `bun check` (not `tsc`), and the hand-written `.types/` stubs — never
 `bun-types`, which overrides DOM's `fetch` type. `bun run dev` builds assets and starts `forge cf dev`; `bun run build:assets` is the production
@@ -44,7 +43,7 @@ asset build.
 
 **`@y-core/forge` is the released tarball `bun i` installs, and nothing else.** To work on forge and this app together, `bun run dev:forge` packs
 `/src/forge` as it would publish and extracts it over `node_modules/@y-core/forge`, and syncs nothing where `/src/forge` is absent, as in a
-`~/work` clone; re-run it after every `bun i` and every forge edit, and undo it with `bun i`. Never point the dependency at a
+clone without it; re-run it after every `bun i` and every forge edit, and undo it with `bun i`. Never point the dependency at a
 `codeload.github.com` snapshot or a `file:` directory: the first ships forge's tests and configs, the second leaves symlinks an editor outside
 the container cannot follow.
 
@@ -135,14 +134,15 @@ in a real browser; a spec's filename matches the source it covers. A dotted comp
 | rendered markup | `src/views/` — no fetching, no config reads, no business rules | `APP_ARCHITECTURE.md` §2d |
 | an SSR component | a forge `ui/core` primitive composed in `src/views/` | `FORGE_CONSUMPTION.md` §1b |
 | a configured scalar or a new binding | `src/app/config.ts`, read through the validated accessor | `APP_ARCHITECTURE.md` §3a |
-| client behaviour | a mounted scope in `src/client/`, registered from `main.ts` | `BOUNDARIES.md` §1b |
+| client behavior | a mounted scope in `src/client/`, registered from `main.ts` | `BOUNDARIES.md` §1b |
 | a theme token | `src/assets/tailwind.css` — registered, never inlined | `FORGE_CONSUMPTION.md` §5b |
 | a test | `tests/`, in the set decided by what the test needs | `TESTING.md` §2a |
 | a build-time config module — assets, gate step table | `config/<concern>.config.ts`; data those modules share, a plain `.ts` beside them | `CONFIG_BASELINE.md` §6 |
 | a capability a second application would want | upstream in `@y-core/forge`, not a local helper | `FORGE_CONSUMPTION.md` §3a |
 | a rule, a ruling, a catalog or an accepted risk | a budgeted comment at the code it governs, or upstream in forge | `AGENT_GUIDE.md` §6d |
 
-`config/` ships to no runtime and sits outside `tsconfig.json`'s `include`, so it never widens the type program.
+`config/` ships to no runtime and sits outside the `include` of both `tsconfig.json`, the Worker program over `src/`, and
+`tsconfig.node.json`, the node program over `tests/`, so it never widens either.
 
 <!-- feature:db:begin -->
 

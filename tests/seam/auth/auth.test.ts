@@ -106,7 +106,7 @@ describe("the per-request D1 query budget on the auth stores", () => {
 
     expect(res.status).toBe(200);
     expect(budget).toHaveLength(1);
-    expect(budget[0]).toMatchObject({ level: "warn", reason: "repeats", runs: 11, queries: 11 });
+    expect(budget[0]).toMatchObject({ level: "warn", cause: "repeats", runs: 11, queries: 11 });
   });
 
   it("logs no budget record for an auth request that runs one statement ten times", async () => {
@@ -120,15 +120,15 @@ describe("the per-request D1 query budget on the auth stores", () => {
     const { res, budget } = await lookups(900);
 
     expect(res.status).toBe(200);
-    const queries = budget.filter((record) => record.reason === "queries");
+    const queries = budget.filter((record) => record.cause === "queries");
     expect(queries).toHaveLength(1);
-    expect(queries[0]).toMatchObject({ level: "warn", reason: "queries", queries: 900 });
+    expect(queries[0]).toMatchObject({ level: "warn", cause: "queries", queries: 900 });
   });
 
   it("logs no call-count record for an auth request that stops at 899 calls", async () => {
     const { res, budget } = await lookups(899);
 
     expect(res.status).toBe(200);
-    expect(budget.filter((record) => record.reason === "queries")).toEqual([]);
+    expect(budget.filter((record) => record.cause === "queries")).toEqual([]);
   });
 });

@@ -347,7 +347,7 @@ async function recordsOf(app: ProbeApp, env: AppEnv, headers: Record<string, str
 function refusalLines(records: StoredRecord[]) {
   return records
     .filter((record) => record.message.startsWith("security."))
-    .map(({ level, message, data }) => ({ level, message, guard: data.guard, status: data.status, reason: data.reason }));
+    .map(({ level, message, data }) => ({ level, message, guard: data.refusedBy, status: data.status, reason: data.refusal }));
 }
 
 describe("registerMiddleware — the refusal log", () => {

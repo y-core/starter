@@ -252,7 +252,7 @@ const WcagSection: FC<{ theme: GeneratedTheme }> = ({ theme }) => {
         about 3.19:1 against a 3:1 floor. <strong class='font-medium text-foreground'>No accent setting fails either, by 0.09.</strong>{" "}
         <code class='font-mono'>--accent-contrast</code> is <code class='font-mono'>--gray-1</code> in light but the darker{" "}
         <code class='font-mono'>--gray-12</code> in dark, so dark carries the smaller headroom at every position. A band of high-chroma greens near
-        hue 145 once put it under the 4.5 floor; the dark ramp's step 9 is lowered to buy the margin back, and sweeping all four colour levers
+        hue 145 once put it under the 4.5 floor; the dark ramp's step 9 is lowered to buy the margin back, and sweeping all four color levers
         together the tightest point measured is 4.59:1 in dark against 4.84:1 in light. That is a real margin rather than a comfortable one — read
         the number here rather than trusting the dials.
       </p>

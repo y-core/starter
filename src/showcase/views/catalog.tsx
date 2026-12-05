@@ -156,7 +156,7 @@ const sectionLabel = (id: string): string => SECTIONS.find((entry) => entry.id =
 /** What a band's component is best at, and which neighbour answers the jobs it does not. @internal */
 export const CatalogPurpose: FC<{ id: string; best: string; instead: readonly CatalogAlternative[] }> = ({ id, best, instead }) => (
   // `tone='secondary'` keeps every link on the same muted step as the sentence around it: the line is
-  // a note, and the underline is enough of an affordance without a second colour in it.
+  // a note, and the underline is enough of an affordance without a second color in it.
   <CatalogNote>
     {sectionLabel(id)} is best when {best}.{" "}
     {instead.map((alternative, index) => (

@@ -166,7 +166,7 @@ describe("an unhandled error", () => {
     const unhandled = errors.filter((record) => record.message === "Unhandled error");
     expect(unhandled).toHaveLength(1);
     expect(unhandled[0]?.data?.requestId).toBe(requestId);
-    expect(unhandled[0]?.data?.error).toMatchObject({ detail: "fixture failure" });
+    expect(unhandled[0]?.data?.thrown).toMatchObject({ detail: "fixture failure" });
     expect(
       errors.filter((record) => record.message === "request.completed").map((record) => [record.data?.status, record.data?.requestId]),
     ).toEqual([[500, requestId]]);

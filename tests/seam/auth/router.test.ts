@@ -1198,7 +1198,7 @@ describe("what a failed sign-in writes to the app's own log channels", () => {
     expect(failed[0]).toMatchObject({
       level: "error",
       prefix: "request",
-      data: { requestId: res.headers.get("x-request-id"), error: { type: "AuthStoreError" } },
+      data: { requestId: res.headers.get("x-request-id"), thrown: { type: "AuthStoreError" } },
     });
   });
 
