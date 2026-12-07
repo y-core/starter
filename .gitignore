@@ -10,7 +10,6 @@
 .env*
 .forge/
 .wrangler/
-.wrangler-harness-*.json
 
 # `cloudflare.d.ts` is regenerated on every `verify`, so tracking it means a permanently dirty tree.
 # `worker-configuration.d.ts` is what a bare `wrangler types` writes: it can enumerate `.dev.vars`,

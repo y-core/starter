@@ -1,21 +1,21 @@
 import { mountMarkdownTextarea } from "@y-core/forge/render/markdown/editor/textarea/client";
 import {
-  afterTransitions,
+  registerAfterTransitions,
   announce,
   bindAttr,
   bindControls,
   bindText,
-  computed,
-  effect,
-  elementById,
-  lazy,
+  createComputed,
+  createEffect,
+  findElementInTree,
+  registerLazyImport,
   mountCarouselDots,
   mountNavDrawer,
   mountRovingFocus,
   mountScrollSpy,
   openPopoverAt,
-  ownerDocument,
-  ownerWindow,
+  readOwnerDocument,
+  readOwnerWindow,
   registerScope,
   resumeScope,
 } from "@y-core/forge/ui/client";
@@ -31,9 +31,9 @@ import {
   COPY_TARGETS,
   CUSTOMISE_SCOPE,
   DIALS,
-  dialQuery,
+  formatDialQuery,
   HEX_ATTR,
-  liveRatios,
+  listLiveRatios,
   matchPreset,
   PRESET_ACTION,
   PRESET_CUSTOM,
@@ -42,9 +42,9 @@ import {
   SCALE_ROW_ATTR,
   SCALE_ROWS,
   SCHEME_PRESETS,
-  scaleVars,
-  schemeCss,
-  shapeVars,
+  listScaleVars,
+  formatSchemeCss,
+  listShapeVars,
 } from "@y-core/forge/ui/contracts/theme";
 import type { DialValues } from "@y-core/forge/ui/contracts/theme";
 
@@ -87,7 +87,7 @@ type ValueControl = Element & { value?: string | undefined };
 registerScope(SHOW_SCOPES.contextMenu, {
   eager: true,
   setup: ({ root, state }) => {
-    const popup = elementById(root, String(state.target?.value ?? ""));
+    const popup = findElementInTree(root, String(state.target?.value ?? ""));
     if (!popup) return;
     const onContextMenu = (event: Event) => {
       event.preventDefault();
@@ -105,12 +105,12 @@ registerScope(SHOW_SCOPES.contextMenu, {
 // scope to resume on.
 registerScope(SHOW_SCOPES.markdown, { eager: true, setup: ({ root }) => mountMarkdownTextarea(root) });
 
-// Eager because `lazy` owns the waiting: CodeMirror is imported only once the editor pane is first seen.
+// Eager because `registerLazyImport` owns the waiting: CodeMirror is imported only once the editor pane is first seen.
 registerScope(SHOW_SCOPES.markdownViewport, {
   eager: true,
   setup: ({ root }) => {
     let unmount: (() => void) | undefined;
-    const stop = lazy({
+    const stop = registerLazyImport({
       ref: MARKDOWN_VIEWPORT_REF,
       within: root,
       load: () => import("./markdown-viewport"),
@@ -135,7 +135,7 @@ registerScope(TOAST_CYCLE_SCOPE, {
     const toast = container?.querySelector<HTMLElement>("[data-slot~='toast']");
     if (!container || !toast) return;
 
-    const win = ownerWindow(root);
+    const win = readOwnerWindow(root);
     const observerCtor = (win as Window & { MutationObserver?: typeof MutationObserver | undefined }).MutationObserver;
     if (typeof observerCtor !== "function") return;
 
@@ -208,7 +208,7 @@ registerScope(SHOW_SCOPES.navDrawer, {
 registerScope(CUSTOMISE_SCOPE, {
   eager: true,
   setup: ({ root, state }) => {
-    const doc = ownerDocument(root);
+    const doc = readOwnerDocument(root);
     const html = doc.documentElement;
     const written = new Set<string>();
 
@@ -238,18 +238,18 @@ registerScope(CUSTOMISE_SCOPE, {
       if (el === html) written.add(property);
     };
 
-    const view = ownerWindow(root);
+    const view = readOwnerWindow(root);
     let frame = 0;
     let pending: { generated: ReturnType<typeof buildTheme>; dials: DialValues } | null = null;
 
     const paintText = () => {
       frame = 0;
       if (pending === null) return;
-      if (output !== null) output.textContent = schemeCss(pending.generated, pending.dials);
-      if (share !== null) share.textContent = `${doc.location.pathname}?${dialQuery(pending.dials)}`;
+      if (output !== null) output.textContent = formatSchemeCss(pending.generated, pending.dials);
+      if (share !== null) share.textContent = `${doc.location.pathname}?${formatDialQuery(pending.dials)}`;
     };
 
-    const theme = computed(() => {
+    const theme = createComputed(() => {
       const dials: DialValues = {};
       // `??` cannot catch a NaN, and `Number("")` is 0 while `Number("x")` is NaN — an unguarded read
       // gives `NaN\u00b0` readouts, a `?ah=NaN` share URL and an `oklch(NaN% ...)` the browser drops.
@@ -260,15 +260,15 @@ registerScope(CUSTOMISE_SCOPE, {
       return { dials, generated: buildTheme(dials) };
     });
 
-    effect(() => {
+    createEffect(() => {
       const { dials, generated } = theme.value;
 
       // One value per property, both modes inside it: the browser picks the branch, so nothing here
       // has to notice the theme toggle rewriting `<html>`'s class list.
-      for (const [name, value] of scaleVars("gray", generated.gray)) set(html, name, value);
-      for (const [name, value] of scaleVars("accent", generated.accent)) set(html, name, value);
+      for (const [name, value] of listScaleVars("gray", generated.gray)) set(html, name, value);
+      for (const [name, value] of listScaleVars("accent", generated.accent)) set(html, name, value);
       set(html, RADIUS_PROPERTY, `${dials.radius ?? 10}px`);
-      for (const [name, value] of shapeVars(dials)) set(html, name, value);
+      for (const [name, value] of listShapeVars(dials)) set(html, name, value);
 
       // Each row is painted on its own element: the semantic tokens compute on `:root` and inherit
       // as literals, so a nested `.dark` class could never give one row the other mode's scale.
@@ -292,7 +292,7 @@ registerScope(CUSTOMISE_SCOPE, {
         }
       }
 
-      for (const entry of liveRatios(generated)) {
+      for (const entry of listLiveRatios(generated)) {
         const cell = ratioCells.get(entry.key);
         if (cell !== undefined && cell.textContent !== entry.text) cell.textContent = entry.text;
       }
@@ -307,7 +307,7 @@ registerScope(CUSTOMISE_SCOPE, {
       const picked = matchPreset(dials)?.id ?? PRESET_CUSTOM;
       if (picker !== null && picker.value !== picked) picker.value = picked;
 
-      // `schemeCss` rebuilds the whole stylesheet text, and the effect runs once per dial input —
+      // `formatSchemeCss` rebuilds the whole stylesheet text, and the effect runs once per dial input —
       // so a drag paid for a dozen rebuilds nobody could read. Only the last one before paint is.
       pending = { generated, dials };
       if (frame === 0) frame = view.requestAnimationFrame(paintText);
@@ -347,7 +347,7 @@ registerScope(COPY_SCOPE, {
     [COPY_ACTION]: ({ el }) => {
       const target = COPY_TARGETS.find((candidate) => candidate.id === el.getAttribute(COPY_TARGET_ATTR));
       if (target === undefined) return;
-      const doc = ownerDocument(el);
+      const doc = readOwnerDocument(el);
       const label = el.querySelector<HTMLElement>(`[${COPY_LABEL_ATTR}]`);
       // Read off the DOM rather than recomputed from the dials, so what is copied is exactly what
       // the reader is looking at.
@@ -442,8 +442,8 @@ registerScope(SHOW_SCOPES.filter, {
     }));
     const countEl = root.querySelector("[data-ref='count']");
     const querySignal = state.query;
-    const visible = computed(() => items.filter((i) => i.text.includes(String(querySignal?.value ?? "").toLowerCase())));
-    effect(() => {
+    const visible = createComputed(() => items.filter((i) => i.text.includes(String(querySignal?.value ?? "").toLowerCase())));
+    createEffect(() => {
       const shown = new Set(visible.value);
       for (const i of items) i.el.hidden = !shown.has(i);
       if (countEl) countEl.textContent = String(visible.value.length);
@@ -458,17 +458,22 @@ registerScope(SHOW_SCOPES.filter, {
 });
 
 // Eager because the deferral belongs to the module, not the scope: the observer has to be
-// watching before the panel is scrolled to, and `lazy` owns the waiting from there.
+// watching before the panel is scrolled to, and `registerLazyImport` owns the waiting from there.
 registerScope(LAZY_DEMO_SCOPE, {
   eager: true,
   setup: ({ root }) => {
-    const stopDemo = lazy({ ref: LAZY_DEMO_REF, within: root, load: () => import("./lazy-panel"), init: (mod, el) => mod.mountLazyPanel(el) });
+    const stopDemo = registerLazyImport({
+      ref: LAZY_DEMO_REF,
+      within: root,
+      load: () => import("./lazy-panel"),
+      init: (mod, el) => mod.mountLazyPanel(el),
+    });
 
     // `onError` is the only channel a caller learns a failed attempt on, so the counter is written
     // from there.
     let attempt = 0;
     const status = root.querySelector(`[data-ref='${LAZY_RETRY_STATUS_REF}']`);
-    const stopRetry = lazy({
+    const stopRetry = registerLazyImport({
       ref: LAZY_RETRY_REF,
       within: root,
       load: () => {
@@ -498,7 +503,7 @@ registerScope(TRANSITION_DEMO_SCOPE, {
       if (panel === null || status === null) return;
       panel.toggleAttribute(TRANSITION_FADED_ATTR);
       status.textContent = TRANSITION_RUNNING;
-      afterTransitions(panel, () => {
+      registerAfterTransitions(panel, () => {
         status.textContent = panel.hasAttribute(TRANSITION_FADED_ATTR) ? TRANSITION_SETTLED_OUT : TRANSITION_SETTLED_IN;
       });
     },

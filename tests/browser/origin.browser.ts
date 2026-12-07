@@ -8,6 +8,6 @@ test("the server on the browser slot names the loopback SITE_ORIGIN", async ({ p
   const origin = canonical === null ? "" : new URL(canonical).origin;
   expect(
     origin,
-    `the dev server under test names SITE_ORIGIN=${origin || "(none)"}, not ${ORIGIN} — something else is already listening on 8788; stop it, or start the observation server with \`bun run dev:browser\``,
+    `the dev server under test names SITE_ORIGIN=${origin || "(none)"}, not ${ORIGIN} — something else is already listening on 8788; stop it and let Playwright start \`forge cf dev --tests\``,
   ).toBe(ORIGIN);
 });

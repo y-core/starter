@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { attrOf, attrsOf, elementOf, fakeAuthD1, innerOf, tagOf } from "@y-core/forge/testing";
+import { readAttribute, readAttributes, findElement, createFakeAuthD1, readInnerMarkup, findTag } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { app } from "../app";
@@ -17,9 +17,9 @@ async function getHomeHtml(): Promise<string> {
 
 /** The anchor pointing at `href`, as its slot, its role and the text it shows. */
 function linkAt(html: string, href: string): { slot: string; role: string; label: string } | null {
-  const element = elementOf(html, "a", `href="${href}"`);
+  const element = findElement(html, "a", `href="${href}"`);
   if (element === "") return null;
-  return { slot: attrOf(element, "data-slot"), role: attrOf(element, "role"), label: innerOf(element) };
+  return { slot: readAttribute(element, "data-slot"), role: readAttribute(element, "role"), label: readInnerMarkup(element) };
 }
 
 const USER_ID = "01890a5d-ac96-774b-bcce-b302099a8057";
@@ -34,7 +34,7 @@ function withoutDisclosures(nav: string): string {
 }
 
 function navEnv(admin = false): AppEnv {
-  const db = fakeAuthD1([{ id: USER_ID, email: USER_EMAIL, isAdmin: admin, factors: [] }]);
+  const db = createFakeAuthD1([{ id: USER_ID, email: USER_EMAIL, isAdmin: admin, factors: [] }]);
   return { ...createMinimumEnv(), DB: db } as unknown as AppEnv;
 }
 
@@ -53,19 +53,19 @@ async function homeFor(cookie?: string, admin = false): Promise<string> {
 // re-applies it from the same tokens on the client, so the item is in the markup either way.
 /** Whether the nav item pointing at `href` is hidden from this render's viewer. */
 function itemHidden(html: string, href: string): boolean {
-  const tag = tagOf(html, `href="${href}"`);
+  const tag = findTag(html, `href="${href}"`);
   if (tag === "") throw new Error(`nav item for ${href} is not in the rendered page at all`);
-  return "hidden" in attrsOf(tag);
+  return "hidden" in readAttributes(tag);
 }
 
 /** The sign-out form's open tag, which an anonymous render must not carry at all. */
 function signoutForm(html: string): string {
-  return tagOf(html, 'action="/auth/signout"');
+  return findTag(html, 'action="/auth/signout"');
 }
 
 /** The sign-out form's hidden token field. */
 function csrfField(html: string): string {
-  return tagOf(html, 'name="_csrf"');
+  return findTag(html, 'name="_csrf"');
 }
 
 /** The signed part of a forge CSRF token, `kid|path|subject|issued-at ms|nonce`, as text. */
@@ -80,23 +80,23 @@ describe("Layout — the auth slice's page descriptor", () => {
     const env = { ...MINIMUM_ENV, RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;
     const res = await app.request("/auth/signin", { headers: { "CF-Connecting-IP": "203.0.113.1" } }, env);
     const text = await res.text();
-    expect(elementOf(text, "title")).toBe("<title>Sign in — Forge Studio</title>");
-    expect(elementOf(text, "meta", 'name="robots"')).toBe(NOINDEX);
-    expect(elementOf(text, "link", 'rel="canonical"')).toBe("");
+    expect(findElement(text, "title")).toBe("<title>Sign in — Forge Studio</title>");
+    expect(findElement(text, "meta", 'name="robots"')).toBe(NOINDEX);
+    expect(findElement(text, "link", 'rel="canonical"')).toBe("");
   });
 });
 
 describe("Layout — the Account menu", () => {
   it("hands the navbar scope an anonymous visitor's filter", async () => {
     // `class` is dropped: it holds the bar's pin classes, which are the Navbar's own placement and not this app's.
-    expect(attrsOf(await getHomeHtml(), 'data-scope="navbar"')).toEqual({
+    expect(readAttributes(await getHomeHtml(), 'data-scope="navbar"')).toEqual({
       "data-scope": "navbar",
       "data-island-state": "{&quot;filters&quot;:[&quot;anonymous&quot;]}",
     });
   });
 
   it('renders the "Account" trigger label, which is not the toggle\'s accessible name', async () => {
-    const nav = elementOf(await getHomeHtml(), "nav", 'aria-label="Primary"');
+    const nav = findElement(await getHomeHtml(), "nav", 'aria-label="Primary"');
     const entries = [...nav.matchAll(/data-slot="(menu-trigger|navbar-link)"[^>]*>\s*(?:<span>)?([^<]*)/g)].map(([, slot, label]) => ({
       slot,
       label,
@@ -117,7 +117,7 @@ describe("Layout — the Account menu", () => {
 });
 
 // Drop either the filters or the slots prop and the nav still renders — showing every visitor the
-// administrative destinations — which is why these are driven through `Layout` and not `authNav`.
+// administrative destinations — which is why these are driven through `Layout` and not `renderAuthNav`.
 describe("Layout — the navbar an identity decides", () => {
   it("offers an anonymous visitor the ways in, and hides the ways on", async () => {
     const html = await homeFor();
@@ -158,7 +158,7 @@ describe("Layout — the navbar an identity decides", () => {
   });
 
   it("closes the bar with the Account menu, which follows every other entry", async () => {
-    const nav = withoutDisclosures(elementOf(await homeFor(), "nav", 'aria-label="Primary"'));
+    const nav = withoutDisclosures(findElement(await homeFor(), "nav", 'aria-label="Primary"'));
     const entries = [...nav.matchAll(/data-slot="(menu-trigger|navbar-link)"[^>]*>\s*(?:<span>)?([^<]*)/g)].map(([, slot, label]) => ({
       slot,
       label,
@@ -174,9 +174,9 @@ describe("Layout — the navbar an identity decides", () => {
     const form = signoutForm(html);
     const bound = new RegExp(`^[^|]+\\|/auth/signout\\|${session.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\|\\d{13}\\|[0-9a-f]{32}$`);
 
-    expect(attrOf(form, "action")).toBe("/auth/signout");
-    expect(attrOf(form, "method")).toBe("post");
-    expect(attrOf(csrfField(html), "name")).toBe("_csrf");
-    expect(csrfPayload(attrOf(csrfField(html), "value"))).toMatch(bound);
+    expect(readAttribute(form, "action")).toBe("/auth/signout");
+    expect(readAttribute(form, "method")).toBe("post");
+    expect(readAttribute(csrfField(html), "name")).toBe("_csrf");
+    expect(csrfPayload(readAttribute(csrfField(html), "value"))).toMatch(bound);
   });
 });

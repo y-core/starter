@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import type { AuthMessage } from "@y-core/forge/auth";
-import { captureLogs, quietChannel } from "@y-core/forge/testing";
+import { captureLogs, createQuietChannel } from "@y-core/forge/testing";
 
 import { createConsoleNotifier } from "../../../src/auth/services/auth.notify";
 
@@ -56,7 +56,7 @@ describe("createConsoleNotifier — the notifier every entry gets unless the dev
   });
 
   it("reports success, so a suppressed credential is not read as a delivery failure", async () => {
-    const result = await createConsoleNotifier([quietChannel()]).send(OTP, new AbortController().signal);
+    const result = await createConsoleNotifier([createQuietChannel()]).send(OTP, new AbortController().signal);
 
     expect(result.ok).toBe(true);
   });

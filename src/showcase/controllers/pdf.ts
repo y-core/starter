@@ -1,4 +1,4 @@
-import { ContentDisposition, pdfResponse } from "@y-core/forge/http";
+import { ContentDisposition, createPdfResponse } from "@y-core/forge/http";
 import { createPdfRenderer } from "@y-core/forge/render/pdf";
 
 import { definePage } from "../../app/handlers";
@@ -20,7 +20,7 @@ export function createInvoicePdfController() {
     view: async () => {
       const rendered = await renderer.render(document);
       if (!rendered.ok) throw new Error(`showcase invoice cannot render: ${rendered.error.message}`);
-      return pdfResponse(rendered.data, 200, { "content-disposition": disposition });
+      return createPdfResponse(rendered.data, 200, { "content-disposition": disposition });
     },
   });
 }
@@ -35,7 +35,7 @@ export function createReportPdfController() {
       const { document, options } = reportPdf(SHOWCASE_REPORT, artwork.data);
       const rendered = await createPdfRenderer(options).render(document);
       if (!rendered.ok) throw new Error(`showcase report cannot render: ${rendered.error.message}`);
-      return pdfResponse(rendered.data, 200, { "content-disposition": disposition });
+      return createPdfResponse(rendered.data, 200, { "content-disposition": disposition });
     },
   });
 }
@@ -49,7 +49,7 @@ export function createAgreementPdfController() {
     view: async () => {
       const rendered = await renderer.render(document);
       if (!rendered.ok) throw new Error(`showcase agreement cannot render: ${rendered.error.message}`);
-      return pdfResponse(rendered.data, 200, { "content-disposition": disposition });
+      return createPdfResponse(rendered.data, 200, { "content-disposition": disposition });
     },
   });
 }

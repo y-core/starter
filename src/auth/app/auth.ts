@@ -10,9 +10,9 @@ import type {
   AuthWebOptions,
   AuthWebPaths,
 } from "@y-core/forge/auth/web";
-import { authEnrolmentPaths, authRequestServices, defineApproval } from "@y-core/forge/auth/web";
+import { listAuthEnrolmentPaths, createAuthRequestServices, defineApproval } from "@y-core/forge/auth/web";
 import type { AppContext as ForgeAppContext, Middleware } from "@y-core/forge/context";
-import { contextVar, getAppContext } from "@y-core/forge/context";
+import { createContextVar, getAppContext } from "@y-core/forge/context";
 import { importKeyRing } from "@y-core/forge/crypto/keyring";
 import type { KeyRingResolver } from "@y-core/forge/crypto/keyring";
 import { createLogger } from "@y-core/forge/logging";
@@ -32,7 +32,7 @@ const STEP_UP_WINDOW_MS = 900_000;
 
 const TOTP_SECRET_IDLE_MS = 90 * 86_400_000;
 
-const authSeamsCtx = contextVar<AuthServiceSeams>("authServiceSeams");
+const authSeamsCtx = createContextVar<AuthServiceSeams>("authServiceSeams");
 
 /** What the composition point hands every request's auth services. */
 export interface AuthServiceSeams {
@@ -48,9 +48,9 @@ export function authServicesGuard(seams: AuthServiceSeams): Middleware {
   };
 }
 
-/** The ring the session cookie is signed under; `createAnonymousSession` imports it once per env. */
-const resolveSessionRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(configStore.get(env).auth.sessionSecret);
-/** The ring every auth factor and flow signs and seals under; forge's auth services import it once per env. */
+/** The `APP_KEY` ring the session cookie is signed under; `createAnonymousSession` imports it once per env. */
+const resolveSessionRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(configStore.get(env).security.appKey);
+/** The `AUTH_KEY` ring every auth factor and flow signs and seals under; forge's auth services import it once per env. */
 const resolveAuthKeyRing: KeyRingResolver<AppEnv> = (env) => importAuthKeyRing(configStore.get(env).auth.keyRing);
 
 /** The challenge the anonymous auth forms and the approval prompt each render and verify. */
@@ -102,7 +102,7 @@ export function createAuthEnrolmentOptions(paths: AuthWebPaths, settledPath: str
     factors: async (c) => (await resolveAuthRequestServices(c)).factors,
     // Total over both enrollable kinds, so a session owing an authenticator app is never sent to
     // the passkey page — which could not clear the enrolment and would loop against the guard.
-    enrolmentPaths: authEnrolmentPaths(paths.auth),
+    enrolmentPaths: listAuthEnrolmentPaths(paths.auth),
     stepUpPath: paths.auth.verify.show(),
     // This app's own page, never a forge one: a deployment with no second factor has no passkey
     // list to land on, and a settled path naming one would advertise the factor it switched off.
@@ -164,7 +164,7 @@ export async function purgeStaleTotpStores(env: AppEnv, logChannels: LogChannel[
 // is invisible rather than merely unlinked.
 function secondFactorOffers(): AuthSecondFactorOffers<AppEnv> {
   const { "totp-app": totpApp, passkey } = SECOND_FACTOR_REQUIREMENTS;
-  // Read per request off the validated config, so `authRequestServices` checks the value config holds, not a copy.
+  // Read per request off the validated config, so `createAuthRequestServices` checks the value config holds, not a copy.
   const rpName = (c: ForgeAppContext<AppEnv>) => configStore.get(c.env).auth.rpName;
   return {
     ...(totpApp === "off" ? {} : { "totp-app": { issuer: rpName, requirement: totpApp } }),
@@ -182,7 +182,7 @@ function secondFactorOffers(): AuthSecondFactorOffers<AppEnv> {
 }
 
 /** The domain services one auth request runs against — the `resolveServices` seam, built once per request — and the session store the guards resolve through. */
-export const resolveAuthRequestServices = authRequestServices<AppEnv>({
+export const resolveAuthRequestServices = createAuthRequestServices<AppEnv>({
   auth: { ring: resolveAuthKeyRing },
   db: (c) => database.client(c),
   notifier: (c) => authSeamsCtx.get(c).notifier(c.env),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import type { AuthMessage } from "@y-core/forge/auth";
-import { captureLogs, quietChannel } from "@y-core/forge/testing";
+import { captureLogs, createQuietChannel } from "@y-core/forge/testing";
 
 import { createRevealingConsoleNotifier } from "../../../src/auth/services/auth.notify.dev";
 
@@ -47,7 +47,7 @@ describe("createRevealingConsoleNotifier — the development entry's notifier", 
   });
 
   it("reports success", async () => {
-    const result = await createRevealingConsoleNotifier([quietChannel()]).send(OTP, new AbortController().signal);
+    const result = await createRevealingConsoleNotifier([createQuietChannel()]).send(OTP, new AbortController().signal);
 
     expect(result.ok).toBe(true);
   });

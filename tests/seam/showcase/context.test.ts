@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { elementOf, elementsOf } from "@y-core/forge/testing";
+import { findElement, findElements } from "@y-core/forge/testing";
 
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
@@ -11,12 +11,12 @@ const MINIMUM_ENV = createMinimumEnv();
 
 const factOf = (main: string, label: string) => new RegExp(`<dt[^>]*>${label}</dt>\\s*<dd[^>]*>([^<]*)</dd>`).exec(main)?.[1];
 
-const recordsOf = (main: string) => elementsOf(main, "li", "data-log-record");
+const recordsOf = (main: string) => findElements(main, "li", "data-log-record");
 
 async function mainOf(url: string): Promise<string> {
   const res = await app.request(url, {}, MINIMUM_ENV);
   expect(res.status).toBe(200);
-  return elementOf(await res.text(), "main");
+  return findElement(await res.text(), "main");
 }
 
 describe("GET /showcase/platform/context", () => {
@@ -38,7 +38,7 @@ describe("GET /showcase/platform/context", () => {
   it("shows the handler's one record with its email masked and the demo address nowhere on the page", async () => {
     const res = await app.request(PAGE_URL, {}, MINIMUM_ENV);
     const html = await res.text();
-    const records = recordsOf(elementOf(html, "main"));
+    const records = recordsOf(findElement(html, "main"));
 
     expect(records).toHaveLength(1);
     expect(records[0]).toContain("info · showcase-context · Context page rendered");

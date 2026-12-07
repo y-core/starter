@@ -2,14 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { assets } from "@assets";
 import type { ExtendableEventLike, ServiceWorkerScope } from "@y-core/forge/assets/client";
-import { fakeCacheStorage } from "@y-core/forge/testing";
+import { createFakeCacheStorage } from "@y-core/forge/testing";
 
 const ORIGIN = "https://app.example.com";
 const BUILT_WORKER = new URL("../../public/sw.js", import.meta.url).href;
 
 const NativeSelf = globalThis.self;
 
-const caches = fakeCacheStorage({ baseUrl: ORIGIN, fetch: async (request) => new Response(request.url) });
+const caches = createFakeCacheStorage({ baseUrl: ORIGIN, fetch: async (request) => new Response(request.url) });
 
 const lifecycle = new Map<string, ((event: ExtendableEventLike) => void)[]>();
 

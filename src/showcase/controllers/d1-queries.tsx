@@ -2,8 +2,8 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { renderShell } from "@y-core/forge/app";
 import type { AppContext } from "@y-core/forge/context";
-import { mintCsrf } from "@y-core/forge/form";
-import { fragmentResponse } from "@y-core/forge/http";
+import { issueCsrfToken } from "@y-core/forge/form";
+import { createFragmentResponse } from "@y-core/forge/http";
 import { requestLog, serializeError } from "@y-core/forge/logging";
 import { renderToString } from "@y-core/forge/render/jsx";
 import type { D1Failure } from "@y-core/forge/storage/db";
@@ -25,7 +25,7 @@ function logFailure(c: AppContext<AppEnv>, failure: D1Failure): void {
 async function failedBoard(c: AppContext<AppEnv>, topic: NoteTopic, failure: D1Failure): Promise<Response> {
   logFailure(c, failure);
   const board = <NotesBoard data={{ topic, notes: [], notice: { reason: "failed", kind: failure.kind } }} />;
-  return fragmentResponse(await renderToString(board), 503);
+  return createFragmentResponse(await renderToString(board), 503);
 }
 
 /** The D1 queries page: a topic's newest notes read through the key query and the row loader, or 503 naming how the read failed. */
@@ -44,7 +44,7 @@ export function createD1QueriesController() {
         notes: listed.ok ? listed.data : [],
         notice: listed.ok ? undefined : { reason: "failed", kind: listed.error.kind },
         writeHref,
-        csrfToken: await mintCsrf(c, writeHref),
+        csrfToken: await issueCsrfToken(c, writeHref),
         queries: { list: noteIdsByTopic(topic, NOTES_SHOWN).text, load: notesByIds("[]").text },
       };
     },
@@ -69,7 +69,7 @@ export function createD1QueriesWriteController() {
       const listed = await listNotes(db, note.topic);
       if (!listed.ok) return failedBoard(c, note.topic, listed.error);
       const board = <NotesBoard data={{ topic: note.topic, notes: listed.data, notice: added.ok ? undefined : { reason: "duplicate" } }} />;
-      return fragmentResponse(await renderToString(board), added.ok ? 200 : 409);
+      return createFragmentResponse(await renderToString(board), added.ok ? 200 : 409);
     },
   });
 }

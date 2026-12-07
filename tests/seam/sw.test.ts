@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { fakeAssetsFetcher } from "@y-core/forge/testing";
+import { createFakeAssetsFetcher } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../src/app/types";
 import { WIDGET_ORIGINS } from "../env";
@@ -10,7 +10,7 @@ import { normalisedCsp } from "./headers";
 
 const WORKER_SCRIPT = 'self.addEventListener("install", () => {});';
 
-const workerAssets = () => fakeAssetsFetcher({ "/sw.js": { body: WORKER_SCRIPT, type: "text/javascript" } });
+const workerAssets = () => createFakeAssetsFetcher({ "/sw.js": { body: WORKER_SCRIPT, type: "text/javascript" } });
 
 function envWith(assets: ReturnType<typeof workerAssets>): AppEnv {
   return { ...createMinimumEnv(), ASSETS: assets } as unknown as AppEnv;

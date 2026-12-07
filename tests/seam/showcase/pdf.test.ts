@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { createPdfImage, createPdfRenderer, describePdfLayout } from "@y-core/forge/render/pdf";
 import { auditPdf } from "@y-core/forge/render/pdf/audit";
-import { fakeAssetsFetcher } from "@y-core/forge/testing";
+import { createFakeAssetsFetcher } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { SHOWCASE_AGREEMENT } from "../../../src/showcase/model/agreement";
@@ -126,7 +126,7 @@ const chartBytes = new Uint8Array(readFileSync("src/showcase/assets/report-chart
 
 const BUILT_ASSETS = { "/assets/marks/report-mark.json": markJson, "/assets/img/report-chart.png": chartBytes };
 
-const REPORT_ENV = { ...MINIMUM_ENV, ASSETS: fakeAssetsFetcher(BUILT_ASSETS) } as unknown as AppEnv;
+const REPORT_ENV = { ...MINIMUM_ENV, ASSETS: createFakeAssetsFetcher(BUILT_ASSETS) } as unknown as AppEnv;
 
 const fetchReport = (env: AppEnv = REPORT_ENV) => app.request(REPORT_URL, {}, env);
 
@@ -172,7 +172,7 @@ describe("GET /showcase/pdf/report", () => {
 
   it("answers the HTML error page rather than a PDF when the asset build's mark is not artwork", async () => {
     const notArtwork = { ...BUILT_ASSETS, "/assets/marks/report-mark.json": JSON.stringify({ width: 40 }) };
-    const env = { ...MINIMUM_ENV, ASSETS: fakeAssetsFetcher(notArtwork) };
+    const env = { ...MINIMUM_ENV, ASSETS: createFakeAssetsFetcher(notArtwork) };
     const res = await fetchReport(env as unknown as AppEnv);
     expect([res.status, res.headers.get("content-type")]).toEqual([500, "text/html; charset=utf-8"]);
   });

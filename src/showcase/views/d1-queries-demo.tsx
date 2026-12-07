@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { CoreIcon } from "@assets";
-import { formSubmit, SWAP } from "@y-core/forge/render/htmx";
+import { createFormSubmitAttrs, SWAP } from "@y-core/forge/render/htmx";
 import type { FC } from "@y-core/forge/render/jsx";
 import { Alert, Button, Form, FormField, Link, Select, Textarea } from "@y-core/forge/ui/core";
 
@@ -67,7 +67,7 @@ export const D1QueriesDemo: FC<{ data: NotesPageData }> = ({ data }) => (
       method='post'
       csrfToken={data.csrfToken}
       class='max-w-lg space-y-4'
-      {...formSubmit({ post: data.writeHref, target: `#${SHOW_NOTES_BOARD_ID}`, swap: SWAP.outerHtml })}>
+      {...createFormSubmitAttrs({ post: data.writeHref, target: `#${SHOW_NOTES_BOARD_ID}`, swap: SWAP.outerHtml })}>
       <FormField>
         <FormField.Label name='topic'>{D1_QUERIES.form.topic}</FormField.Label>
         <Select name='topic' icon={CoreIcon} field={{ name: "topic" }} class='max-w-xs'>

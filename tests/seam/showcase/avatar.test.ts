@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { attrOf } from "@y-core/forge/testing";
+import { readAttribute } from "@y-core/forge/testing";
 
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
@@ -15,7 +15,7 @@ describe("avatar endpoint", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/svg+xml");
     expect(body.startsWith("<svg ")).toBe(true);
-    expect(attrOf(body, "aria-label")).toBe("Portrait");
+    expect(readAttribute(body, "aria-label")).toBe("Portrait");
   });
 
   it("sets no cache header, neither from the controller nor from this app's middleware", async () => {

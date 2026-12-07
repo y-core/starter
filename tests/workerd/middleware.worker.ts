@@ -1,8 +1,8 @@
 /** A fixture route carrying forge's form pipeline on the production app, under its chain's CSRF policy, so its coverage survives every profile. */
-import { mintCsrf } from "@y-core/forge/form";
+import { issueCsrfToken } from "@y-core/forge/form";
 import { createController, createMiddleware, get, post, route } from "@y-core/forge/router";
-import { originProtection, requireFormContentType } from "@y-core/forge/security";
-import { formText, v } from "@y-core/forge/validation";
+import { createOriginProtection, requireFormContentType } from "@y-core/forge/security";
+import { createFormText, v } from "@y-core/forge/validation";
 
 import { originPolicy, securityHeaders } from "../../src/app/config";
 import { defineAction } from "../../src/app/handlers";
@@ -17,10 +17,10 @@ fixtureApp.map(
   pipelineRouteMap,
   createController(pipelineRouteMap, {
     actions: {
-      token: async (context) => new Response(await mintCsrf(context, pipelineRouteMap.submit.href())),
+      token: async (context) => new Response(await issueCsrfToken(context, pipelineRouteMap.submit.href())),
       submit: {
-        middleware: createMiddleware(requireFormContentType(), originProtection<AppEnv>(originPolicy)),
-        handler: defineAction(pipelineRouteMap.submit, { schema: v.strictObject({ message: formText() }), handle: () => new Response("ok") }),
+        middleware: createMiddleware(requireFormContentType(), createOriginProtection<AppEnv>(originPolicy)),
+        handler: defineAction(pipelineRouteMap.submit, { schema: v.strictObject({ message: createFormText() }), handle: () => new Response("ok") }),
       },
     },
   }),

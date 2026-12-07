@@ -1,6 +1,6 @@
 import type { PdfAttachment } from "@y-core/forge/render/pdf";
 import { readPdfAttachments } from "@y-core/forge/render/pdf/attachments";
-import { err, ok, result } from "@y-core/forge/result";
+import { err, ok, captureResult } from "@y-core/forge/result";
 import type { Result } from "@y-core/forge/result";
 import { describeValidationIssue, v } from "@y-core/forge/validation";
 
@@ -65,7 +65,7 @@ export async function readAttachedInvoice(pdf: Uint8Array): Promise<Result<Attac
   if (!read.ok) return read;
   const file = read.data.find((candidate) => candidate.relationship === "Data" && candidate.mime === "application/json");
   if (file === undefined) return err(new Error("the PDF carries no JSON data attachment"));
-  const json = result((): unknown => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(file.bytes)));
+  const json = captureResult((): unknown => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(file.bytes)));
   if (!json.ok) return json;
   const parsed = v.safeParse(InvoiceSchema, json.data);
   if (!parsed.success) return err(new Error(`the attached data is not an invoice at ${describeValidationIssue(parsed.issues[0])}`));

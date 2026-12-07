@@ -15,25 +15,25 @@ import {
   COPY_TARGETS,
   CRITERION,
   CUSTOMISE_SCOPE,
-  dialQuery,
+  formatDialQuery,
   HEX_ATTR,
-  leverRows,
-  liveRatios,
+  listLeverRows,
+  listLiveRatios,
   matchPreset,
   PRESET_ACTION,
   PRESET_CUSTOM,
   PRESET_PARAM,
-  ratioKey,
+  deriveRatioKey,
   SCALE_ROW_ATTR,
   SCALE_ROWS,
   SCHEME_PRESETS,
   STEP_SEGMENTS,
-  scalePairs,
-  schemeCss,
+  listScalePairs,
+  formatSchemeCss,
 } from "@y-core/forge/ui/contracts/theme";
 import type { CopyTarget, Dial, DialValues, GeneratedTheme, LiveRatio, Mode, Scale, ScalePair } from "@y-core/forge/ui/contracts/theme";
 import { Slider } from "@y-core/forge/ui/controls";
-import { Button, cn, fieldId, Label, Select } from "@y-core/forge/ui/core";
+import { Button, cn, deriveFieldId, Label, Select } from "@y-core/forge/ui/core";
 import { Resumable } from "@y-core/forge/ui/server";
 
 import { SHOWCASE_PATHS } from "../model/paths";
@@ -52,7 +52,7 @@ const LeverCells: FC<{ dial: Dial; value: number; labelSpan?: string | undefined
 }) => (
   <>
     <div class={cn("flex items-baseline gap-2", labelSpan)}>
-      <Label for={fieldId(dial.field)}>
+      <Label for={deriveFieldId(dial.field)}>
         {dial.group === null ? null : <span class='sr-only'>{`${dial.group} `}</span>}
         {dial.short}
       </Label>
@@ -87,7 +87,7 @@ const PresetPicker: FC<{ dials: DialValues }> = ({ dials }) => {
   const current = matchPreset(dials);
   return (
     <div class='w-64 space-y-1.5'>
-      <Label for={fieldId(PRESET_PARAM)}>Theme preset</Label>
+      <Label for={deriveFieldId(PRESET_PARAM)}>Theme preset</Label>
       {/* Not a bound control: a signal here would be written from the repaint effect, which the reactive rule forbids. */}
       <Select data-on-change={PRESET_ACTION} data-preset-picker='' field={{ name: PRESET_PARAM }} icon={CoreIcon}>
         <Select.Option value={PRESET_CUSTOM} disabled {...(current === undefined ? { selected: true } : {})}>
@@ -122,7 +122,7 @@ const LeversSection: FC<{ dials: DialValues }> = ({ dials }) => (
         step and the dials apply one hue to all twelve.
       </p>
       <div class='space-y-3'>
-        {leverRows().map((row) => (
+        {listLeverRows().map((row) => (
           <LeverRow dials={row} values={dials} />
         ))}
       </div>
@@ -219,7 +219,7 @@ const ScalePreviewSection: FC<{ theme: GeneratedTheme }> = ({ theme }) => (
 /** One pair's row: its token and criterion, then a ratio cell per mode. */
 const WcagRow: FC<{ pair: ScalePair; ratios: ReadonlyMap<string, LiveRatio> }> = ({ pair, ratios }) => {
   const cell = (mode: Mode) => {
-    const key = ratioKey(pair.token, pair.background.token, mode);
+    const key = deriveRatioKey(pair.token, pair.background.token, mode);
     return (
       <td data-ratio={key} class='py-2 pe-4 text-foreground tabular-nums'>
         {ratios.get(key)?.text}
@@ -239,7 +239,7 @@ const WcagRow: FC<{ pair: ScalePair; ratios: ReadonlyMap<string, LiveRatio> }> =
 };
 
 const WcagSection: FC<{ theme: GeneratedTheme }> = ({ theme }) => {
-  const ratios = new Map(liveRatios(theme).map((entry) => [entry.key, entry]));
+  const ratios = new Map(listLiveRatios(theme).map((entry) => [entry.key, entry]));
   return (
     <Band id='wcag' title='WCAG, live'>
       <p class='text-sm text-muted-foreground'>
@@ -267,7 +267,7 @@ const WcagSection: FC<{ theme: GeneratedTheme }> = ({ theme }) => {
             </tr>
           </thead>
           <tbody>
-            {scalePairs().map((pair) => (
+            {listScalePairs().map((pair) => (
               <WcagRow pair={pair} ratios={ratios} />
             ))}
           </tbody>
@@ -293,7 +293,7 @@ const copyTarget = (id: string): CopyTarget => {
 };
 
 const OutputSection: FC<{ theme: GeneratedTheme; dials: DialValues }> = ({ theme, dials }) => {
-  const query = dialQuery(dials);
+  const query = formatDialQuery(dials);
   return (
     <Band id='output' title='Take it away'>
       <p class='text-sm text-muted-foreground'>
@@ -312,7 +312,7 @@ const OutputSection: FC<{ theme: GeneratedTheme; dials: DialValues }> = ({ theme
           <CopyButton target={copyTarget("css")} />
         </div>
         <pre data-scheme-output class='max-h-96 overflow-auto rounded-lg border border-border bg-muted p-4 text-xs text-foreground'>
-          <code>{schemeCss(theme, dials)}</code>
+          <code>{formatSchemeCss(theme, dials)}</code>
         </pre>
       </Resumable>
     </Band>

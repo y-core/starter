@@ -1,7 +1,7 @@
 import { assets } from "@assets";
 import { applyAssets, createApp, createContributionSlots, createErrorPage, createHealthChecks } from "@y-core/forge/app";
 import type { MiddlewareContribution } from "@y-core/forge/app";
-import { consoleChannel, kvLogChannel } from "@y-core/forge/logging";
+import { createConsoleChannel, createKvLogChannel } from "@y-core/forge/logging";
 import { mergeSecurityHeaders } from "@y-core/forge/security";
 import type { SecurityHeadersOptions } from "@y-core/forge/security";
 import { createPrimaryNav } from "@y-core/forge/ui/chrome";
@@ -34,7 +34,8 @@ import { registerRoutes } from "./router";
 import { routes } from "./routes";
 import { createShowcaseMiddleware, registerShowcase, showcaseCsrf, showcaseNav } from "./showcase/mod"; /* feature:showcase */
 
-const productionChannels: AppLogChannels = (env) => (env.LOGS_KV ? [consoleChannel(), kvLogChannel(env.LOGS_KV)] : [consoleChannel()]);
+const productionChannels: AppLogChannels = (env) =>
+  env.LOGS_KV ? [createConsoleChannel(), createKvLogChannel(env.LOGS_KV)] : [createConsoleChannel()];
 
 /** Builds the Forge app against the given CSP, widened by whatever `#app/relax` resolves to, logging to `logChannels`. */
 export function createWorker(security: SecurityHeadersOptions, logChannels: AppLogChannels = productionChannels) {
@@ -50,7 +51,7 @@ export function createWorker(security: SecurityHeadersOptions, logChannels: AppL
   ]);
   const health = createHealthChecks<AppEnv>([
     {
-      // A weak CSRF_SECRET passes the config schema but fails the ring import, so only resolving the ring proves forms can post.
+      // Resolving the `APP_KEY` ring proves both slots are set, distinct and importable, which every form post needs.
       csrf: async (c) => {
         await resolveCsrfRing(c.env);
         return true;

@@ -2,7 +2,7 @@ import type { AppContext } from "@y-core/forge/context";
 import type { KeyRing } from "@y-core/forge/crypto/keyring";
 import { ok } from "@y-core/forge/result";
 import type { Result } from "@y-core/forge/result";
-import { createObjectStore, createSignedObjectUrl, r2Backend } from "@y-core/forge/storage/r2";
+import { createObjectStore, createSignedObjectUrl, createR2Backend } from "@y-core/forge/storage/r2";
 import type { ObjectStore } from "@y-core/forge/storage/r2";
 
 import type { AppEnv } from "../../app/types";
@@ -12,7 +12,7 @@ const OBJECT_KEY = "r2-object.txt";
 const LINK_SECONDS = 15 * 60;
 
 function showcaseStore(c: AppContext<AppEnv>): ObjectStore {
-  return createObjectStore(r2Backend(c.env.SHOWCASE_BUCKET), { prefix: "showcase" });
+  return createObjectStore(createR2Backend(c.env.SHOWCASE_BUCKET), { prefix: "showcase" });
 }
 
 /** Writes the R2 objects page's text object under its fixed, server-chosen key. */

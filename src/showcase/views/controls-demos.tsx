@@ -18,7 +18,7 @@ import {
   Toggle,
   ToggleGroup,
 } from "@y-core/forge/ui/controls";
-import { fieldId, Label } from "@y-core/forge/ui/core";
+import { deriveFieldId, Label } from "@y-core/forge/ui/core";
 import { Resumable } from "@y-core/forge/ui/server";
 
 import { CONTROLS_DEMO_SCOPE, CONTROLS_DEMO_STATE, controlsReadout } from "../model/controls-demo-contract";
@@ -42,7 +42,7 @@ const BoundRow: FC<BoundRowProps> = ({ field, label, value, children }) => (
   <div class='w-full max-w-xs space-y-2'>
     {/* The empty `<span>` is not dead markup: it holds the readout's column where a control labels itself. */}
     <div class='flex items-baseline justify-between gap-3'>
-      {label === undefined ? <span /> : <Label for={fieldId(field)}>{label}</Label>}
+      {label === undefined ? <span /> : <Label for={deriveFieldId(field)}>{label}</Label>}
       <Readout field={field} value={value} />
     </div>
     {children}
@@ -186,7 +186,7 @@ const ControlsNumberFieldSection: FC = () => (
     <BoundRow field='count' label='Copies' value={CONTROLS_DEMO_STATE.count}>
       <NumberField>
         <NumberField.Decrement />
-        <NumberField.Input bind='count' id={fieldId("count")} name='count' value={CONTROLS_DEMO_STATE.count} min={0} max={9} />
+        <NumberField.Input bind='count' id={deriveFieldId("count")} name='count' value={CONTROLS_DEMO_STATE.count} min={0} max={9} />
         <NumberField.Increment />
       </NumberField>
     </BoundRow>

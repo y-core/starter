@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { createApp } from "@y-core/forge/app";
-import { fakeAuthD1, mapHandler, mintTestCsrfToken } from "@y-core/forge/testing";
+import { createFakeAuthD1, mapHandler, issueTestCsrfToken } from "@y-core/forge/testing";
 
 import { configStore, securityHeaders } from "../../../src/app/config";
 import { RATELIMITS } from "../../../src/app/env.schema";
@@ -14,7 +14,7 @@ import { authGuardedRoutes } from "../../../src/auth/router";
 import { createConsoleNotifier } from "../../../src/auth/services/auth.notify";
 import { createRateLimitMiddleware } from "../../../src/rate-limit/mod";
 import { createWorker } from "../../../src/worker";
-import { CSRF_SECRET } from "../../env";
+import { APP_KEY } from "../../env";
 import { app, quietChannels } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 import { anonymousSession } from "./session";
@@ -52,7 +52,7 @@ function recordingLimiter(success = true) {
 }
 
 function consoleEnv(limiter: { limit: (options: { key: string }) => Promise<{ success: boolean }> }): AppEnv {
-  return { ...createMinimumEnv(), DB: fakeAuthD1([]), RATE_LIMITER: limiter } as unknown as AppEnv;
+  return { ...createMinimumEnv(), DB: createFakeAuthD1([]), RATE_LIMITER: limiter } as unknown as AppEnv;
 }
 
 function visit(path: string, env: AppEnv, headers: Record<string, string> = {}): Promise<Response> {
@@ -152,7 +152,7 @@ describe("the account passkey ceremony's rate limit", () => {
     const limiter = recordingLimiter();
     const env = consoleEnv(limiter.binding);
     const { cookie, id } = await anonymousSession(env, "visitor@example.com");
-    const token = await mintTestCsrfToken(CSRF_SECRET, PASSKEY_BEGIN_PATH, { subject: id });
+    const token = await issueTestCsrfToken(APP_KEY, PASSKEY_BEGIN_PATH, { subject: id });
     await app.request(
       PASSKEY_BEGIN_PATH,
       {
@@ -177,7 +177,7 @@ describe("the account passkey ceremony's rate limit", () => {
 describe("the chain's order on an account mutation", () => {
   async function revokeOthers(env: AppEnv, headers: Record<string, string>): Promise<Response> {
     const { cookie, id } = await anonymousSession(env, "visitor@example.com");
-    const token = await mintTestCsrfToken(CSRF_SECRET, "/account/sessions/revoke", { subject: id });
+    const token = await issueTestCsrfToken(APP_KEY, "/account/sessions/revoke", { subject: id });
     return app.request(REVOKE_OTHERS_PATH, { method: "POST", headers: { ...SAME_ORIGIN_POST, cookie, "X-CSRF-Token": token, ...headers } }, env);
   }
 

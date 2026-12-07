@@ -2,7 +2,7 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 
 import { CoreIcon } from "@assets";
-import { dependentSelect, inlineValidation, liveSearch, paginatedTableLink } from "@y-core/forge/render/htmx";
+import { createDependentSelectAttrs, inlineValidation, createLiveSearchAttrs, createPaginatedTableLinkAttrs } from "@y-core/forge/render/htmx";
 import type { FC } from "@y-core/forge/render/jsx";
 import { APPEARANCES, TONES } from "@y-core/forge/ui/contracts";
 import { Button, FormField, Input, Select } from "@y-core/forge/ui/core";
@@ -77,7 +77,7 @@ export const SearchFragment: FC<{ data: SearchData }> = ({ data }) => (
 
 /** Paginated table fragment with next/prev links. @public */
 export const PaginateFragment: FC<{ data: PaginateData }> = ({ data }) => {
-  const paginateAttrs = (p: number) => paginatedTableLink({ get: SHOWCASE_PATHS.api.paginate, target: `#${SHOW_PAGINATE_ID}`, page: p });
+  const paginateAttrs = (p: number) => createPaginatedTableLinkAttrs({ get: SHOWCASE_PATHS.api.paginate, target: `#${SHOW_PAGINATE_ID}`, page: p });
 
   return (
     <div id={SHOW_PAGINATE_ID}>
@@ -213,13 +213,13 @@ export const SearchSection: FC = () => (
           placeholder='Search components…'
           maxlength={SEARCH_TERM_MAX}
           field={{ name: "q" }}
-          {...liveSearch({ get: SHOWCASE_PATHS.api.search, target: `#${SHOW_SEARCH_ID}` })}
+          {...createLiveSearchAttrs({ get: SHOWCASE_PATHS.api.search, target: `#${SHOW_SEARCH_ID}` })}
         />
       </FormField>
       <SearchFragment data={showcaseSearch("")} />
     </div>
     <CatalogNote>
-      Uses <code>liveSearch()</code> with 300 ms debounce.
+      Uses <code>createLiveSearchAttrs()</code> with 300 ms debounce.
     </CatalogNote>
   </CatalogPanel>
 );
@@ -231,7 +231,7 @@ export const PaginateSection: FC = () => (
       <PaginateFragment data={showcaseTablePage(1)} />
     </div>
     <CatalogNote>
-      Uses <code>paginatedTableLink()</code> helper on each page button.
+      Uses <code>createPaginatedTableLinkAttrs()</code> helper on each page button.
     </CatalogNote>
   </CatalogPanel>
 );
@@ -246,7 +246,7 @@ export const DependentSection: FC = () => (
           id='dependent-category'
           name='category'
           icon={CoreIcon}
-          {...dependentSelect({ get: SHOWCASE_PATHS.api.dependent, target: `#${SHOW_DEPENDENT_ID}` })}>
+          {...createDependentSelectAttrs({ get: SHOWCASE_PATHS.api.dependent, target: `#${SHOW_DEPENDENT_ID}` })}>
           <Select.Option value='fruit'>Fruit</Select.Option>
           <Select.Option value='vegetable'>Vegetable</Select.Option>
           <Select.Option value='grain'>Grain</Select.Option>
@@ -257,7 +257,7 @@ export const DependentSection: FC = () => (
       </div>
     </div>
     <CatalogNote>
-      Uses <code>dependentSelect()</code> helper.
+      Uses <code>createDependentSelectAttrs()</code> helper.
     </CatalogNote>
   </CatalogPanel>
 );

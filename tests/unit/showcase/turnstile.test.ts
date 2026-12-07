@@ -12,7 +12,7 @@ const UNSET = {
   load: "eager",
   challenge: "render",
   appearance: "always",
-  action: "",
+  action: "playground",
   cData: "",
   language: "auto",
   tabindex: null,
@@ -43,6 +43,10 @@ describe("loadTurnstileOptions", () => {
 
   it("falls back to the default for a value no control could produce", () => {
     expect(loadTurnstileOptions(params("key=hostile&size=huge&load=later&challenge=maybe&appearance=never&language=xx"))).toEqual(UNSET);
+  });
+
+  it("keeps an action the panel cleared, rather than restoring the verify route's", () => {
+    expect(loadTurnstileOptions(params("action=")).action).toBe("");
   });
 
   it("drops an action outside Cloudflare's charset rather than forwarding it", () => {

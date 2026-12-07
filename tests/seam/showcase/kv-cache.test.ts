@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { attrsOf, elementOf, fakeKV, innerOf } from "@y-core/forge/testing";
+import { readAttributes, findElement, createFakeKV, readInnerMarkup } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { app } from "../app";
@@ -19,8 +19,8 @@ describe("GET /showcase/platform/kv", () => {
     const res = await app.request(PAGE_URL, {}, envWith({}));
 
     expect(res.status).toBe(200);
-    const main = elementOf(await res.text(), "main");
-    expect([attrsOf(main, 'data-slot="alert"'), innerOf(elementOf(main, "div", 'data-slot="alert-title"'))]).toEqual([
+    const main = findElement(await res.text(), "main");
+    expect([readAttributes(main, 'data-slot="alert"'), readInnerMarkup(findElement(main, "div", 'data-slot="alert-title"'))]).toEqual([
       { "data-slot": "alert", "data-tone": "info", "data-appearance": "soft" },
       "SHOWCASE_KV is not bound",
     ]);
@@ -28,12 +28,12 @@ describe("GET /showcase/platform/kv", () => {
   });
 
   it("answers a miss on the first request and a hit on the next, over one namespace", async () => {
-    const env = envWith({ SHOWCASE_KV: fakeKV() });
+    const env = envWith({ SHOWCASE_KV: createFakeKV() });
 
     const first = await app.request(PAGE_URL, {}, env);
     expect(first.status).toBe(200);
-    expect(outcomeOf(elementOf(await first.text(), "main"))).toBe("Miss");
+    expect(outcomeOf(findElement(await first.text(), "main"))).toBe("Miss");
     const second = await app.request(PAGE_URL, {}, env);
-    expect(outcomeOf(elementOf(await second.text(), "main"))).toBe("Hit");
+    expect(outcomeOf(findElement(await second.text(), "main"))).toBe("Hit");
   });
 });

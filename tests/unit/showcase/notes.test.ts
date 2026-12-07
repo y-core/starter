@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { createD1Client, D1Failure } from "@y-core/forge/storage/db";
-import { fakeD1 } from "@y-core/forge/testing";
+import { createFakeD1 } from "@y-core/forge/testing";
 import { v } from "@y-core/forge/validation";
 
 import { NOTES_KEPT, NOTES_SHOWN, NoteFormSchema, NotesQuerySchema } from "../../../src/showcase/model/notes";
@@ -25,7 +25,7 @@ describe("noteIdsByTopic and notesByIds", () => {
 
 describe("listNotes", () => {
   it("reads the ids, then every row in one statement, keeping the ids' order and skipping a row that is gone", async () => {
-    const db = fakeD1((sql) => {
+    const db = createFakeD1((sql) => {
       if (sql.startsWith("SELECT id FROM")) return [{ id: "c" }, { id: "b" }, { id: "a" }];
       return [ROW("a", "First"), ROW("c", "Third")];
     });
@@ -43,14 +43,14 @@ describe("listNotes", () => {
   });
 
   it("issues only the key query when the topic holds no note", async () => {
-    const db = fakeD1();
+    const db = createFakeD1();
 
     expect(await listNotes(createD1Client(db), "praise")).toEqual({ ok: true, data: [] });
     expect(db.calls).toHaveLength(1);
   });
 
   it("answers the classified failure of the row loader's statement", async () => {
-    const db = fakeD1((sql) => (sql.startsWith("SELECT id FROM") ? [{ id: "a" }] : []), {
+    const db = createFakeD1((sql) => (sql.startsWith("SELECT id FROM") ? [{ id: "a" }] : []), {
       failOn: (sql) => (sql.includes("json_each") ? new Error("D1_ERROR: D1 DB is overloaded. Too many requests queued.") : null),
     });
 
@@ -65,7 +65,7 @@ describe("addNote", () => {
   const note = { topic: "idea", body: "A note" } as const;
 
   it("sends the prune, the insert under the new id and the guard as one batch, and answers the filed note", async () => {
-    const db = fakeD1(undefined, { rowsWritten: (sql) => (sql.startsWith("INSERT") ? 1 : 0) });
+    const db = createFakeD1(undefined, { rowsWritten: (sql) => (sql.startsWith("INSERT") ? 1 : 0) });
 
     const added = await addNote(createD1Client(db), note, { newId: () => "0193-id", now: () => 42 });
 
@@ -83,13 +83,15 @@ describe("addNote", () => {
   });
 
   it("refuses a note whose insert wrote no row as a duplicate", async () => {
-    const db = fakeD1();
+    const db = createFakeD1();
 
     expect(await addNote(createD1Client(db), note)).toEqual({ ok: false, error: "duplicate" });
   });
 
   it("answers any other failure as the classified D1Failure", async () => {
-    const db = fakeD1(undefined, { failOn: (sql) => (sql.startsWith("INSERT") ? new Error("D1_ERROR: no such table: showcase_notes") : null) });
+    const db = createFakeD1(undefined, {
+      failOn: (sql) => (sql.startsWith("INSERT") ? new Error("D1_ERROR: no such table: showcase_notes") : null),
+    });
 
     const added = await addNote(createD1Client(db), note);
 

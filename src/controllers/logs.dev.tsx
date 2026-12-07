@@ -2,7 +2,7 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { CoreIcon } from "@assets";
 import type { Forge } from "@y-core/forge/app";
-import { kvLogChannel } from "@y-core/forge/logging";
+import { createKvLogChannel } from "@y-core/forge/logging";
 import { loadLogViewer } from "@y-core/forge/logging/viewer";
 import { createController } from "@y-core/forge/router";
 
@@ -14,7 +14,7 @@ import { logsRoutes } from "../routes";
 /** The log viewer, whose loader returns a rendered `Response` for every path, so the view passes it straight through. */
 export const logsController = definePage(logsRoutes.logs, {
   loader: (c, _config) =>
-    loadLogViewer(c, { channel: (cc) => kvLogChannel(cc.env.LOGS_KV), access: () => true, icon: CoreIcon, basePath: logsRoutes.logs.href() }),
+    loadLogViewer(c, { channel: (cc) => createKvLogChannel(cc.env.LOGS_KV), access: () => true, icon: CoreIcon, basePath: logsRoutes.logs.href() }),
   view: (_c, _cfg, state) => state.data,
 });
 

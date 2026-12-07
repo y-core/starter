@@ -4,6 +4,7 @@
 import { CoreIcon } from "@assets";
 import { Button, Card, Form, FormField, Input, Spinner, Textarea, Turnstile } from "@y-core/forge/ui/core";
 
+import { CONTACT_TURNSTILE_ACTION } from "../model/schema";
 import type { ContactContent } from "../model/types";
 
 /** What the contact section renders against: its copy, and the per-request token and widget key. @public */
@@ -103,7 +104,7 @@ export function ContactSection({ content, csrfToken, turnstileSiteKey, submitHre
                       carrying no `cf-turnstile` class, because `mountTurnstile()` owns the render. */}
                 {/* `load='focus'`: the contact form sits at the foot of a long page, so an eager
                       challenge would run for every visitor who never reaches it. */}
-                {turnstileSiteKey && <Turnstile siteKey={turnstileSiteKey} size='normal' load='focus' />}
+                {turnstileSiteKey && <Turnstile siteKey={turnstileSiteKey} action={CONTACT_TURNSTILE_ACTION} size='normal' load='focus' />}
               </div>
             </Form>
             <div data-ref='contact-result' id='contact-result' class='mt-4'></div>

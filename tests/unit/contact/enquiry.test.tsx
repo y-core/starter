@@ -2,7 +2,7 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { describe, expect, it } from "bun:test";
 
-import { rawHtml } from "@y-core/forge/html";
+import { markSafeHtml } from "@y-core/forge/html";
 import { renderToString } from "@y-core/forge/render/jsx";
 
 import { composeEnquiry } from "../../../src/contact/services/enquiry";
@@ -51,7 +51,7 @@ describe("EnquiryEmail", () => {
 
 describe("composeEnquiry", () => {
   it("composes the message around the rendered body, naming the enquirer and replying to them", () => {
-    expect(composeEnquiry(VALID_SUBMISSION, rawHtml("<p>body</p>"))).toEqual({
+    expect(composeEnquiry(VALID_SUBMISSION, markSafeHtml("<p>body</p>"))).toEqual({
       subject: "Enquiry from Jane Example",
       html: "<p>body</p>",
       replyTo: { email: "jane@example.com", name: "Jane Example" },

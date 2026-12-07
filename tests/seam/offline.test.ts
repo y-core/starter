@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { attrOf, elementOf, innerOf, tagOf } from "@y-core/forge/testing";
+import { readAttribute, findElement, readInnerMarkup, findTag } from "@y-core/forge/testing";
 
 import { app } from "./app";
 import { createMinimumEnv } from "./bindings";
@@ -12,19 +12,19 @@ describe("GET /offline", () => {
     const res = await app.request("/offline", {}, MINIMUM_ENV);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
-    expect(innerOf(elementOf(await res.text(), "h1"))).toBe("You are offline");
+    expect(readInnerMarkup(findElement(await res.text(), "h1"))).toBe("You are offline");
   });
 
   it("links its Return home button to /", async () => {
     const res = await app.request("/offline", {}, MINIMUM_ENV);
-    const link = elementOf(await res.text(), "a", 'data-slot="button"');
-    expect(attrOf(link, "href")).toBe("/");
-    expect(innerOf(link)).toBe("Return home");
+    const link = findElement(await res.text(), "a", 'data-slot="button"');
+    expect(readAttribute(link, "href")).toBe("/");
+    expect(readInnerMarkup(link)).toBe("Return home");
   });
 
   it("asks crawlers not to index it", async () => {
     const res = await app.request("/offline", {}, MINIMUM_ENV);
-    expect(tagOf(await res.text(), 'name="robots"')).toBe('<meta name="robots" content="noindex">');
+    expect(findTag(await res.text(), 'name="robots"')).toBe('<meta name="robots" content="noindex">');
   });
 
   it("forbids HTTP caches from storing it", async () => {
@@ -32,10 +32,10 @@ describe("GET /offline", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("carries no Vary header at all, so never the Vary: * the Cache API refuses to store", async () => {
+  it("varies only on the htmx headers its page reads, so never the Vary: * the Cache API refuses to store", async () => {
     const res = await app.request("/offline", {}, MINIMUM_ENV);
     expect(res.status).toBe(200);
-    expect(res.headers.get("vary")).toBeNull();
+    expect(res.headers.get("vary")).toBe("hx-request, hx-request-type");
   });
 });
 

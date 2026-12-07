@@ -1,11 +1,11 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { renderShell } from "@y-core/forge/app";
-import { mintCsrf } from "@y-core/forge/form";
+import { issueCsrfToken } from "@y-core/forge/form";
 import { createRedirectResponse } from "@y-core/forge/http";
 import { requestLog, serializeError } from "@y-core/forge/logging";
 import { createMiddleware } from "@y-core/forge/router";
-import { signedObjectKey, signedObjectLink, validateR2Binding } from "@y-core/forge/storage/r2";
+import { signedObjectKey, createSignedObjectGuard, validateR2Binding } from "@y-core/forge/storage/r2";
 import { v } from "@y-core/forge/validation";
 
 import { defineAction, definePage } from "../../app/handlers";
@@ -25,7 +25,7 @@ export function createR2ObjectsController() {
         const linkBase = new URL(showcaseRouteMap.r2ObjectsDownload.href(), config.site.url.origin).toString();
         const reading = await readObjectWithLink(c, { ring: await resolveObjectLinkRing(c), linkBase });
         if (!reading.ok) throw new Error(`showcase R2 object cannot be read: ${reading.error.message}`);
-        return { reading: reading.data, csrfToken: await mintCsrf(c, showcaseRouteMap.r2ObjectsWrite.href()) };
+        return { reading: reading.data, csrfToken: await issueCsrfToken(c, showcaseRouteMap.r2ObjectsWrite.href()) };
       },
       view: (c, _config, state) =>
         renderShell(c, <R2ObjectsDemo reading={state.data.reading} csrfToken={state.data.csrfToken} />, {
@@ -55,7 +55,7 @@ export function createR2ObjectWriteController() {
 /** The download route, behind the `SHOWCASE_BUCKET` check then the link's signature, serving the object it names as an attachment. */
 export function createR2ObjectDownloadController() {
   return {
-    middleware: createMiddleware(validateR2Binding("SHOWCASE_BUCKET"), signedObjectLink<AppEnv>({ ring: objectLinkRing })),
+    middleware: createMiddleware(validateR2Binding("SHOWCASE_BUCKET"), createSignedObjectGuard<AppEnv>({ ring: objectLinkRing })),
     handler: definePage(showcaseRouteMap.r2ObjectsDownload, {
       cache: "no-store",
       view: async (c) => {

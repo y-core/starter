@@ -1,7 +1,7 @@
-import { rawHtml } from "@y-core/forge/html";
+import { markSafeHtml } from "@y-core/forge/html";
 import type { SafeHtml } from "@y-core/forge/html";
 import {
-  codeBlockText,
+  readCodeBlockText,
   createUrlPolicy,
   listTasks,
   MARKDOWN_ELEMENTS,
@@ -15,7 +15,7 @@ import {
 } from "@y-core/forge/render/markdown";
 import type { ElementRule, HtmlSchema, MarkdownNodeHandlers } from "@y-core/forge/render/markdown";
 import type { Result } from "@y-core/forge/result";
-import { formMultilineText, v } from "@y-core/forge/validation";
+import { createFormMultilineText, v } from "@y-core/forge/validation";
 
 import { resolveWikiPage, SHOWCASE_SYNTAX } from "./markdown-syntax";
 import type { ShowcaseTaskList, WikiPages } from "./types";
@@ -51,7 +51,7 @@ function createHandlers(pages: WikiPages): MarkdownNodeHandlers {
       enter: (node, context) => {
         if (node.type !== "code") return;
         const { writer } = context;
-        const text = codeBlockText(context.document.source, context.unit.start, node.segments);
+        const text = readCodeBlockText(context.document.source, context.unit.start, node.segments);
         const svg = node.lang === "svg" ? sanitizeSvg(text) : null;
         if (svg?.ok) {
           writeSvg(svg.data, writer);
@@ -102,7 +102,7 @@ const RENDER_OPTIONS = { schema: SCHEMA, links: { rel: "nofollow noopener" }, he
 
 /** Renders a showcase markdown source through the page's allowlist, resolving wiki links against `pages`. @public */
 export function renderShowcaseMarkdown(source: string, pages: WikiPages): SafeHtml {
-  return rawHtml(renderMarkdownHtml(parseMarkdown(source, SHOWCASE_SYNTAX), { ...RENDER_OPTIONS, handlers: createHandlers(pages) }));
+  return markSafeHtml(renderMarkdownHtml(parseMarkdown(source, SHOWCASE_SYNTAX), { ...RENDER_OPTIONS, handlers: createHandlers(pages) }));
 }
 
 /** Renders a showcase markdown source as the CodeMirror viewport's `html` rendering, each top-level block anchored to its source line. @public */
@@ -116,7 +116,7 @@ export function renderShowcaseTasks(source: string, pages: WikiPages): ShowcaseT
   const tasks = listTasks(document);
   return {
     source,
-    rendering: rawHtml(renderMarkdownHtml(document, { ...RENDER_OPTIONS, handlers: createHandlers(pages), tasks: { name: TASK_FIELD } })),
+    rendering: markSafeHtml(renderMarkdownHtml(document, { ...RENDER_OPTIONS, handlers: createHandlers(pages), tasks: { name: TASK_FIELD } })),
     done: tasks.filter((task) => task.checked).length,
     total: tasks.length,
   };
@@ -131,7 +131,7 @@ export function tickShowcaseTasks(source: string, ticked: readonly number[]): Re
 export const MARKDOWN_SOURCE_MAX_LENGTH = 10_000;
 
 /** The preview action's form body. @public */
-export const MarkdownPreviewSchema = v.strictObject({ source: v.pipe(formMultilineText(), v.maxLength(MARKDOWN_SOURCE_MAX_LENGTH)) });
+export const MarkdownPreviewSchema = v.strictObject({ source: v.pipe(createFormMultilineText(), v.maxLength(MARKDOWN_SOURCE_MAX_LENGTH)) });
 
 /** The form field each task box posts its line under. @public */
 export const TASK_FIELD = "task";

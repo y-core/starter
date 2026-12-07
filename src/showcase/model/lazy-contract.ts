@@ -19,7 +19,7 @@ export const LAZY_RETRY_REF = "lazy-retry-demo";
 /** The `data-ref` of the line the retry anchor's attempt counter writes to. @internal */
 export const LAZY_RETRY_STATUS_REF = "lazy-retry-status";
 
-// One below `lazy()`'s own `LAZY_MAX_ATTEMPTS`: the demo must fail every attempt but the last, so a
+// One below `registerLazyImport()`'s own `LAZY_MAX_ATTEMPTS`: the demo must fail every attempt but the last, so a
 // larger number here would exhaust the budget and the panel would never load.
 /** How many of the retry anchor's loads reject before one resolves. @internal */
 export const LAZY_RETRY_FAILURES = 2;

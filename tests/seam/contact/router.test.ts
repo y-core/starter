@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { jsx } from "@y-core/forge/render/jsx/jsx-runtime";
-import { attrOf, attrsOf, elementOf, elementsOf, innerOf, mintTestCsrfToken, render } from "@y-core/forge/testing";
+import { readAttribute, readAttributes, findElement, findElements, readInnerMarkup, issueTestCsrfToken, render } from "@y-core/forge/testing";
 import { Button } from "@y-core/forge/ui/core";
 
 import type { AppEnv } from "../../../src/app/types";
-import { CSRF_SECRET } from "../../env";
+import { APP_KEY } from "../../env";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 
@@ -31,7 +31,7 @@ beforeAll(() => {
   savedFetch = globalThis.fetch;
   globalThis.fetch = async (url, ...args) => {
     if (url.toString() === EMAIL_API_URL) return new Response(null, { status: 202 });
-    if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost" }));
+    if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
     return savedFetch(url, ...args);
   };
 });
@@ -46,7 +46,7 @@ async function homeHtml(): Promise<string> {
 
 /** Every `<a>` in `html`, whole, with its attributes and label. */
 function anchors(html: string): { markup: string; attrs: Record<string, string>; label: string }[] {
-  return elementsOf(html, "a").map((markup) => ({ markup, attrs: attrsOf(markup), label: innerOf(markup) }));
+  return findElements(html, "a").map((markup) => ({ markup, attrs: readAttributes(markup), label: readInnerMarkup(markup) }));
 }
 
 function submit(token: string): Promise<Response> {
@@ -76,9 +76,13 @@ function submit(token: string): Promise<Response> {
 describe("the contact section on GET /", () => {
   it("includes the contact form with hx-post and result target", async () => {
     const text = await homeHtml();
-    expect(attrOf(text, "hx-post", 'data-ref="contact-form"')).toBe("/api/contact");
-    expect(attrOf(text, "hx-target", 'data-ref="contact-form"')).toBe("#contact-result");
-    expect(attrsOf(text, 'id="contact-result"')).toEqual({ "data-ref": "contact-result", id: "contact-result" });
+    expect(readAttribute(text, "hx-post", 'data-ref="contact-form"')).toBe("/api/contact");
+    expect(readAttribute(text, "hx-target", 'data-ref="contact-form"')).toBe("#contact-result");
+    expect(readAttributes(text, 'id="contact-result"')).toEqual({ "data-ref": "contact-result", id: "contact-result" });
+  });
+
+  it("renders the Turnstile widget under the action the submit route requires", async () => {
+    expect(readAttribute(await homeHtml(), "data-action", 'data-ref="turnstile"')).toBe("contact");
   });
 });
 
@@ -90,7 +94,7 @@ describe("the contact slice's links", () => {
   });
 
   it("gives the footer nav exactly one link, Contact to /#contact", async () => {
-    const footer = elementOf(await homeHtml(), "nav", 'aria-label="Footer"');
+    const footer = findElement(await homeHtml(), "nav", 'aria-label="Footer"');
 
     expect(anchors(footer).map((link) => ({ href: link.attrs.href, label: link.label }))).toEqual([{ href: "/#contact", label: "Contact" }]);
   });
@@ -108,7 +112,7 @@ describe("the contact slice's links", () => {
         children: jsx("a", { href: "#contact", children: "Get in touch" }),
       }),
     );
-    const hero = elementOf(await homeHtml(), "section", 'id="home"');
+    const hero = findElement(await homeHtml(), "section", 'id="home"');
 
     expect(anchors(hero).map((link) => link.markup)).toEqual([primary, outline]);
   });
@@ -125,7 +129,7 @@ describe("the contact form's CSRF token, minted on GET / and verified on POST /a
   });
 
   it("refuses a token minted for another path in the form's result panel", async () => {
-    const res = await submit(await mintTestCsrfToken(CSRF_SECRET, "/auth/signin"));
+    const res = await submit(await issueTestCsrfToken(APP_KEY, "/auth/signin"));
 
     expect([res.status, res.headers.get("hx-retarget")]).toEqual([403, "#contact-result"]);
     expect(await res.text()).toBe(
@@ -147,7 +151,7 @@ describe("a wrong method on POST /api/contact", () => {
             Origin: SITE_ORIGIN,
             "CF-Connecting-IP": "203.0.113.9",
             "Content-Type": "application/json",
-            "X-CSRF-Token": await mintTestCsrfToken(CSRF_SECRET, "/api/contact"),
+            "X-CSRF-Token": await issueTestCsrfToken(APP_KEY, "/api/contact"),
           },
           body: "{}",
         },

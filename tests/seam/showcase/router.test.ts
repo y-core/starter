@@ -1,8 +1,8 @@
 /** The showcase slice as mounted on this app: its reachability, this app's headers on it, and its nav entry. */
 import { describe, expect, it } from "bun:test";
 
-import { createHref, routePaths } from "@y-core/forge/router";
-import { attrOf, elementOf, innerOf, tagOf } from "@y-core/forge/testing";
+import { createHref, listRoutePaths } from "@y-core/forge/router";
+import { readAttribute, findElement, readInnerMarkup, findTag } from "@y-core/forge/testing";
 
 import { showcaseRouteMap } from "../../../src/showcase/routes";
 import { app } from "../app";
@@ -12,14 +12,14 @@ const MINIMUM_ENV = createMinimumEnv();
 
 describe("the showcase mount", () => {
   it("routes every GET path the slice declares, so one declared and never mounted fails here", async () => {
-    for (const path of routePaths(showcaseRouteMap, { method: "GET" }).map((pattern) => createHref(pattern))) {
+    for (const path of listRoutePaths(showcaseRouteMap, { method: "GET" }).map((pattern) => createHref(pattern))) {
       const { status } = await app.request(path, {}, MINIMUM_ENV);
       expect([path, status === 404]).toEqual([path, false]);
     }
   });
 
   it("routes every POST path the slice declares", async () => {
-    for (const path of routePaths(showcaseRouteMap, { method: "POST" }).map((pattern) => createHref(pattern))) {
+    for (const path of listRoutePaths(showcaseRouteMap, { method: "POST" }).map((pattern) => createHref(pattern))) {
       const { status } = await app.request(path, { method: "POST" }, MINIMUM_ENV);
       expect([path, status === 404]).toEqual([path, false]);
     }
@@ -60,13 +60,13 @@ function withoutDisclosures(nav: string): string {
 }
 
 function barLabels(html: string): string[] {
-  const nav = withoutDisclosures(elementOf(html, "nav", 'aria-label="Primary"'));
+  const nav = withoutDisclosures(findElement(html, "nav", 'aria-label="Primary"'));
   return [...nav.matchAll(/data-slot="(?:menu-trigger|navbar-link)"[^>]*>\s*(?:<span>)?([^<]*)/g)].map(([, label = ""]) => label);
 }
 
 /** The `<div>` whose open tag carries `selector`, through its matching close rather than the first nested one. */
 function divOf(html: string, selector: string): string {
-  const start = html.indexOf(tagOf(html, selector));
+  const start = html.indexOf(findTag(html, selector));
   const tags = /<div[\s>]|<\/div>/g;
   tags.lastIndex = start;
   let depth = 0;
@@ -94,9 +94,9 @@ function menuTree(html: string, id: string): MenuEntry[] {
       entries.push({ label: label ?? "", href });
       continue;
     }
-    const childId = attrOf(entry, "commandfor");
+    const childId = readAttribute(entry, "commandfor");
     const child = divOf(popup, `id="${childId}"`);
-    entries.push({ label: innerOf(elementOf(entry, "span")), items: menuTree(popup, childId) });
+    entries.push({ label: readInnerMarkup(findElement(entry, "span")), items: menuTree(popup, childId) });
     matcher.lastIndex = popup.indexOf(child) + child.length;
   }
   return entries;
@@ -113,7 +113,7 @@ describe("the showcase nav entry", () => {
   it("nests UI, then Render with its PDF submenu, then Platform, inside the Forge Showcase menu, each entry resolving to its page", async () => {
     const text = await (await app.request("/", {}, MINIMUM_ENV)).text();
 
-    expect(menuTree(text, attrOf(text, "commandfor", 'data-slot="menu-trigger"'))).toEqual([
+    expect(menuTree(text, readAttribute(text, "commandfor", 'data-slot="menu-trigger"'))).toEqual([
       {
         label: "UI",
         items: [

@@ -2,7 +2,15 @@ import { describe, expect, it } from "bun:test";
 
 import { assets } from "@assets";
 import { createController, get, route } from "@y-core/forge/router";
-import { attrOf, attrValuesOf, buildRequest, captureLogs, elementOf, mockExecutionContext, tagOf } from "@y-core/forge/testing";
+import {
+  readAttribute,
+  readAttributeValues,
+  buildRequest,
+  captureLogs,
+  findElement,
+  createMockExecutionContext,
+  findTag,
+} from "@y-core/forge/testing";
 
 import { securityHeaders } from "../../src/app/config";
 import type { AppEnv } from "../../src/app/types";
@@ -23,7 +31,7 @@ describe("the worker module", () => {
   });
 
   it("serves a request through the named app", async () => {
-    const res = await worker.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), MINIMUM_ENV, mockExecutionContext());
+    const res = await worker.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), MINIMUM_ENV, createMockExecutionContext());
     expect(res.status).toBe(200);
   });
 });
@@ -42,14 +50,14 @@ describe("GET /", () => {
   it("includes the page title", async () => {
     const res = await app.request("/", {}, MINIMUM_ENV);
     const text = await res.text();
-    expect(elementOf(text, "title")).toBe("<title>Forge Studio</title>");
+    expect(findElement(text, "title")).toBe("<title>Forge Studio</title>");
   });
 
   it("includes a JSON-LD script tag", async () => {
     const res = await app.request("/", {}, MINIMUM_ENV);
     const text = await res.text();
-    const script = tagOf(text, 'type="application/ld+json"');
-    expect(attrOf(script, "nonce")).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    const script = findTag(text, 'type="application/ld+json"');
+    expect(readAttribute(script, "nonce")).toMatch(/^[A-Za-z0-9_-]{22}$/);
     expect(script.replace(/ nonce="[^"]*"/, "")).toBe('<script type="application/ld+json">');
   });
 
@@ -63,9 +71,11 @@ describe("GET /", () => {
 
   it("includes the hero section", async () => {
     const res = await app.request("/", {}, MINIMUM_ENV);
-    const hero = elementOf(await res.text(), "section", 'id="home"');
-    expect(tagOf(hero)).toBe('<section id="home" class="mx-auto grid max-w-7xl items-center gap-12 px-6 py-16 lg:grid-cols-2 lg:px-10 lg:py-24">');
-    expect(elementOf(hero, "p")).toBe('<p class="text-sm font-semibold tracking-eyebrow text-primary uppercase">Digital Product Studio</p>');
+    const hero = findElement(await res.text(), "section", 'id="home"');
+    expect(findTag(hero)).toBe(
+      '<section id="home" class="mx-auto grid max-w-7xl items-center gap-12 px-6 py-16 lg:grid-cols-2 lg:px-10 lg:py-24">',
+    );
+    expect(findElement(hero, "p")).toBe('<p class="text-sm font-semibold tracking-eyebrow text-primary uppercase">Digital Product Studio</p>');
   });
 });
 
@@ -78,13 +88,13 @@ describe("GET /* (404 catch-all)", () => {
   it("renders the 'Page not found' heading", async () => {
     const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
     const text = await res.text();
-    expect(elementOf(text, "h1")).toBe(NOT_FOUND_HEADING);
+    expect(findElement(text, "h1")).toBe(NOT_FOUND_HEADING);
   });
 
   it("includes a 'Return home' link pointing to /", async () => {
     const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
-    const link = elementOf(await res.text(), "a", 'data-slot="button"');
-    expect(attrOf(link, "href")).toBe("/");
+    const link = findElement(await res.text(), "a", 'data-slot="button"');
+    expect(readAttribute(link, "href")).toBe("/");
     expect(link.endsWith(">Return home</a>")).toBe(true);
   });
 
@@ -99,7 +109,7 @@ describe("GET /* (404 catch-all)", () => {
   it("renders the same page when the ASSETS binding is absent", async () => {
     const res = await app.request("/unknown-page", {}, { ...MINIMUM_ENV, ASSETS: undefined } as unknown as AppEnv);
     expect(res.status).toBe(404);
-    expect(elementOf(await res.text(), "h1")).toBe(NOT_FOUND_HEADING);
+    expect(findElement(await res.text(), "h1")).toBe(NOT_FOUND_HEADING);
   });
 
   it("refuses a token-less non-GET to an unmatched URL with 403, since the app's CSRF policy covers every path", async () => {
@@ -149,10 +159,10 @@ describe("an unhandled error", () => {
     const body = await res.text();
 
     expect(res.status).toBe(500);
-    expect(attrValuesOf(body, "href", 'rel="stylesheet"')).toEqual([assets.path("css/main.css")]);
+    expect(readAttributeValues(body, "href", 'rel="stylesheet"')).toEqual([assets.path("css/main.css")]);
     const requestId = res.headers.get("x-request-id");
     expect(requestId?.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, "<uuid>")).toBe("<uuid>");
-    expect(elementOf(body, "p", 'class="mt-4 text-sm"')).toBe(`<p class="mt-4 text-sm">Reference: ${requestId}</p>`);
+    expect(findElement(body, "p", 'class="mt-4 text-sm"')).toBe(`<p class="mt-4 text-sm">Reference: ${requestId}</p>`);
   });
 
   // The boundary writes `Unhandled error` before any `onError` runs, so the page `createErrorPage`

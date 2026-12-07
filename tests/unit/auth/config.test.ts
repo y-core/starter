@@ -9,39 +9,39 @@ const COMPLETE_ENV: Record<string, string> = { SITE_ORIGIN: "https://example.com
 const NEWER_KEY = "0123456789abcdef".repeat(4);
 const OLDER_KEY = "fedcba9876543210".repeat(4);
 
-describe("configStore — SESSION_SECRET is a hex key ring", () => {
-  it("refuses a key one hex character short of 64", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, SESSION_SECRET: NEWER_KEY.slice(1) })).toThrow();
+describe("configStore — AUTH_KEY is two hex slots and a selector", () => {
+  it("refuses a slot one hex character short of 64", () => {
+    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: NEWER_KEY.slice(1) })).toThrow();
   });
 
-  it("refuses a 65-character key, since hex encodes a byte in two characters", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, SESSION_SECRET: `${NEWER_KEY}0` })).toThrow();
+  it("refuses a 65-character slot, since hex encodes a byte in two characters", () => {
+    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_B: `${NEWER_KEY}0` })).toThrow();
   });
 
-  it("refuses a 65-character key in AUTH_KEY_RING too", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_RING: `${NEWER_KEY}0` })).toThrow();
+  it("refuses a 64-character slot that is not hex", () => {
+    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: "g".repeat(64) })).toThrow();
   });
 
-  it("refuses a 64-character key that is not hex", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, SESSION_SECRET: "g".repeat(64) })).toThrow();
+  it("refuses a comma-joined ring in one slot", () => {
+    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: `${NEWER_KEY},${OLDER_KEY}` })).toThrow();
   });
 
-  it("refuses an empty entry between two commas", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, SESSION_SECRET: `${NEWER_KEY},,${OLDER_KEY}` })).toThrow();
+  it("refuses two slots holding the same key, whatever its case", () => {
+    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: NEWER_KEY, AUTH_KEY_B: NEWER_KEY.toUpperCase() })).toThrow();
+  });
+
+  it("refuses a selector other than A or B", () => {
+    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_ACTIVE: "C" })).toThrow();
   });
 
   it("accepts a key in uppercase hex", () => {
     const upper = NEWER_KEY.toUpperCase();
-    expect(configStore.get({ ...COMPLETE_ENV, SESSION_SECRET: upper }).auth.sessionSecret).toEqual([upper]);
+    expect(configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: upper, AUTH_KEY_B: OLDER_KEY }).auth.keyRing).toEqual([upper, OLDER_KEY]);
   });
 
-  it("refuses a key one hex character short of 64 in AUTH_KEY_RING too", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_RING: NEWER_KEY.slice(1) })).toThrow();
-  });
-
-  it("accepts two comma-joined keys and keeps them newest first", () => {
-    const config = configStore.get({ ...COMPLETE_ENV, SESSION_SECRET: `${NEWER_KEY}, ${OLDER_KEY}` });
-    expect(config.auth.sessionSecret).toEqual([NEWER_KEY, OLDER_KEY]);
+  it("resolves the slot the selector names first", () => {
+    const config = configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: OLDER_KEY, AUTH_KEY_B: NEWER_KEY, AUTH_KEY_ACTIVE: "B" });
+    expect(config.auth.keyRing).toEqual([NEWER_KEY, OLDER_KEY]);
   });
 });
 

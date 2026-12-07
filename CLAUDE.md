@@ -31,11 +31,12 @@ awaiting approval, and the last check.
 | Browser spec | `bun run test:browser -- <spec>`, one spec | Only where a UI change needs confirming (`TESTING.md` §6e) |
 
 Not findable from `package.json`: `bun run verify --only <step>` runs one step, and `bun run verify --list` prints a tier's steps. The steps live
-in `config/steps.config.ts`: `cloudflareWorkerSteps()`, merged with `wardenAppSteps()` and the rows the canon has an app add itself — the comment
-budget (`FORGE_CONSUMPTION.md` §1d) and the cross-engine browser run (`TESTING.md` §6e). This app proves the preset sufficient, so any other row
-it needs is a bug report against the preset. `static` accepts a types-only `.forge/assets.ts` that every later tier fails. `verify:scheduled`
-belongs to the release command and the daily cron; agents run it only through a release the user asked for. `bun run verify --json` prints only
-the failures, and `warden check --diff HEAD` runs the register's review patterns over the uncommitted change.
+in `config/steps.config.ts`: `createCloudflareWorkerSteps()`, merged with `createWardenAppSteps()` and the rows the canon has an app add
+itself — the comment budget (`FORGE_CONSUMPTION.md` §1d) and the cross-engine browser run (`TESTING.md` §6e). This app proves the preset
+sufficient, so any other row it needs is a bug report against the preset. `static` accepts a types-only `.forge/assets.ts` that every later
+tier fails. `verify:scheduled` belongs to the release command and the daily cron; agents run it only through a release the user asked for.
+`bun run verify --json` prints only the failures, and `warden check --diff HEAD` runs the register's review patterns over the uncommitted
+change.
 
 Use `oxlint` (not `eslint`), `bun fmt` (not `prettier` or `oxfmt`), `bun check` (not `tsc`), and the hand-written `.types/` stubs — never
 `bun-types`, which overrides DOM's `fetch` type. `bun run dev` builds assets and starts `forge cf dev`; `bun run build:assets` is the production

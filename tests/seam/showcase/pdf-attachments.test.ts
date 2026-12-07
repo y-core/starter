@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { createPdfRenderer } from "@y-core/forge/render/pdf";
 import { readPdfAttachments } from "@y-core/forge/render/pdf/attachments";
-import { attrsOf, elementOf, elementsOf, innerOf } from "@y-core/forge/testing";
+import { readAttributes, findElement, findElements, readInnerMarkup } from "@y-core/forge/testing";
 
 import { invoiceAttachment, readAttachedInvoice, SHOWCASE_INVOICE, summarizeInvoice } from "../../../src/showcase/model/invoice";
 import { attachedInvoicePdf } from "../../../src/showcase/views/invoice-pdf";
@@ -13,12 +13,12 @@ const MINIMUM_ENV = createMinimumEnv();
 
 /** Each `<dt>`'s inner markup beside the `<dd>` at the same position — an unpaired one shows as `undefined`. */
 const termsOf = (html: string) => {
-  const terms = elementsOf(html, "dt").map(innerOf);
-  const values = elementsOf(html, "dd").map(innerOf);
+  const terms = findElements(html, "dt").map(readInnerMarkup);
+  const values = findElements(html, "dd").map(readInnerMarkup);
   return Array.from({ length: Math.max(terms.length, values.length) }, (_, at) => [terms[at], values[at]] as const);
 };
 
-const cellsOf = (html: string) => elementsOf(html, "tr").map((row) => elementsOf(row, "td").map(innerOf));
+const cellsOf = (html: string) => findElements(html, "tr").map((row) => findElements(row, "td").map(readInnerMarkup));
 
 const DOWNLOAD_URL = "https://example.com/showcase/pdf/attachments/download";
 const PAGE_URL = "https://example.com/showcase/pdf/attachments";
@@ -98,21 +98,21 @@ describe("GET /showcase/pdf/attachments", () => {
   it("renders the file it read back and the invoice values its JSON carries", async () => {
     const res = await app.request(PAGE_URL, {}, MINIMUM_ENV);
     expect(res.status).toBe(200);
-    const main = elementOf(await res.text(), "main");
-    expect(termsOf(elementOf(main, "section", 'id="attached-file"'))).toEqual([
+    const main = findElement(await res.text(), "main");
+    expect(termsOf(findElement(main, "section", 'id="attached-file"'))).toEqual([
       ["Name", "invoice-FS-2026-0042.json"],
       ["Type", "application/json"],
       ["Relationship", "Data"],
       ["Modified", "2026-10-21T00:00:00.000Z"],
       ["Size", `${ATTACHED_JSON.length} bytes`],
     ]);
-    expect(termsOf(elementOf(main, "section", 'id="attached-invoice"'))).toEqual([
+    expect(termsOf(findElement(main, "section", 'id="attached-invoice"'))).toEqual([
       ["Invoice", "FS-2026-0042"],
       ["Billed to", "Ada Lovelace"],
       ["Issued", "2026-10-21"],
       ["Total due", "€2,376.50"],
     ]);
-    expect(cellsOf(elementOf(main, "tbody"))).toEqual([
+    expect(cellsOf(findElement(main, "tbody"))).toEqual([
       ["Design review", "2", "€450.00", "€900.00"],
       ["Accessibility audit", "1", "€1,250.00", "€1,250.00"],
       ["Print stylesheet", "3", "€75.50", "€226.50"],
@@ -120,8 +120,8 @@ describe("GET /showcase/pdf/attachments", () => {
   });
 
   it("links the download it read the data from", async () => {
-    const link = elementOf(await (await app.request(PAGE_URL, {}, MINIMUM_ENV)).text(), "a", 'href="/showcase/pdf/attachments/download"');
-    expect([attrsOf(link), innerOf(link)]).toEqual([
+    const link = findElement(await (await app.request(PAGE_URL, {}, MINIMUM_ENV)).text(), "a", 'href="/showcase/pdf/attachments/download"');
+    expect([readAttributes(link), readInnerMarkup(link)]).toEqual([
       { "data-slot": "link", "data-tone": "primary", "data-decoration": "underline", href: "/showcase/pdf/attachments/download" },
       "Download the invoice with its data attached",
     ]);

@@ -18,7 +18,7 @@ test("contact POST is not refused as a cross-origin request", async ({ page }) =
   await page.locator("[data-ref='contact-submit']").click();
 
   const response = await posted;
-  // 200 is out of reach locally — Turnstile's testing key reports `hostname: "example.com"`, so the
+  // 200 is out of reach here — the fixture site key is a placeholder that issues no token, so the
   // action refuses with 422 — and 403 is the origin guard's only verdict, so "not 403" is the pin.
   expect(response.status()).not.toBe(403);
   expect(await response.text()).not.toContain("Forbidden");

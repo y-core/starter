@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { renderShell } from "@y-core/forge/app";
-import { mintCsrf } from "@y-core/forge/form";
+import { issueCsrfToken } from "@y-core/forge/form";
 import { createRedirectResponse } from "@y-core/forge/http";
 import { createFlash } from "@y-core/forge/ui/server";
 import { v } from "@y-core/forge/validation";
@@ -31,7 +31,7 @@ export function createCatalogController(page: ShowcasePage) {
     loader: async (c) => ({
       turnstile: loadTurnstileOptions(c.url.searchParams),
       flash: await showcaseFlash.get(c),
-      csrfToken: action === undefined ? undefined : await mintCsrf(c, action),
+      csrfToken: action === undefined ? undefined : await issueCsrfToken(c, action),
     }),
     view: (c, _config, state) =>
       renderShell(c, <ShowcaseContent data={state.data} page={page} />, {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { attrsOf, elementOf, tagOf } from "@y-core/forge/testing";
+import { readAttributes, findElement, findTag } from "@y-core/forge/testing";
 import { FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/testing/form";
 
 import type { AppEnv } from "../../../src/app/types";
@@ -47,7 +47,7 @@ const refusal = (field: string) =>
     `<p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5"><li>${field}</li></ul>`,
   );
 
-const pagePreview = async () => elementOf(await (await app.request(PAGE_URL, {}, MINIMUM_ENV)).text(), "div", 'id="show-markdown-preview"');
+const pagePreview = async () => findElement(await (await app.request(PAGE_URL, {}, MINIMUM_ENV)).text(), "div", 'id="show-markdown-preview"');
 
 describe("the markdown page", () => {
   it("answers 200 inside this app's shell, titled Markdown and kept out of the index", async () => {
@@ -55,19 +55,24 @@ describe("the markdown page", () => {
     const text = await res.text();
 
     expect(res.status).toBe(200);
-    expect(elementOf(text, "title")).toBe("<title>Markdown — Forge Studio</title>");
-    expect(elementOf(text, "meta", 'name="robots"')).toBe(NOINDEX);
-    expect(attrsOf(text, 'id="primary-nav"')).toEqual({ "data-slot": "navbar", id: "primary-nav", "data-navbar-drawer": "", "data-side": "top" });
+    expect(findElement(text, "title")).toBe("<title>Markdown — Forge Studio</title>");
+    expect(findElement(text, "meta", 'name="robots"')).toBe(NOINDEX);
+    expect(readAttributes(text, 'id="primary-nav"')).toEqual({
+      "data-slot": "navbar",
+      id: "primary-nav",
+      "data-navbar-drawer": "",
+      "data-side": "top",
+    });
   });
 
   it("opens the preview on the sample rendered, with a titled note callout", async () => {
-    expect(elementOf(await pagePreview(), "aside", 'class="callout callout-note"')).toBe(
+    expect(findElement(await pagePreview(), "aside", 'class="callout callout-note"')).toBe(
       '<aside class="callout callout-note"><p class="callout-title">Callouts</p>\n<p>A blockquote that opens with a kind becomes an aside.</p>\n</aside>',
     );
   });
 
   it("resolves the sample's wiki link to the theme customiser route", async () => {
-    expect(elementOf(await pagePreview(), "a", 'href="/showcase/ui/theme"')).toBe(
+    expect(findElement(await pagePreview(), "a", 'href="/showcase/ui/theme"')).toBe(
       '<a href="/showcase/ui/theme" class="wiki-link">Theme customiser</a>',
     );
   });
@@ -85,7 +90,7 @@ describe("the markdown page", () => {
   });
 
   it("prints the sample's raw script as escaped text in the preview", async () => {
-    expect(elementOf(await pagePreview(), "aside", 'class="callout callout-warning"')).toBe(
+    expect(findElement(await pagePreview(), "aside", 'class="callout callout-warning"')).toBe(
       '<aside class="callout callout-warning"><p class="callout-title">Raw HTML stays text</p>\n<p>&#x3C;script>alert(1)&#x3C;/script> is shown, never run.</p>\n</aside>',
     );
   });
@@ -245,7 +250,7 @@ describe("the markdown task action", () => {
     const res = await postTasks(form({ source: "- [x] a\n- [ ] b\n- [ ] c", task: ["2", "3"] }));
     const body = await res.text();
 
-    expect([res.status, tagOf(body, 'name="source"'), elementOf(body, "p", 'class="text-sm text-muted-foreground"')]).toEqual([
+    expect([res.status, findTag(body, 'name="source"'), findElement(body, "p", 'class="text-sm text-muted-foreground"')]).toEqual([
       200,
       '<input type="hidden" name="source" value="- [ ] a\n- [x] b\n- [x] c">',
       '<p class="text-sm text-muted-foreground">2 of 3 done</p>',
@@ -256,14 +261,14 @@ describe("the markdown task action", () => {
     const res = await postTasks(new URLSearchParams({ source: "- [x] a" }).toString(), URLENCODED);
     const body = await res.text();
 
-    expect([res.status, tagOf(body, 'name="source"')]).toEqual([200, '<input type="hidden" name="source" value="- [ ] a">']);
+    expect([res.status, findTag(body, 'name="source"')]).toEqual([200, '<input type="hidden" name="source" value="- [ ] a">']);
   });
 
   it("refuses a line holding no box with 409, naming the line and keeping the posted source", async () => {
     const res = await postTasks(form({ source: "- [ ] a\n\ntext", task: "3" }));
     const body = await res.text();
 
-    expect([res.status, body.match(/No task box on line [^<]*/)?.[0], tagOf(body, 'name="source"')]).toEqual([
+    expect([res.status, body.match(/No task box on line [^<]*/)?.[0], findTag(body, 'name="source"')]).toEqual([
       409,
       "No task box on line 3.",
       '<input type="hidden" name="source" value="- [ ] a\n\ntext">',
@@ -323,6 +328,6 @@ describe("the markdown task action's guards", () => {
 
   it("answers a post carrying no CSRF token, since ticking a box stores nothing", async () => {
     const res = await postTasks(form({ source: "- [ ] a", task: "1" }));
-    expect([res.status, tagOf(await res.text(), 'name="source"')]).toEqual([200, '<input type="hidden" name="source" value="- [x] a">']);
+    expect([res.status, findTag(await res.text(), 'name="source"')]).toEqual([200, '<input type="hidden" name="source" value="- [x] a">']);
   });
 });

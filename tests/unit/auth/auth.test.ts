@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 
 import { AuthStoreError } from "@y-core/forge/auth";
 import type { AuthSecondFactorRequirement } from "@y-core/forge/auth";
-import { captureLogs, fakeD1, quietChannel } from "@y-core/forge/testing";
+import { captureLogs, createFakeD1, createQuietChannel } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { purgeStaleTotpStores } from "../../../src/auth/app/auth";
@@ -22,7 +22,7 @@ describe("purgeStaleTotpStores", () => {
 
   /** A database refusing every statement as an unreachable D1 would. */
   function unreachableDb() {
-    return fakeD1(undefined, { failOn: () => new Error("D1_ERROR: Network connection lost.") });
+    return createFakeD1(undefined, { failOn: () => new Error("D1_ERROR: Network connection lost.") });
   }
 
   /** The `auth.totp-purge` records one purge over `db` logs. */
@@ -34,7 +34,7 @@ describe("purgeStaleTotpStores", () => {
 
   async function expectSkipped(requirement: AuthSecondFactorRequirement | "off"): Promise<void> {
     SECOND_FACTOR_REQUIREMENTS["totp-app"] = requirement;
-    const db = fakeD1();
+    const db = createFakeD1();
 
     expect(await purgeRecords(db)).toEqual([]);
     expect(db.calls).toEqual([]);
@@ -50,7 +50,7 @@ describe("purgeStaleTotpStores", () => {
 
   it("sends its statements and logs one record where the authenticator app is mandatory, so the skip above is the requirement's doing", async () => {
     SECOND_FACTOR_REQUIREMENTS["totp-app"] = "mandatory";
-    const db = fakeD1();
+    const db = createFakeD1();
 
     const records = await purgeRecords(db);
 
@@ -61,7 +61,7 @@ describe("purgeStaleTotpStores", () => {
 
   it("throws the store's refusal rather than reporting a purge the database never ran", async () => {
     SECOND_FACTOR_REQUIREMENTS["totp-app"] = "mandatory";
-    const purged = purgeStaleTotpStores({ ...ENV, DB: unreachableDb() } as unknown as AppEnv, [quietChannel()]);
+    const purged = purgeStaleTotpStores({ ...ENV, DB: unreachableDb() } as unknown as AppEnv, [createQuietChannel()]);
 
     await expect(purged).rejects.toBeInstanceOf(AuthStoreError);
     await expect(purged).rejects.toMatchObject({ code: "unavailable", cause: { kind: "transient" } });

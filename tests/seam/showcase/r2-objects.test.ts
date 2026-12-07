@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:
 
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
 import type { R2BucketLike } from "@y-core/forge/storage/r2";
-import { attrOf, attrsOf, elementOf, elementsOf, fakeR2, innerOf, mintTestCsrfToken } from "@y-core/forge/testing";
+import { readAttribute, readAttributes, findElement, findElements, createFakeR2, readInnerMarkup, issueTestCsrfToken } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
-import { CSRF_SECRET } from "../../env";
+import { APP_KEY } from "../../env";
 import { app } from "../app";
 import { createShowcaseEnv } from "./env";
 
@@ -20,7 +20,7 @@ const CALLER = { "CF-Connecting-IP": "203.0.113.1" };
 const FORM_POST = { "Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": "same-origin" };
 
 /** A token for the write route, minted under the frozen clock so its issue time is never ahead of the check. */
-const writeToken = () => mintTestCsrfToken(CSRF_SECRET, new URL(WRITE_URL).pathname);
+const writeToken = () => issueTestCsrfToken(APP_KEY, new URL(WRITE_URL).pathname);
 
 async function write(env: AppEnv, headers: Record<string, string> = {}): Promise<Response> {
   return app.request(
@@ -34,16 +34,16 @@ async function storedKeys(bucket: R2BucketLike): Promise<string[]> {
   return (await bucket.list()).objects.map((object) => object.key);
 }
 
-const alertTitleOf = (main: string) => innerOf(elementOf(main, "div", 'data-slot="alert-title"'));
+const alertTitleOf = (main: string) => readInnerMarkup(findElement(main, "div", 'data-slot="alert-title"'));
 
 /** Each `<dt>`'s inner markup beside the `<dd>` at the same position — an unpaired one shows as `undefined`. */
 const termsOf = (html: string) => {
-  const terms = elementsOf(html, "dt").map(innerOf);
-  const values = elementsOf(html, "dd").map(innerOf);
+  const terms = findElements(html, "dt").map(readInnerMarkup);
+  const values = findElements(html, "dd").map(readInnerMarkup);
   return Array.from({ length: Math.max(terms.length, values.length) }, (_, at) => [terms[at], values[at]] as const);
 };
 
-const factsOf = (main: string) => termsOf(elementOf(main, "section", 'id="r2-object"'));
+const factsOf = (main: string) => termsOf(findElement(main, "section", 'id="r2-object"'));
 
 const downloadHrefOf = (main: string) => /href="(https:\/\/example\.com\/showcase\/platform\/r2\/download\?[^"]*)"/.exec(main)?.[1];
 
@@ -52,7 +52,7 @@ async function linkFromPage(env: AppEnv): Promise<URL> {
   if ((await write(env)).status !== 303) throw new Error("R2 objects fixture: the write route did not redirect");
   const res = await app.request(PAGE_URL, {}, env);
   if (res.status !== 200) throw new Error(`R2 objects fixture: the page answered ${res.status}`);
-  return new URL((downloadHrefOf(elementOf(await res.text(), "main")) ?? "").replaceAll("&amp;", "&"));
+  return new URL((downloadHrefOf(findElement(await res.text(), "main")) ?? "").replaceAll("&amp;", "&"));
 }
 
 function download(link: URL, env: AppEnv): Promise<Response> {
@@ -69,13 +69,13 @@ afterEach(() => {
 
 describe("GET /showcase/platform/r2", () => {
   it("says there is no object yet, and writes none", async () => {
-    const bucket = fakeR2();
+    const bucket = createFakeR2();
 
     const res = await app.request(PAGE_URL, {}, createShowcaseEnv({ SHOWCASE_BUCKET: bucket }));
 
     expect(res.status).toBe(200);
-    const main = elementOf(await res.text(), "main");
-    expect([attrsOf(main, 'data-slot="alert"'), alertTitleOf(main)]).toEqual([
+    const main = findElement(await res.text(), "main");
+    expect([readAttributes(main, 'data-slot="alert"'), alertTitleOf(main)]).toEqual([
       { "data-slot": "alert", "data-tone": "info", "data-appearance": "soft" },
       "No object yet",
     ]);
@@ -85,12 +85,12 @@ describe("GET /showcase/platform/r2", () => {
   });
 
   it("shows the written object's facts and a signed link to it", async () => {
-    const env = createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2() });
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() });
     await write(env);
 
-    const main = elementOf(await (await app.request(PAGE_URL, {}, env)).text(), "main");
+    const main = findElement(await (await app.request(PAGE_URL, {}, env)).text(), "main");
 
-    expect(elementOf(main, "div", 'data-slot="alert"')).toBe("");
+    expect(findElement(main, "div", 'data-slot="alert"')).toBe("");
     expect(factsOf(main)).toEqual([
       ["Key", "r2-object.txt"],
       ["Size", "59 bytes"],
@@ -101,7 +101,7 @@ describe("GET /showcase/platform/r2", () => {
 
 describe("POST /showcase/platform/r2/write", () => {
   it("writes the server-generated object and redirects to the page", async () => {
-    const bucket = fakeR2();
+    const bucket = createFakeR2();
 
     const res = await write(createShowcaseEnv({ SHOWCASE_BUCKET: bucket }));
 
@@ -111,7 +111,7 @@ describe("POST /showcase/platform/r2/write", () => {
   });
 
   it("refuses a cross-site post before writing anything", async () => {
-    const bucket = fakeR2();
+    const bucket = createFakeR2();
 
     const res = await write(createShowcaseEnv({ SHOWCASE_BUCKET: bucket }), { "Sec-Fetch-Site": "cross-site" });
 
@@ -121,7 +121,7 @@ describe("POST /showcase/platform/r2/write", () => {
 
   // No token, so a content-type guard moved behind the CSRF guard would answer 403 instead.
   it("refuses a token-less JSON body with 415, the shape check running before the CSRF check", async () => {
-    const bucket = fakeR2();
+    const bucket = createFakeR2();
 
     const res = await app.request(
       WRITE_URL,
@@ -133,7 +133,7 @@ describe("POST /showcase/platform/r2/write", () => {
   });
 
   it("refuses a JSON body with 415 though its token, origin and caller are valid, writing nothing", async () => {
-    const bucket = fakeR2();
+    const bucket = createFakeR2();
 
     const res = await app.request(
       WRITE_URL,
@@ -146,7 +146,7 @@ describe("POST /showcase/platform/r2/write", () => {
   });
 
   it("answers 503 to a post carrying no CF-Connecting-IP, writing nothing", async () => {
-    const bucket = fakeR2();
+    const bucket = createFakeR2();
 
     const res = await app.request(
       WRITE_URL,
@@ -159,7 +159,7 @@ describe("POST /showcase/platform/r2/write", () => {
   });
 
   it("refuses a post carrying no CSRF token with 403, writing nothing", async () => {
-    const bucket = fakeR2();
+    const bucket = createFakeR2();
 
     const res = await app.request(
       WRITE_URL,
@@ -172,10 +172,10 @@ describe("POST /showcase/platform/r2/write", () => {
   });
 
   it("writes the object for the token the page's form carries, sent as the form field", async () => {
-    const bucket = fakeR2();
+    const bucket = createFakeR2();
     const env = createShowcaseEnv({ SHOWCASE_BUCKET: bucket });
     const page = await (await app.request(PAGE_URL, {}, env)).text();
-    const token = attrOf(page, "value", `name="${CSRF_FIELD_DEFAULT}"`);
+    const token = readAttribute(page, "value", `name="${CSRF_FIELD_DEFAULT}"`);
 
     const res = await app.request(
       WRITE_URL,
@@ -190,7 +190,7 @@ describe("POST /showcase/platform/r2/write", () => {
 
 describe("GET /showcase/platform/r2/download — a verified link", () => {
   it("serves the object the page linked, as an attachment named for its key", async () => {
-    const env = createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2() });
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() });
 
     const res = await download(await linkFromPage(env), env);
 
@@ -204,7 +204,7 @@ describe("GET /showcase/platform/r2/download — a verified link", () => {
 
 describe("GET /showcase/platform/r2/download — refused links", () => {
   it("refuses a link with one character of its signature flipped", async () => {
-    const env = createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2() });
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() });
     const link = await linkFromPage(env);
     const sig = link.searchParams.get("sig") ?? "";
     link.searchParams.set("sig", `${sig.startsWith("a") ? "b" : "a"}${sig.slice(1)}`);
@@ -216,7 +216,7 @@ describe("GET /showcase/platform/r2/download — refused links", () => {
   });
 
   it("refuses a link whose key was swapped for another object's, serving none of it", async () => {
-    const env = createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2({ "showcase/other.txt": "another object" }) });
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2({ "showcase/other.txt": "another object" }) });
     const link = await linkFromPage(env);
     link.searchParams.set("key", "other.txt");
 
@@ -227,7 +227,7 @@ describe("GET /showcase/platform/r2/download — refused links", () => {
   });
 
   it("refuses a link once the clock passes its 15-minute lifetime", async () => {
-    const env = createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2() });
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() });
     const link = await linkFromPage(env);
     setSystemTime(new Date(NOW + 15 * 60 * 1000 + 1000));
 
@@ -243,22 +243,22 @@ describe("the SHOWCASE_BUCKET route guard", () => {
     const res = await app.request(PAGE_URL, {}, createShowcaseEnv({}));
 
     expect(res.status).toBe(500);
-    expect(elementOf(await res.text(), "h1")).toBe(ERROR_HEADING);
+    expect(findElement(await res.text(), "h1")).toBe(ERROR_HEADING);
   });
 
   it("fails the write closed with 500 when the bucket is not bound", async () => {
     const res = await write(createShowcaseEnv({}));
 
     expect(res.status).toBe(500);
-    expect(elementOf(await res.text(), "h1")).toBe(ERROR_HEADING);
+    expect(findElement(await res.text(), "h1")).toBe(ERROR_HEADING);
   });
 
   it("fails the download closed with 500 before the signature guard runs, when the bucket is not bound", async () => {
-    const link = await linkFromPage(createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2() }));
+    const link = await linkFromPage(createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() }));
 
     const res = await download(link, createShowcaseEnv({}));
 
     expect(res.status).toBe(500);
-    expect(elementOf(await res.text(), "h1")).toBe(ERROR_HEADING);
+    expect(findElement(await res.text(), "h1")).toBe(ERROR_HEADING);
   });
 });

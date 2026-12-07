@@ -15,7 +15,8 @@ export function createRevealingConsoleNotifier(channels: LogChannel[]): AuthNoti
           logger.info("auth.notify", { kind: message.kind, to: message.to, code: message.code, expiresAt: message.expiresAt });
           break;
         case "email-change":
-          logger.info("auth.notify", { kind: message.kind, to: message.to, url: message.url, expiresAt: message.expiresAt });
+          // `link` rather than `url`: forge drops the query, and so the token, from a value under a `url` key.
+          logger.info("auth.notify", { kind: message.kind, to: message.to, link: message.url, expiresAt: message.expiresAt });
           break;
         case "security-event":
           logger.info("auth.notify", { kind: message.kind, to: message.to, type: message.notice.type });

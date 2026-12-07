@@ -3,7 +3,7 @@
 import { renderShell } from "@y-core/forge/app";
 import { createSecurityEventStore } from "@y-core/forge/auth";
 import { authCtx } from "@y-core/forge/auth/web";
-import { mintCsrf } from "@y-core/forge/form";
+import { issueCsrfToken } from "@y-core/forge/form";
 
 import { definePage } from "../../app/handlers";
 import { database } from "../../db/mod";
@@ -40,7 +40,7 @@ export const accountController = definePage(authPageRouteMap.account, {
       signoutPath,
       // Minted for the path it posts to, never borrowed from the page's own: the CSRF policy binds
       // a token to one path, so a shared one is a guaranteed 403.
-      signoutToken: await mintCsrf(c, signoutPath),
+      signoutToken: await issueCsrfToken(c, signoutPath),
       events: events.data,
     };
   },

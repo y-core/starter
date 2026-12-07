@@ -1,5 +1,5 @@
-import { fakeAssetsFetcher } from "@y-core/forge/testing";
-import { fakeD1, fakeR2 } from "@y-core/forge/testing"; // feature:db
+import { createFakeAssetsFetcher } from "@y-core/forge/testing";
+import { createFakeD1, createFakeR2 } from "@y-core/forge/testing"; // feature:db
 
 import type { AppEnv } from "../../src/app/types";
 import { CONFIG_ENV } from "../env";
@@ -32,8 +32,8 @@ export function backupObjects(takenAt: string, complete = true): Record<string, 
 /** Fresh fakes for every binding the global chain refuses to serve without, and a backup taken now so the health route passes. */
 export function createTestBindings(): Record<string, unknown> {
   const bindings: Record<string, unknown> = {};
-  bindings.DB = fakeD1(); // feature:db
-  bindings.BACKUPS = fakeR2(backupObjects(new Date().toISOString())); // feature:db
+  bindings.DB = createFakeD1(); // feature:db
+  bindings.BACKUPS = createFakeR2(backupObjects(new Date().toISOString())); // feature:db
   return bindings;
 }
 
@@ -42,5 +42,5 @@ export const SITE_ORIGIN = "https://example.com";
 
 /** The smallest env the app boots on, fresh per call so no spec reads another's store, with assets that serve no path. */
 export function createMinimumEnv(): AppEnv {
-  return { ASSETS: fakeAssetsFetcher({}), SITE_ORIGIN, ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
+  return { ASSETS: createFakeAssetsFetcher({}), SITE_ORIGIN, ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
 }

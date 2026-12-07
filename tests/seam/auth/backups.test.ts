@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { attrsOf, elementOf, fakeAuthD1, fakeR2, innerOf } from "@y-core/forge/testing";
+import { readAttributes, findElement, createFakeAuthD1, createFakeR2, readInnerMarkup } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { app } from "../app";
@@ -24,10 +24,10 @@ interface BackupsEnvState {
 function backupsEnv(state: BackupsEnvState = {}): AppEnv {
   return {
     ...createMinimumEnv(),
-    DB: fakeAuthD1([
+    DB: createFakeAuthD1([
       { id: USER_ID, email: "ada@example.com", isAdmin: state.admin === true, factors: [{ kind: "totp-app" }, { kind: "passkey" }] },
     ]),
-    BACKUPS: fakeR2(state.objects ?? backupObjects("2026-11-20T03:00:00.000Z")),
+    BACKUPS: createFakeR2(state.objects ?? backupObjects("2026-11-20T03:00:00.000Z")),
     RATE_LIMITER: { limit: state.limit ?? (async () => ({ success: true })) },
   } as unknown as AppEnv;
 }
@@ -38,7 +38,7 @@ async function visitSignedIn(env: AppEnv, path = BACKUPS_PATH): Promise<Response
 }
 
 function refOf(html: string, tag: string, ref: string): string {
-  return elementOf(html, tag, `data-ref="${ref}"`);
+  return findElement(html, tag, `data-ref="${ref}"`);
 }
 
 describe("GET /admin/backups — an administrator", () => {
@@ -48,10 +48,10 @@ describe("GET /admin/backups — an administrator", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(elementOf(html, "title")).toBe("<title>Backups — Forge Studio</title>");
-    expect(innerOf(elementOf(html, "time", 'datetime="2026-11-20T03:00:00.000Z"'))).toBe("2026-11-20T03:00:00.000Z");
-    expect(innerOf(refOf(html, "span", "backup-status"))).toBe("Complete");
-    expect(innerOf(refOf(html, "code", "backup-pull"))).toBe(`forge db backup pull ${COMPLETE_KEY}`);
+    expect(findElement(html, "title")).toBe("<title>Backups — Forge Studio</title>");
+    expect(readInnerMarkup(findElement(html, "time", 'datetime="2026-11-20T03:00:00.000Z"'))).toBe("2026-11-20T03:00:00.000Z");
+    expect(readInnerMarkup(refOf(html, "span", "backup-status"))).toBe("Complete");
+    expect(readInnerMarkup(refOf(html, "code", "backup-pull"))).toBe(`forge db backup pull ${COMPLETE_KEY}`);
   });
 
   it("shows a dump whose sidecar was never written as incomplete, and offers no command for it", async () => {
@@ -61,28 +61,28 @@ describe("GET /admin/backups — an administrator", () => {
 
     expect(rows).toHaveLength(2);
     const [incomplete = "", complete = ""] = rows;
-    expect(innerOf(refOf(incomplete, "span", "backup-status"))).toBe("Incomplete");
-    expect(innerOf(refOf(incomplete, "span", "backup-incomplete"))).toBe("The run never finished, so this is not a backup.");
+    expect(readInnerMarkup(refOf(incomplete, "span", "backup-status"))).toBe("Incomplete");
+    expect(readInnerMarkup(refOf(incomplete, "span", "backup-incomplete"))).toBe("The run never finished, so this is not a backup.");
     expect(refOf(incomplete, "code", "backup-pull")).toBe("");
     expect(incomplete).not.toContain(INCOMPLETE_KEY);
-    expect(innerOf(refOf(complete, "code", "backup-pull"))).toBe(`forge db backup pull ${COMPLETE_KEY}`);
+    expect(readInnerMarkup(refOf(complete, "code", "backup-pull"))).toBe(`forge db backup pull ${COMPLETE_KEY}`);
   });
 
   it("says so when the bucket holds no dump of this database", async () => {
     const html = await (await visitSignedIn(backupsEnv({ admin: true, objects: {} }))).text();
 
-    expect(innerOf(refOf(html, "p", "backups-empty"))).toBe("No backup of this database has been taken yet.");
+    expect(readInnerMarkup(refOf(html, "p", "backups-empty"))).toBe("No backup of this database has been taken yet.");
     expect(refOf(html, "tr", "backup-row")).toBe("");
   });
 
   it("links the page from the Account menu", async () => {
     const html = await (await visitSignedIn(backupsEnv({ admin: true }))).text();
 
-    const link = elementOf(html, "a", 'href="/admin/backups"');
+    const link = findElement(html, "a", 'href="/admin/backups"');
 
-    expect(innerOf(link)).toBe("Backups");
-    expect(attrsOf(link, 'href="/admin/backups"')).toMatchObject({ "data-filter": "admin" });
-    expect(attrsOf(link, 'href="/admin/backups"')).not.toHaveProperty("hidden");
+    expect(readInnerMarkup(link)).toBe("Backups");
+    expect(readAttributes(link, 'href="/admin/backups"')).toMatchObject({ "data-filter": "admin" });
+    expect(readAttributes(link, 'href="/admin/backups"')).not.toHaveProperty("hidden");
   });
 });
 
@@ -92,14 +92,14 @@ describe("GET /admin/backups — anyone else", () => {
     const html = await res.text();
 
     expect(res.status).toBe(403);
-    expect(elementOf(html, "title")).toBe("<title>Administrators only — Forge Studio</title>");
+    expect(findElement(html, "title")).toBe("<title>Administrators only — Forge Studio</title>");
     expect(html).not.toContain(COMPLETE_KEY);
   });
 
   it("hides the Account menu's link to the page from a signed-in non-administrator", async () => {
     const html = await (await visitSignedIn(backupsEnv(), "/account")).text();
 
-    expect(attrsOf(html, 'href="/admin/backups"')).toMatchObject({ "data-filter": "admin", hidden: "" });
+    expect(readAttributes(html, 'href="/admin/backups"')).toMatchObject({ "data-filter": "admin", hidden: "" });
   });
 
   it("sends an anonymous visitor to sign in", async () => {

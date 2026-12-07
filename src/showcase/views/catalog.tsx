@@ -94,8 +94,8 @@ export const SECTIONS: { id: string; label: string; group: ShowcaseGroup; page: 
   { id: "lazy", label: "Lazy", group: "Behaviour", page: "runtime" },
   { id: "roving-focus", label: "Roving focus", group: "Behaviour", page: "runtime" },
   { id: "nav-drawer", label: "Nav drawer", group: "Behaviour", page: "runtime" },
-  { id: "after-transitions", label: "afterTransitions", group: "Behaviour", page: "runtime" },
-  { id: "tone-surface", label: "toneSurface", group: "Primitives", page: "index" },
+  { id: "after-transitions", label: "registerAfterTransitions", group: "Behaviour", page: "runtime" },
+  { id: "tone-surface", label: "resolveToneSurfaceClasses", group: "Primitives", page: "index" },
 ];
 
 interface CatalogSectionProps {

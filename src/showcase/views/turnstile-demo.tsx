@@ -4,12 +4,21 @@
 import { CoreIcon } from "@assets";
 import type { TurnstileFailure } from "@y-core/forge/form";
 import { TURNSTILE_FIELD_DEFAULT } from "@y-core/forge/form";
-import { formSubmit, SWAP } from "@y-core/forge/render/htmx";
+import { createFormSubmitAttrs, SWAP } from "@y-core/forge/render/htmx";
 import type { FC } from "@y-core/forge/render/jsx";
 import { Alert, Button, Form, FormField, Input, Select, Turnstile } from "@y-core/forge/ui/core";
 
 import { SHOWCASE_PATHS } from "../model/paths";
-import { CHALLENGES, LANGUAGES, LOADS, SIZES, TURNSTILE_APPEARANCES, TURNSTILE_PASS_KEY, TURNSTILE_TEST_KEYS } from "../model/turnstile";
+import {
+  CHALLENGES,
+  LANGUAGES,
+  LOADS,
+  SIZES,
+  TURNSTILE_APPEARANCES,
+  TURNSTILE_PASS_KEY,
+  TURNSTILE_TEST_KEYS,
+  TURNSTILE_VERIFY_ACTION,
+} from "../model/turnstile";
 import type { TurnstileDemoOptions, TurnstileVerdict } from "../model/types";
 import { CatalogPanel, CatalogRow } from "./catalog";
 
@@ -115,7 +124,7 @@ const PlaygroundWidget: FC<{ data: TurnstileDemoOptions; csrfToken?: string | un
     method='post'
     csrfToken={csrfToken}
     class='w-full max-w-sm space-y-3'
-    {...formSubmit({ post: SHOWCASE_PATHS.api.turnstileVerify, target: `#${SHOW_TURNSTILE_VERDICT_ID}`, swap: SWAP.innerHtml })}>
+    {...createFormSubmitAttrs({ post: SHOWCASE_PATHS.api.turnstileVerify, target: `#${SHOW_TURNSTILE_VERDICT_ID}`, swap: SWAP.innerHtml })}>
     <FormField>
       <FormField.Label name='email'>Email</FormField.Label>
       <Input type='email' name='email' placeholder='you@example.com' field={{ name: "email" }} />
@@ -286,7 +295,7 @@ const VerifySection: FC = () => (
     title='The server half'
     description='The playground form above posts here. The route is an ordinary defineAction behind its guards, and the snippet shows what declaring Turnstile looks like. Its onBotDetected reports the reason instead of hiding it.'>
     <pre class='overflow-x-auto rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground'>
-      <code>{`defineAction(route, {\n  schema,\n  turnstile: {},\n  onBotDetected: (rejection) => refuse(rejection),\n  handle,\n})`}</code>
+      <code>{`defineAction(route, {\n  schema,\n  turnstile: { action: "${TURNSTILE_VERIFY_ACTION}" },\n  onBotDetected: (rejection) => refuse(rejection),\n  handle,\n})`}</code>
     </pre>
     <p class='mt-3 text-sm text-muted-foreground'>
       A real route answers every refusal the same way, so a bot cannot read the guard off the response. This one names it, because the point of the

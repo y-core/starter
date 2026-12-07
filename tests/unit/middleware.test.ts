@@ -2,19 +2,19 @@ import { beforeAll, describe, expect, it } from "bun:test";
 
 import { createApp } from "@y-core/forge/app";
 import type { MiddlewareContribution, MiddlewareGuardGroup } from "@y-core/forge/app";
-import { contextVar, getAppContext } from "@y-core/forge/context";
+import { createContextVar, getAppContext } from "@y-core/forge/context";
 import type { Middleware, RefuseHook } from "@y-core/forge/context";
 import { CSRF_FIELD_DEFAULT, FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/form";
-import { createLogger, kvLogChannel, requestLog } from "@y-core/forge/logging";
+import { createLogger, createKvLogChannel, requestLog } from "@y-core/forge/logging";
 import { createAnonymousSession, sessionCtx } from "@y-core/forge/session";
-import { fakeKV, mapHandler, mintTestCsrfToken, quietChannel } from "@y-core/forge/testing";
+import { createFakeKV, mapHandler, issueTestCsrfToken, createQuietChannel } from "@y-core/forge/testing";
 
 import { configStore, originPolicy, resolveCsrfRing, securityHeaders } from "../../src/app/config";
 import { RATELIMITS } from "../../src/app/env.schema";
 import { registerMiddleware } from "../../src/app/middleware";
 import type { AppCsrfScope, AppEnv, AppLogChannels } from "../../src/app/types";
 import { createRateLimitMiddleware, rateLimitPolicy } from "../../src/rate-limit/mod";
-import { CONFIG_ENV, CSRF_SECRET } from "../env";
+import { APP_KEY, CONFIG_ENV } from "../env";
 
 const SITE_ORIGIN = "https://example.com";
 
@@ -29,11 +29,11 @@ const FORM = "application/x-www-form-urlencoded";
 const POST_PATH = "/probe-post";
 
 /** The logger a bare app's error handler writes to, which no case here reads. */
-const QUIET_APP_LOGGER = createLogger("app", { channels: [quietChannel()] });
+const QUIET_APP_LOGGER = createLogger("app", { channels: [createQuietChannel()] });
 
-const KV_ONLY: AppLogChannels = (env) => (env.LOGS_KV ? [kvLogChannel(env.LOGS_KV)] : []);
+const KV_ONLY: AppLogChannels = (env) => (env.LOGS_KV ? [createKvLogChannel(env.LOGS_KV)] : []);
 
-const TRAIL = contextVar<string[]>("middlewareTrail");
+const TRAIL = createContextVar<string[]>("middlewareTrail");
 
 function mark(name: string): Middleware {
   return (context, next) => {
@@ -121,14 +121,14 @@ describe("registerMiddleware — the CSRF policy's subject under a contributed s
 
   it("admits a token bound to the request's own session", async () => {
     const { cookie, id } = await sessionOf(app);
-    const token = await mintTestCsrfToken(CSRF_SECRET, POST_PATH, { subject: id });
+    const token = await issueTestCsrfToken(APP_KEY, POST_PATH, { subject: id });
 
     expect(await answerOf(await postTo(app, POST_PATH, { cookie, "X-CSRF-Token": token }))).toEqual({ status: 200, body: "[]" });
   });
 
   it("refuses a token bound to no session with 403", async () => {
     const { cookie } = await sessionOf(app);
-    const token = await mintTestCsrfToken(CSRF_SECRET, POST_PATH);
+    const token = await issueTestCsrfToken(APP_KEY, POST_PATH);
 
     expect(await answerOf(await postTo(app, POST_PATH, { cookie, "X-CSRF-Token": token }))).toEqual({ status: 403, body: "Forbidden" });
   });
@@ -136,7 +136,7 @@ describe("registerMiddleware — the CSRF policy's subject under a contributed s
   it("refuses a token bound to another session with 403", async () => {
     const { cookie } = await sessionOf(app);
     const other = await sessionOf(app);
-    const token = await mintTestCsrfToken(CSRF_SECRET, POST_PATH, { subject: other.id });
+    const token = await issueTestCsrfToken(APP_KEY, POST_PATH, { subject: other.id });
 
     expect(await answerOf(await postTo(app, POST_PATH, { cookie, "X-CSRF-Token": token }))).toEqual({ status: 403, body: "Forbidden" });
   });
@@ -145,7 +145,7 @@ describe("registerMiddleware — the CSRF policy's subject under a contributed s
 describe("registerMiddleware — the CSRF policy's subject with no session contributed", () => {
   it("admits a token bound to no session, since there is none to bind it to", async () => {
     const app = appWith([]);
-    const token = await mintTestCsrfToken(CSRF_SECRET, POST_PATH);
+    const token = await issueTestCsrfToken(APP_KEY, POST_PATH);
 
     expect(await answerOf(await postTo(app, POST_PATH, { "X-CSRF-Token": token }))).toEqual({ status: 200, body: "[]" });
   });
@@ -165,7 +165,7 @@ describe("registerMiddleware — the slices' CSRF scopes", () => {
   for (const path of ["/unbound-a", "/unbound-b"]) {
     it(`admits a token bound to no session at ${path}, which one scope names unbound, under a session`, async () => {
       const { cookie } = await sessionOf(app);
-      const token = await mintTestCsrfToken(CSRF_SECRET, path);
+      const token = await issueTestCsrfToken(APP_KEY, path);
 
       expect(await answerOf(await postTo(app, path, { cookie, "X-CSRF-Token": token }))).toEqual({ status: 200, body: "[]" });
     });
@@ -185,7 +185,7 @@ describe("registerMiddleware — the slices' CSRF scopes", () => {
 
   it("refuses a token bound to no session at a path no scope names with 403", async () => {
     const { cookie } = await sessionOf(app);
-    const token = await mintTestCsrfToken(CSRF_SECRET, POST_PATH);
+    const token = await issueTestCsrfToken(APP_KEY, POST_PATH);
 
     expect(await answerOf(await postTo(app, POST_PATH, { cookie, "X-CSRF-Token": token }))).toEqual({ status: 403, body: "Forbidden" });
   });
@@ -278,7 +278,7 @@ describe("registerMiddleware — the order of origin, rate limit and CSRF across
 
   it("admits a same-origin POST with a valid token through every group to the handler", async () => {
     const limiter = recordingLimiter(true);
-    const token = await mintTestCsrfToken(CSRF_SECRET, POST_PATH);
+    const token = await issueTestCsrfToken(APP_KEY, POST_PATH);
     const res = await postTo(app, POST_PATH, { "X-CSRF-Token": token }, limiter.env);
 
     expect(await answerOf(res)).toEqual({ status: 200, body: '["guard"]' });
@@ -311,7 +311,7 @@ describe("registerMiddleware — what a group's refusal hook is handed", () => {
 
   it("refuses a body-borne token in a form over the cap with 413, reason too-large", async () => {
     const padding = "a".repeat(FORM_MAX_BYTES_DEFAULT);
-    const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await mintTestCsrfToken(CSRF_SECRET, POST_PATH), padding }).toString();
+    const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await issueTestCsrfToken(APP_KEY, POST_PATH), padding }).toString();
     const res = await postTo(app, POST_PATH, {}, recordingLimiter(true).env, body);
 
     expect(res.status).toBe(413);
@@ -337,7 +337,7 @@ type StoredRecord = { level: string; message: string; data: Record<string, unkno
 
 /** Every record the KV sink stored for one request through `app`. */
 async function recordsOf(app: ProbeApp, env: AppEnv, headers: Record<string, string>): Promise<StoredRecord[]> {
-  const kv = fakeKV();
+  const kv = createFakeKV();
   await postTo(app, POST_PATH, headers, { ...env, LOGS_KV: kv } as unknown as AppEnv);
   const { keys } = await kv.list();
   return Promise.all(keys.map(async (key) => JSON.parse((await kv.get(key.name, { type: "text" })) ?? "null") as StoredRecord));
@@ -436,7 +436,7 @@ describe("registerMiddleware — log redaction", () => {
       requestLog.get(getAppContext(context)).info("redaction.probe", { ...SENSITIVE, submission: SUBMISSION, ...PLAIN });
       return new Response(null, { status: 204 });
     });
-    const kv = fakeKV();
+    const kv = createFakeKV();
     const res = await app.request("/probe-log", {}, { ...ENV, LOGS_KV: kv } as unknown as AppEnv);
     expect(res.status).toBe(204);
     const { keys } = await kv.list();

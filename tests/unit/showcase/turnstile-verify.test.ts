@@ -2,13 +2,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { Forge } from "@y-core/forge/app";
-import { createLogger, requestLogger } from "@y-core/forge/logging";
-import { elementOf, innerOf, mintTestCsrfToken, quietChannel } from "@y-core/forge/testing";
+import { createLogger, createRequestLogger } from "@y-core/forge/logging";
+import { findElement, readInnerMarkup, issueTestCsrfToken, createQuietChannel } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { createTurnstileVerifyController } from "../../../src/showcase/controllers/turnstile-verify";
 import { showcaseRouteMap } from "../../../src/showcase/routes";
-import { CONFIG_ENV, CSRF_SECRET } from "../../env";
+import { APP_KEY, CONFIG_ENV } from "../../env";
 
 const VERIFY_URL = "https://example.com/showcase/ui/api/turnstile-verify";
 
@@ -25,8 +25,8 @@ afterAll(() => {
 });
 
 const createVerifyApp = () => {
-  const app = new Forge<AppEnv>(createLogger("app", { channels: [quietChannel()] }));
-  app.use("*", requestLogger<AppEnv>({ channels: () => [quietChannel()] }));
+  const app = new Forge<AppEnv>(createLogger("app", { channels: [createQuietChannel()] }));
+  app.use("*", createRequestLogger<AppEnv>({ channels: () => [createQuietChannel()] }));
   app.map(
     showcaseRouteMap.api.turnstileVerify,
     createTurnstileVerifyController(() => "secret"),
@@ -43,14 +43,14 @@ const post = async (fields: Record<string, string>) => {
   const headers = {
     "Sec-Fetch-Site": "same-origin",
     "CF-Connecting-IP": "203.0.113.1",
-    "X-CSRF-Token": await mintTestCsrfToken(CSRF_SECRET, new URL(VERIFY_URL).pathname),
+    "X-CSRF-Token": await issueTestCsrfToken(APP_KEY, new URL(VERIFY_URL).pathname),
   };
   return createVerifyApp().request(VERIFY_URL, { method: "POST", body, headers }, GUARDED_ENV);
 };
 
 const alertParts = (html: string) => [
-  innerOf(elementOf(html, "div", 'data-slot="alert-title"')),
-  innerOf(elementOf(html, "div", 'data-slot="alert-description"')),
+  readInnerMarkup(findElement(html, "div", 'data-slot="alert-title"')),
+  readInnerMarkup(findElement(html, "div", 'data-slot="alert-description"')),
 ];
 
 describe("the Turnstile verify action, configured", () => {
@@ -77,8 +77,19 @@ describe("the Turnstile verify action, configured", () => {
     expect(html.includes("No secret key is configured")).toBe(false);
   });
 
+  it("refuses a token solved for another action with 422, naming the mismatch", async () => {
+    siteverifyAnswer = { success: true, hostname: "example.com", action: "contact" };
+    const res = await post({ email: "ada@example.com", "cf-turnstile-response": "a-widget-token" });
+
+    expect(res.status).toBe(422);
+    expect(alertParts(await res.text())).toEqual([
+      "Refused by the turnstile guard",
+      "The token was minted for a different action than the route expected.",
+    ]);
+  });
+
   it("answers Verified when siteverify passes a token minted for the request's own host", async () => {
-    siteverifyAnswer = { success: true, hostname: "example.com" };
+    siteverifyAnswer = { success: true, hostname: "example.com", action: "playground" };
     const res = await post({ email: "ada@example.com", "cf-turnstile-response": "a-widget-token" });
 
     expect(res.status).toBe(200);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import { createPdfImage } from "@y-core/forge/render/pdf";
-import { createTestContext, fakeAssetsFetcher } from "@y-core/forge/testing";
+import { createTestContext, createFakeAssetsFetcher } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { loadReportArtwork } from "../../../src/showcase/services/report-artwork";
@@ -14,11 +14,11 @@ const CHART = new Uint8Array(readFileSync("src/showcase/assets/report-chart.png"
 const MARK_PATH = "/assets/marks/report-mark.json";
 const CHART_PATH = "/assets/img/report-chart.png";
 
-type BuiltFiles = Parameters<typeof fakeAssetsFetcher>[0];
+type BuiltFiles = Parameters<typeof createFakeAssetsFetcher>[0];
 
 function contextServing(files: BuiltFiles) {
   return createTestContext<AppEnv>(new Request("https://example.com/showcase/pdf/report"), {
-    env: { ASSETS: fakeAssetsFetcher(files) } as unknown as AppEnv,
+    env: { ASSETS: createFakeAssetsFetcher(files) } as unknown as AppEnv,
   });
 }
 

@@ -1,20 +1,20 @@
 import type { MiddlewareContribution } from "@y-core/forge/app";
-import { contextVar } from "@y-core/forge/context";
+import { createContextVar } from "@y-core/forge/context";
 import type { AppContext, Middleware } from "@y-core/forge/context";
-import { createKeyRingResolver, importKeyRing, parseKeyRingSecrets } from "@y-core/forge/crypto/keyring";
+import { createKeyRingResolver, importKeyRing } from "@y-core/forge/crypto/keyring";
 import type { KeyRingResolver } from "@y-core/forge/crypto/keyring";
-import { requestLogger } from "@y-core/forge/logging";
+import { createRequestLogger } from "@y-core/forge/logging";
 import type { LogChannel, LogRecord } from "@y-core/forge/logging";
-import { forMethod } from "@y-core/forge/router";
-import { createWebhookSigningResolver, parseWebhookSecrets, requireFormContentType, routeKeySuffix } from "@y-core/forge/security";
+import { createMethodFilter } from "@y-core/forge/router";
+import { createWebhookSigningResolver, parseWebhookSecrets, requireFormContentType, deriveRouteKeySuffix } from "@y-core/forge/security";
 import type { RateLimitOptions, WebhookSigning } from "@y-core/forge/security";
 
 import { configStore, originPolicy } from "../../app/config";
 import type { AppCsrfScope, AppEnv } from "../../app/types";
 import { SHOWCASE_PATHS } from "../model/paths";
 
-/** The key ring every R2 objects link is signed and verified with. */
-export const objectLinkRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(parseKeyRingSecrets(configStore.get(env).showcase.signedUrlKeyRing));
+/** The `APP_KEY` ring every R2 objects link is signed and verified with. */
+export const objectLinkRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(configStore.get(env).security.appKey);
 
 /** `objectLinkRing`, imported once per env. */
 export const resolveObjectLinkRing = createKeyRingResolver(objectLinkRing);
@@ -45,7 +45,7 @@ export async function resolveShowcaseWebhooks(c: AppContext<AppEnv>): Promise<Sh
 /** The showcase POSTs' budget on `SHOWCASE_RATE_LIMITER`, keyed `<ip>:<route pattern>` so one demo's limit is not another's. */
 export const showcaseLimitPolicy = {
   binding: "SHOWCASE_RATE_LIMITER",
-  keySuffix: routeKeySuffix,
+  keySuffix: deriveRouteKeySuffix,
   methods: ["POST"],
 } satisfies RateLimitOptions<AppEnv>;
 
@@ -69,7 +69,7 @@ export function createShowcaseMiddleware(): MiddlewareContribution<AppEnv> {
     guards: [
       {
         paths: [...STATE_CHANGING_POSTS, ...RENDER_ONLY_POSTS],
-        shape: [forMethod("POST", requireFormContentType())],
+        shape: [createMethodFilter("POST", requireFormContentType())],
         origin: originPolicy,
         rateLimit: showcaseLimitPolicy,
       },
@@ -78,10 +78,10 @@ export function createShowcaseMiddleware(): MiddlewareContribution<AppEnv> {
 }
 
 /** The value the context page's own middleware publishes for its handler to read. */
-export const contextStampCtx = contextVar<string>("showcaseContextStamp");
+export const contextStampCtx = createContextVar<string>("showcaseContextStamp");
 
 /** The records the context page's logger has written during this request, in order. */
-export const contextRecordsCtx = contextVar<readonly LogRecord[]>("showcaseContextRecords");
+export const contextRecordsCtx = createContextVar<readonly LogRecord[]>("showcaseContextRecords");
 
 /** Publishes a fixed value on `contextStampCtx` before the context page's handler runs. */
 export const stampContext: Middleware = (context, next) => {
@@ -90,7 +90,7 @@ export const stampContext: Middleware = (context, next) => {
 };
 
 /** A request logger for the context page whose only channel holds this request's records in memory. */
-export const contextRequestLogger = requestLogger<AppEnv>({ prefix: "showcase-context", channels: (c) => [memoryChannelOn(c)] });
+export const contextRequestLogger = createRequestLogger<AppEnv>({ prefix: "showcase-context", channels: (c) => [memoryChannelOn(c)] });
 
 function memoryChannelOn(c: AppContext<AppEnv>): LogChannel {
   const records: LogRecord[] = [];

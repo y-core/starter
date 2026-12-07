@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
-import { attrOf, elementOf, innerOf, mintTestCsrfToken, tagOf } from "@y-core/forge/testing";
+import { readAttribute, findElement, readInnerMarkup, issueTestCsrfToken, findTag } from "@y-core/forge/testing";
 
-import { CSRF_SECRET } from "../../env";
+import { APP_KEY } from "../../env";
 import { app } from "../app";
 import { createShowcaseEnv } from "./env";
 
@@ -32,7 +32,7 @@ const CATALOG_PAGES = [
     path: "/showcase/ui/runtime",
     label: "Runtime",
     needs:
-      "This app&#39;s showcase scopes (src/showcase/client/scopes.ts, imported by src/client/main.ts) and a call to resume() — signals drive the bound controls through bindControls, and lazy() holds the panel module back until its anchor is seen.",
+      "This app&#39;s showcase scopes (src/showcase/client/scopes.ts, imported by src/client/main.ts) and a call to resume() — signals drive the bound controls through bindControls, and registerLazyImport() holds the panel module back until its anchor is seen.",
   },
   {
     path: "/showcase/ui/htmx",
@@ -62,16 +62,16 @@ describe("catalog pages", () => {
         const text = await res.text();
 
         expect(res.status).toBe(200);
-        expect(elementOf(text, "title")).toBe(`<title>${label} — Forge Studio</title>`);
-        expect(elementOf(text, "meta", 'name="robots"')).toBe(NOINDEX);
+        expect(findElement(text, "title")).toBe(`<title>${label} — Forge Studio</title>`);
+        expect(findElement(text, "meta", 'name="robots"')).toBe(NOINDEX);
       });
 
       it("heads the page with its label and states what it needs beneath", async () => {
         const text = await (await app.request(path, {}, MINIMUM_ENV)).text();
-        const heading = elementOf(text, "h1");
+        const heading = findElement(text, "h1");
 
-        expect(innerOf(heading)).toBe(`UI Component Showcase — ${label}`);
-        expect(innerOf(elementOf(text.slice(text.indexOf(heading) + heading.length), "p"))).toBe(needs);
+        expect(readInnerMarkup(heading)).toBe(`UI Component Showcase — ${label}`);
+        expect(readInnerMarkup(findElement(text.slice(text.indexOf(heading) + heading.length), "p"))).toBe(needs);
       });
 
       it("speaks only through the layout's Announcer, one polite region and one assertive", async () => {
@@ -84,9 +84,9 @@ describe("catalog pages", () => {
 
       it("leaves the flash container visual, never a live region of its own", async () => {
         const text = await (await app.request(path, {}, MINIMUM_ENV)).text();
-        const container = tagOf(text, 'id="flash-container"');
+        const container = findTag(text, 'id="flash-container"');
 
-        expect(attrOf(container, "data-slot")).toBe("toast-container");
+        expect(readAttribute(container, "data-slot")).toBe("toast-container");
         expect(liveMarkers(container)).toEqual([]);
       });
     });
@@ -97,7 +97,7 @@ describe("the Flash band's createFlash action", () => {
   const FLASH_URL = "https://example.com/showcase/ui/api/flash";
   const FORM_POST = { "Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": "same-origin" };
   const CALLER = { "CF-Connecting-IP": "203.0.113.1" };
-  const flashToken = () => mintTestCsrfToken(CSRF_SECRET, new URL(FLASH_URL).pathname);
+  const flashToken = () => issueTestCsrfToken(APP_KEY, new URL(FLASH_URL).pathname);
   const post = async (headers: Record<string, string> = {}) =>
     app.request(
       FLASH_URL,
@@ -116,12 +116,12 @@ describe("the Flash band's createFlash action", () => {
   it("hands the message to the next page's FlashContainer once, and clears the cookie as it reads", async () => {
     const pair = ((await post()).headers.getSetCookie().find((header) => header.startsWith("show-flash=")) ?? "").split(";")[0] ?? "";
     const res = await app.request("https://example.com/showcase/ui/htmx", { headers: { cookie: pair } }, MINIMUM_ENV);
-    const container = elementOf(await res.text(), "section", 'id="flash-container"');
+    const container = findElement(await res.text(), "section", 'id="flash-container"');
 
-    expect(innerOf(elementOf(container, "div", 'data-slot="toast-description"'))).toBe(
+    expect(readInnerMarkup(findElement(container, "div", 'data-slot="toast-description"'))).toBe(
       "Written by createFlash before the redirect, read once by this page.",
     );
-    expect(attrOf(container, "data-tone", 'data-slot="toast"')).toBe("success");
+    expect(readAttribute(container, "data-tone", 'data-slot="toast"')).toBe("success");
     expect(
       res.headers
         .getSetCookie()
@@ -171,7 +171,7 @@ describe("the Flash band's createFlash action", () => {
 
   it("accepts the token the HTMX page's flash form carries, sent as the form field", async () => {
     const page = await (await app.request("https://example.com/showcase/ui/htmx", {}, MINIMUM_ENV)).text();
-    const token = attrOf(elementOf(page, "form", 'action="/showcase/ui/api/flash"'), "value", `name="${CSRF_FIELD_DEFAULT}"`);
+    const token = readAttribute(findElement(page, "form", 'action="/showcase/ui/api/flash"'), "value", `name="${CSRF_FIELD_DEFAULT}"`);
 
     const res = await app.request(
       FLASH_URL,

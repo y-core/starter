@@ -5,7 +5,7 @@ import { AUTH_ROUTE_GROUPS } from "@y-core/forge/auth/web";
 import type { AuthRouteMaps } from "@y-core/forge/auth/web";
 import type { Refusal } from "@y-core/forge/context";
 import { Route } from "@y-core/forge/router";
-import { buildRequest, createTestContext, quietChannel } from "@y-core/forge/testing";
+import { buildRequest, createTestContext, createQuietChannel } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { authSessionGuard, createAuthApproval } from "../../../src/auth/app/auth";
@@ -26,7 +26,7 @@ const renderAdminPage = () => new Response(ADMIN_PAGE, { status: 403 });
 
 function contribution() {
   return createAuthMiddleware(createAuthApproval(authGuardedRoutes.approval), renderAdminPage, authGuardedRoutes, () =>
-    createConsoleNotifier([quietChannel()]),
+    createConsoleNotifier([createQuietChannel()]),
   );
 }
 

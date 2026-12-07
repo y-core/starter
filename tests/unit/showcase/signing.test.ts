@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 
-import { importKeyRing, parseKeyRingSecrets } from "@y-core/forge/crypto/keyring";
+import { importKeyRing } from "@y-core/forge/crypto/keyring";
 import type { KeyRing } from "@y-core/forge/crypto/keyring";
 import { createWebhookSigning } from "@y-core/forge/security";
 
 import type { SigningDemo } from "../../../src/showcase/model/types";
 import { runSigningDemo } from "../../../src/showcase/services/signing";
-import { SHOWCASE_SIGNED_URL_KEY_RING, SHOWCASE_WEBHOOK_SECRET } from "../../env";
+import { APP_KEY_SLOTS, SHOWCASE_WEBHOOK_SECRET } from "../../env";
 
 const NOW = 1_795_348_800_000;
 const MESSAGE_ID = "msg_2f6a1c9d";
@@ -16,7 +16,7 @@ let ring: KeyRing;
 let demo: SigningDemo;
 
 beforeAll(async () => {
-  ring = await importKeyRing(parseKeyRingSecrets(SHOWCASE_SIGNED_URL_KEY_RING));
+  ring = await importKeyRing(APP_KEY_SLOTS);
   const secrets = [SHOWCASE_WEBHOOK_SECRET];
   demo = await runSigningDemo(
     {

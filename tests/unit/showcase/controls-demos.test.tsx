@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { attrOf, attrsOf, elementsOf, render, tagOf, tagsOf } from "@y-core/forge/testing";
-import { fieldId } from "@y-core/forge/ui/core";
+import { readAttribute, readAttributes, findElements, render, findTag, findTags } from "@y-core/forge/testing";
+import { deriveFieldId } from "@y-core/forge/ui/core";
 
 import type { ControlsDemoState } from "../../../src/showcase/model/types";
 import { SECTIONS } from "../../../src/showcase/views/catalog";
@@ -84,7 +84,7 @@ const LABEL_CLASS = "flex w-fit items-center gap-2 text-sm leading-snug font-med
 describe("ControlsDemos", () => {
   it("stamps exactly one resumable scope carrying the whole band state", () => {
     const state = JSON.stringify(STATE).replaceAll('"', "&quot;");
-    expect(tagsOf(html, 'data-scope="show-controls"')).toEqual([
+    expect(findTags(html, 'data-scope="show-controls"')).toEqual([
       `<div data-scope="show-controls" data-island-state="${state}" class="space-y-10">`,
     ]);
   });
@@ -104,19 +104,19 @@ describe("ControlsDemos", () => {
 
   it("paints the text and slider controls from the shared state", () => {
     expect(
-      [tagOf(html, 'data-field="text"'), tagOf(html, 'data-field="level"')].map((tag) => ({
-        slot: attrOf(tag, "data-slot"),
-        value: attrOf(tag, "value"),
-        id: attrOf(tag, "id"),
+      [findTag(html, 'data-field="text"'), findTag(html, 'data-field="level"')].map((tag) => ({
+        slot: readAttribute(tag, "data-slot"),
+        value: readAttribute(tag, "value"),
+        id: readAttribute(tag, "id"),
       })),
     ).toEqual([
-      { slot: "input", value: "Ada Lovelace", id: fieldId("text") },
-      { slot: "slider", value: "40", id: fieldId("level") },
+      { slot: "input", value: "Ada Lovelace", id: deriveFieldId("text") },
+      { slot: "slider", value: "40", id: deriveFieldId("level") },
     ]);
   });
 
   it("selects the state's unit and no other option", () => {
-    expect(elementsOf(body("controls-select"), "option")).toEqual([
+    expect(findElements(body("controls-select"), "option")).toEqual([
       '<option data-slot="select-option" value="mm" selected>Millimetres</option>',
       '<option data-slot="select-option" value="cm">Centimetres</option>',
       '<option data-slot="select-option" value="in">Inches</option>',
@@ -126,7 +126,7 @@ describe("ControlsDemos", () => {
   });
 
   it("checks the switch input the state enables", () => {
-    expect(tagOf(html, 'data-field="enabled"')).toBe(
+    expect(findTag(html, 'data-field="enabled"')).toBe(
       '<input data-slot="switch-input" type="checkbox" role="switch" class="peer sr-only" checked data-field="enabled" id="field-enabled" name="enabled">',
     );
   });
@@ -136,28 +136,28 @@ describe("ControlsDemos", () => {
   });
 
   it("checks exactly the radio the state aligns to", () => {
-    const items = tagsOf(body("controls-toggle-group"), 'data-slot="toggle-group-input"');
-    expect(items.map((item) => attrOf(item, "data-value"))).toEqual(["left", "center", "right", "regular", "medium", "bold"]);
-    expect(items.filter((item) => item.includes(" checked")).map((item) => attrOf(item, "data-value"))).toEqual(["center", "bold"]);
+    const items = findTags(body("controls-toggle-group"), 'data-slot="toggle-group-input"');
+    expect(items.map((item) => readAttribute(item, "data-value"))).toEqual(["left", "center", "right", "regular", "medium", "bold"]);
+    expect(items.filter((item) => item.includes(" checked")).map((item) => readAttribute(item, "data-value"))).toEqual(["center", "bold"]);
   });
 
   it("renders one readout per bound field, formatted by the contract", () => {
-    expect(elementsOf(html, "output")).toEqual(
+    expect(findElements(html, "output")).toEqual(
       READOUTS.map(([field, readout]) => `<output data-bind-text="${field}" class="${READOUT_CLASS}">${readout}</output>`),
     );
   });
 
   it("points every standalone label at the control it names", () => {
-    expect(tagsOf(html, 'data-slot="label"')).toEqual(
+    expect(findTags(html, 'data-slot="label"')).toEqual(
       ["native-name", "mirror", "text", "email", "unit", "precision", "level", "zoom", "notes", "summary", "count", "code", "pin", "avatar"].map(
-        (field) => `<label data-slot="label" for="${fieldId(field)}" class="${LABEL_CLASS}">`,
+        (field) => `<label data-slot="label" for="${deriveFieldId(field)}" class="${LABEL_CLASS}">`,
       ),
     );
   });
 
   it("names the switch from the label wrapping it, with no separate one", () => {
     const switchBody = body("controls-switch");
-    expect(elementsOf(switchBody, "label").map((label) => tagOf(label))).toEqual([
+    expect(findElements(switchBody, "label").map((label) => findTag(label))).toEqual([
       '<label data-slot="switch" data-orientation="horizontal" data-label-position="after" data-size="md" class="group/switch state-busy inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid">',
       '<label data-slot="switch" data-orientation="horizontal" data-label-position="before" data-size="md" class="group/switch state-busy inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid flex-row-reverse">',
     ]);
@@ -170,18 +170,18 @@ describe("ControlsDemos", () => {
 
     // Each item is its own `<label>` wrapping a radio — that is what makes the group work with no
     // script. What must not appear is a *standalone* `Label`, which would name a control twice.
-    expect(tagsOf(groupBody, 'data-slot="label"')).toEqual([]);
-    expect(tagsOf(groupBody, 'data-slot="toggle-group-item"')).toHaveLength(6);
-    expect(elementsOf(groupBody, "fieldset").map((fieldset) => attrOf(fieldset, "aria-label"))).toEqual(["Text alignment", "Font weight"]);
+    expect(findTags(groupBody, 'data-slot="label"')).toEqual([]);
+    expect(findTags(groupBody, 'data-slot="toggle-group-item"')).toHaveLength(6);
+    expect(findElements(groupBody, "fieldset").map((fieldset) => readAttribute(fieldset, "aria-label"))).toEqual(["Text alignment", "Font weight"]);
   });
 
   it("shows the same control twice, native beside bound", () => {
     const section = body("native-and-reactive");
-    expect(elementsOf(section, "h3")).toEqual([
+    expect(findElements(section, "h3")).toEqual([
       '<h3 class="text-sm font-semibold text-foreground">Native SSR</h3>',
       '<h3 class="text-sm font-semibold text-foreground">Bound</h3>',
     ]);
-    expect(tagsOf(section, 'data-slot="input"').map((tag) => attrsOf(tag)["data-field"])).toEqual([undefined, "mirror"]);
+    expect(findTags(section, 'data-slot="input"').map((tag) => readAttributes(tag)["data-field"])).toEqual([undefined, "mirror"]);
   });
 
   it("lists every band section in the catalog under one group", () => {

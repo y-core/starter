@@ -3,7 +3,7 @@ import type { MiddlewareContribution } from "@y-core/forge/app";
 import { getAppContext } from "@y-core/forge/context";
 import type { Middleware } from "@y-core/forge/context";
 import { isHxRequest, renderError } from "@y-core/forge/render/htmx";
-import { forMethod } from "@y-core/forge/router";
+import { createMethodFilter } from "@y-core/forge/router";
 import { isSafeMethod, requireFormContentType } from "@y-core/forge/security";
 
 import { originPolicy } from "../../app/config";
@@ -43,7 +43,7 @@ export function createContactMiddleware(): MiddlewareContribution<AppEnv> {
     guards: [
       {
         paths: [contactRouteMap.submit.href()],
-        shape: [forMethod("POST", requireFormContentType()), forMethod("POST", htmxOnlyGuard)],
+        shape: [createMethodFilter("POST", requireFormContentType()), createMethodFilter("POST", htmxOnlyGuard)],
         origin: originPolicy,
         rateLimit: { ...rateLimitPolicy, methods: ["POST"] },
         onRefuse: refuseIntoForm,

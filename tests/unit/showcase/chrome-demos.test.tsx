@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { attrOf, attrsOf, classesOf, render, tagsOf } from "@y-core/forge/testing";
+import { readAttribute, readAttributes, readClasses, render, findTags } from "@y-core/forge/testing";
 
 import { TURNSTILE_DEMO_DEFAULTS } from "../../../src/showcase/model/turnstile";
 import { ShowcaseContent } from "../../../src/showcase/views/components";
@@ -14,7 +14,8 @@ const page = () => render(<ShowcaseContent data={{ turnstile: TURNSTILE_DEMO_DEF
 const bodyOf = async (id: string) => sectionBodies(await page()).get(id) ?? "";
 
 /** Every opening tag whose `data-slot` carries `slot` as one of its space-separated tokens. */
-const slotTags = (html: string, slot: string) => tagsOf(html, "data-slot").filter((tag) => attrOf(tag, "data-slot").split(" ").includes(slot));
+const slotTags = (html: string, slot: string) =>
+  findTags(html, "data-slot").filter((tag) => readAttribute(tag, "data-slot").split(" ").includes(slot));
 
 /** Each rail's own markup, cut at the next rail's id — the rails are siblings in placement order. */
 function rails(body: string): Record<"rail" | "top" | "right" | "bottom", string> {
@@ -31,9 +32,9 @@ describe("ChromeToolbarSection", () => {
     const body = await bodyOf("chrome-toolbar");
     expect(
       [...body.matchAll(/<[a-z]+[^>]*role="toolbar"[^>]*>/g)].map((match) => [
-        attrOf(match[0], "id"),
-        attrOf(match[0], "data-orientation"),
-        attrOf(match[0], "aria-orientation"),
+        readAttribute(match[0], "id"),
+        readAttribute(match[0], "data-orientation"),
+        readAttribute(match[0], "aria-orientation"),
       ]),
     ).toEqual([
       ["show-toolbar-rail", "vertical", "vertical"],
@@ -45,8 +46,8 @@ describe("ChromeToolbarSection", () => {
 
   it("labels every action button with a title and an aria-label carrying the same text", async () => {
     const tags = slotTags(await bodyOf("chrome-toolbar"), "toolbar-action");
-    expect(tags.map((tag) => attrOf(tag, "aria-label"))).toEqual([...RAIL_LABELS, ...RAIL_LABELS, ...RAIL_LABELS, ...RAIL_LABELS]);
-    expect(tags.map((tag) => attrOf(tag, "title"))).toEqual(tags.map((tag) => attrOf(tag, "aria-label")));
+    expect(tags.map((tag) => readAttribute(tag, "aria-label"))).toEqual([...RAIL_LABELS, ...RAIL_LABELS, ...RAIL_LABELS, ...RAIL_LABELS]);
+    expect(tags.map((tag) => readAttribute(tag, "title"))).toEqual(tags.map((tag) => readAttribute(tag, "aria-label")));
   });
 
   it("routes the reset item through the invoker command and the others through the scope click channel", async () => {
@@ -56,7 +57,7 @@ describe("ChromeToolbarSection", () => {
       ["toggle", undefined, "toggle"],
       ["reset", "--reset", undefined],
     ];
-    expect(tags.map((tag) => attrsOf(tag)).map((attrs) => [attrs["data-ref"], attrs.command, attrs["data-on-click"]])).toEqual([
+    expect(tags.map((tag) => readAttributes(tag)).map((attrs) => [attrs["data-ref"], attrs.command, attrs["data-on-click"]])).toEqual([
       ...routing,
       ...routing,
       ...routing,
@@ -66,12 +67,12 @@ describe("ChromeToolbarSection", () => {
 
   it("points the vertical rail's reset command at the enclosing resumable scope", async () => {
     const reset = slotTags(rails(await bodyOf("chrome-toolbar")).rail, "toolbar-action").at(-1) ?? "";
-    expect([attrOf(reset, "command"), attrOf(reset, "commandfor")]).toEqual(["--reset", "show-toolbar"]);
+    expect([readAttribute(reset, "command"), readAttribute(reset, "commandfor")]).toEqual(["--reset", "show-toolbar"]);
   });
 
   it("draws every separator across the rail's own axis, one declared plus one between each group", async () => {
     const { rail, top, right, bottom } = rails(await bodyOf("chrome-toolbar"));
-    const orientations = (html: string) => slotTags(html, "toolbar-separator").map((tag) => attrOf(tag, "aria-orientation"));
+    const orientations = (html: string) => slotTags(html, "toolbar-separator").map((tag) => readAttribute(tag, "aria-orientation"));
     expect(orientations(rail)).toEqual(["horizontal", "horizontal", "horizontal"]);
     expect(orientations(top)).toEqual(["vertical", "vertical"]);
     expect(orientations(right)).toEqual(["horizontal", "horizontal", "horizontal"]);
@@ -81,7 +82,7 @@ describe("ChromeToolbarSection", () => {
   // A flyout opens away from its rail, so its `data-side` is the opposite of the rail's edge.
   it("gives each flyout-bearing rail an auto popover opening away from that rail's edge", async () => {
     const body = await bodyOf("chrome-toolbar");
-    expect(slotTags(body, "toolbar-flyout").map((tag) => [attrOf(tag, "popover"), attrOf(tag, "data-side")])).toEqual([
+    expect(slotTags(body, "toolbar-flyout").map((tag) => [readAttribute(tag, "popover"), readAttribute(tag, "data-side")])).toEqual([
       ["auto", "right"],
       ["auto", "left"],
       ["auto", "top"],
@@ -91,11 +92,9 @@ describe("ChromeToolbarSection", () => {
   it("dispatches the flyout's close through the scope and keeps it out of the roving item set", async () => {
     const title = slotTags(await bodyOf("chrome-toolbar"), "toolbar-title-action");
     const expected = ["closeOptions", "Close panel options", false];
-    expect(title.map((tag) => [attrOf(tag, "data-on-click"), attrOf(tag, "aria-label"), attrsOf(tag)["data-toolbar-item"] === ""])).toEqual([
-      expected,
-      expected,
-      expected,
-    ]);
+    expect(
+      title.map((tag) => [readAttribute(tag, "data-on-click"), readAttribute(tag, "aria-label"), readAttributes(tag)["data-toolbar-item"] === ""]),
+    ).toEqual([expected, expected, expected]);
   });
 
   it("renders the slot item's badge inside each rail and exactly one panel for them to drive", async () => {
@@ -108,7 +107,7 @@ describe("ChromeToolbarSection", () => {
 describe("ChromeNavbarSection", () => {
   it("renders all four placements and pins every demo bar into the page flow, not to the viewport", async () => {
     const bars = slotTags(await bodyOf("chrome-navbar"), "navbar");
-    expect(bars.map((tag) => [attrOf(tag, "id"), classesOf(tag).includes("static"), classesOf(tag).includes("sticky")])).toEqual([
+    expect(bars.map((tag) => [readAttribute(tag, "id"), readClasses(tag).includes("static"), readClasses(tag).includes("sticky")])).toEqual([
       ["show-navbar-top", true, false],
       ["show-navbar-rail", true, false],
       ["show-navbar-drawer", true, false],
@@ -120,7 +119,7 @@ describe("ChromeNavbarSection", () => {
   // An unplaced bar is `top`, and an unplaced `collapsible='always'` rail is `left`.
   it("names each bar's placement in its data-side", async () => {
     const bars = slotTags(await bodyOf("chrome-navbar"), "navbar");
-    expect(bars.map((tag) => [attrOf(tag, "id"), attrOf(tag, "data-side")])).toEqual([
+    expect(bars.map((tag) => [readAttribute(tag, "id"), readAttribute(tag, "data-side")])).toEqual([
       ["show-navbar-top", "top"],
       ["show-navbar-rail", "left"],
       ["show-navbar-drawer", "top"],
@@ -147,7 +146,7 @@ describe("ChromeNavbarSection", () => {
     // and again in its disclosure, then Admin; the rail renders the disclosures only.
     const bar = [...unfiltered(1 + 4 + 5 + 5), ["admin", true]];
     const rail = [...unfiltered(1 + 4 + 5), ["admin", true]];
-    expect(links.map((tag) => attrsOf(tag)).map((attrs) => [attrs["data-filter"], attrs.hidden === ""])).toEqual([
+    expect(links.map((tag) => readAttributes(tag)).map((attrs) => [attrs["data-filter"], attrs.hidden === ""])).toEqual([
       ...bar,
       ...rail,
       ...bar,
@@ -171,7 +170,7 @@ describe("ChromeNavbarSection", () => {
   // The rail renders its menus as disclosures at every width, so it has no submenu popup to name.
   it("namespaces the submenu popup id per bar, so the two copies of one definition never collide", async () => {
     const triggers = slotTags(await bodyOf("chrome-navbar"), "menu-submenu-trigger");
-    expect(triggers.map((tag) => attrOf(tag, "commandfor"))).toEqual([
+    expect(triggers.map((tag) => readAttribute(tag, "commandfor"))).toEqual([
       "navbar-menu-show-navbar-top-1",
       "navbar-menu-show-navbar-drawer-1",
       "navbar-menu-show-navbar-bottom-1",
@@ -181,6 +180,6 @@ describe("ChromeNavbarSection", () => {
 
   it("offers the three filter tokens as buttons dispatching one shared scope action", async () => {
     const buttons = [...(await bodyOf("chrome-navbar")).matchAll(/<button[^>]*data-on-click="setFilters"[^>]*>/g)].map((match) => match[0]);
-    expect(buttons.map((tag) => attrsOf(tag)["data-filters"])).toEqual(["", "user", "user admin"]);
+    expect(buttons.map((tag) => readAttributes(tag)["data-filters"])).toEqual(["", "user", "user admin"]);
   });
 });

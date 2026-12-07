@@ -3,7 +3,7 @@
 import { ACCEPTED_CONTRAST } from "@y-core/forge/ui/contracts/theme";
 import type { AcceptedContrastRow } from "@y-core/forge/ui/contracts/theme";
 
-// Re-derived with forge's own `contrastRatio` over each step's resolved sRGB, in both modes, against
+// Re-derived with forge's own `computeContrastRatio` over each step's resolved sRGB, in both modes, against
 // every surface `--border` is drawn on — the figures below are measured, never carried over.
 /** `--border` at this app's own gray ramp, replacing forge's row for the same token. */
 const BORDER: AcceptedContrastRow = {

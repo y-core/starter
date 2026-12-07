@@ -653,7 +653,7 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     ],
   },
   {
-    name: "toneSurface",
+    name: "resolveToneSurfaceClasses",
     barrel: "core",
     section: "tone-surface",
     where: "ToneSurfaceSection",
@@ -909,7 +909,7 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     axes: [{ axis: "scope", value: "drawer", marker: { kind: "pattern", source: 'data-scope="show-nav-drawer"' } }],
   },
   {
-    name: "afterTransitions",
+    name: "registerAfterTransitions",
     barrel: "extra",
     section: "after-transitions",
     where: "AfterTransitionsSection",

@@ -23,7 +23,7 @@ export const DISABLED_TAB = { label: "Archived", panel: "Archived projects are r
 
 /** The note above the tone-surface matrix. @internal */
 export const TONE_SURFACE_NOTE =
-  "toneSurface paints a surface in the same tone and appearance as toneVariants, without the hover feedback, for a box the pointer cannot act on.";
+  "resolveToneSurfaceClasses paints a surface in the same tone and appearance as resolveToneClasses, without the hover feedback, for a box the pointer cannot act on.";
 
 /** The flash-after-redirect demo's copy: the form's button and the message the next page shows. @internal */
 export const FLASH_REDIRECT = {
@@ -95,7 +95,7 @@ export const D1_QUERIES = {
 /** The context page's copy: its heading, the facts its handler read, and the logged records. @internal */
 export const CONTEXT_LOGGING = {
   title: "Context & logging",
-  lede: "The route's own middleware sets a contextVar and swaps in a request logger whose channel keeps this request's records in memory. The handler reads the variable and matchedRoutePattern, logs one record carrying a demo email, and shows what the channel received after redaction.",
+  lede: "The route's own middleware sets a createContextVar variable and swaps in a request logger whose channel keeps this request's records in memory. The handler reads the variable and matchedRoutePattern, logs one record carrying a demo email, and shows what the channel received after redaction.",
   panel: { title: "Read in the handler", description: "The pattern stays the same whether or not the optional segment is present." },
   labels: { pattern: "Route pattern", sample: "Sample segment", stamp: "Context variable" },
   noSample: "None",
@@ -108,7 +108,7 @@ export const CONTEXT_LOGGING = {
 /** The signing page's copy: its heading, then each primitive's panel and the rows it shows. @internal */
 export const SIGNING = {
   title: "Signing and sealing",
-  lede: "Every result below is computed on the server for this request, from the SHOWCASE_SIGNED_URL_KEY_RING key ring and the SHOWCASE_WEBHOOK_SECRET webhook secret. Each primitive is shown succeeding, then refusing.",
+  lede: "Every result below is computed on the server for this request, from the APP_KEY key ring and the SHOWCASE_WEBHOOK_SECRET webhook secret. Each primitive is shown succeeding, then refusing.",
   sealing: {
     title: "At-rest sealing",
     description:
@@ -167,7 +167,7 @@ export const HTMX_DIALOG_COPY: Readonly<Record<DialogTopic, { title: string; bod
   },
   trigger: {
     title: "One button, two jobs",
-    body: "asyncDialogTrigger adds the hx-get and the target that load this body, and the command and ARIA popup attributes that open the modal.",
+    body: "createAsyncDialogTriggerAttrs adds the hx-get and the target that load this body, and the command and ARIA popup attributes that open the modal.",
   },
   target: {
     title: "Only the body changes",

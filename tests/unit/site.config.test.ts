@@ -2,17 +2,17 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import { assets, ICON_LINKS } from "@assets";
-import { routePaths } from "@y-core/forge/router";
+import { listRoutePaths } from "@y-core/forge/router";
 import { EXPRESSION_MAX_CHARS, resolveSiteConfig } from "@y-core/forge/site";
 import type { ResolvedSiteConfig, SiteConfig, ZoneRule } from "@y-core/forge/site";
-import { zoneAllows } from "@y-core/forge/testing/zone";
+import { matchesAllowExpression } from "@y-core/forge/testing/zone";
 
 import * as authRouting from "../../src/auth/routes"; /* feature:auth */
 import * as contactRouting from "../../src/contact/routes"; /* feature:contact */
 import { routes } from "../../src/routes";
 import * as showcaseRouting from "../../src/showcase/routes"; /* feature:showcase */
 
-type RouteMap = Parameters<typeof routePaths>[0];
+type RouteMap = Parameters<typeof listRoutePaths>[0];
 type PlanZoneRules = (config: ResolvedSiteConfig) => ReadonlyArray<{ name: string; desired: readonly ZoneRule[] }>;
 
 const SITE_CONFIG = new URL("../../config/site.config.ts", import.meta.url).href;
@@ -37,7 +37,7 @@ function allowClauses(rule: ZoneRule): string {
 }
 
 function admits(rule: ZoneRule, path: string): boolean {
-  return zoneAllows(allowClauses(rule), path);
+  return matchesAllowExpression(allowClauses(rule), path);
 }
 
 function concrete(pattern: string): string {
@@ -45,7 +45,7 @@ function concrete(pattern: string): string {
 }
 
 function servedPaths(routing: Record<string, unknown>): string[] {
-  return Object.values(routing).flatMap((value) => (typeof value === "string" ? [value] : routePaths(value as RouteMap)));
+  return Object.values(routing).flatMap((value) => (typeof value === "string" ? [value] : listRoutePaths(value as RouteMap)));
 }
 
 function refusedOf(rule: ZoneRule, paths: readonly string[]): string[] {
@@ -72,7 +72,7 @@ describe("config/site.config.ts zone rules", () => {
   });
 
   it("admits every route of the core route map, on every method", () => {
-    const paths = routePaths(routes);
+    const paths = listRoutePaths(routes);
     expect(paths.length).toBeGreaterThan(0);
     expect(refusedOf(allowRule(), paths)).toEqual([]);
   });

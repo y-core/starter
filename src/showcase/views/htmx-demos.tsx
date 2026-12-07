@@ -1,7 +1,14 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 
-import { asyncDialogTrigger, infiniteScroll, oobAppend, oobSwap, renderSuccess, renderValidationErrors } from "@y-core/forge/render/htmx";
+import {
+  createAsyncDialogTriggerAttrs,
+  createInfiniteScrollAttrs,
+  createOobAppendAttrs,
+  createOobSwapAttrs,
+  renderSuccess,
+  renderValidationErrors,
+} from "@y-core/forge/render/htmx";
 import type { FC } from "@y-core/forge/render/jsx";
 import { Button, Dialog, FormField, Input } from "@y-core/forge/ui/core";
 
@@ -35,7 +42,7 @@ export const FeedFragment: FC<{ data: FeedData }> = ({ data }) => {
           <li
             key={item}
             class={FEED_ROW_CLASS}
-            {...(sentinel ? infiniteScroll({ get: `${SHOWCASE_PATHS.api.feed}?page=${next}`, target: `#${SHOW_FEED_ID}` }) : {})}>
+            {...(sentinel ? createInfiniteScrollAttrs({ get: `${SHOWCASE_PATHS.api.feed}?page=${next}`, target: `#${SHOW_FEED_ID}` }) : {})}>
             {item}
           </li>
         );
@@ -56,10 +63,10 @@ export const DialogBodyFragment: FC<{ data: DialogData }> = ({ data }) => (
 /** Two out-of-band elements: a row appended to the log and the badge replaced whole. @public */
 export const OobFragment: FC<{ data: OobData }> = ({ data }) => (
   <>
-    <div {...oobAppend(`#${SHOW_OOB_LOG_ID}`)}>
+    <div {...createOobAppendAttrs(`#${SHOW_OOB_LOG_ID}`)}>
       <li>Added {data.item}</li>
     </div>
-    <span id={SHOW_OOB_BADGE_ID} class='text-sm text-muted-foreground' {...oobSwap({ selector: `#${SHOW_OOB_BADGE_ID}` })}>
+    <span id={SHOW_OOB_BADGE_ID} class='text-sm text-muted-foreground' {...createOobSwapAttrs({ selector: `#${SHOW_OOB_BADGE_ID}` })}>
       Last added: {data.item}
     </span>
   </>
@@ -82,7 +89,7 @@ export const HeadersFragment: FC<{ data: HeadersData }> = ({ data }) => {
     ["source", shown(data.hx.source)],
     ["target", shown(data.hx.target)],
     ["currentUrl", shown(data.hx.currentUrl)],
-    ["hxTarget", shown(data.target)],
+    ["readHxTarget", shown(data.target)],
   ];
   return (
     <dl id={SHOW_HEADERS_ID} class='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm'>
@@ -103,7 +110,7 @@ export const InfiniteScrollSection: FC = () => (
       <FeedFragment data={showcaseFeedPage(1)} />
     </ul>
     <CatalogNote>
-      Uses <code>infiniteScroll()</code>, which swaps <code>beforeend</code> on <code>revealed</code>.
+      Uses <code>createInfiniteScrollAttrs()</code>, which swaps <code>beforeend</code> on <code>revealed</code>.
     </CatalogNote>
   </CatalogPanel>
 );
@@ -119,7 +126,7 @@ export const AsyncDialogSection: FC = () => (
           tone='neutral'
           appearance='outline'
           size='sm'
-          {...asyncDialogTrigger({
+          {...createAsyncDialogTriggerAttrs({
             get: `${SHOWCASE_PATHS.api.dialog}?topic=${topic}`,
             target: `#${SHOW_DIALOG_BODY_ID}`,
             dialogId: SHOW_DIALOG_ID,
@@ -140,7 +147,7 @@ export const AsyncDialogSection: FC = () => (
       <Dialog.Content id={SHOW_DIALOG_BODY_ID} class='space-y-2' />
     </Dialog>
     <CatalogNote>
-      Uses <code>asyncDialogTrigger()</code> on a plain button: its invoker command opens the dialog.
+      Uses <code>createAsyncDialogTriggerAttrs()</code> on a plain button: its invoker command opens the dialog.
     </CatalogNote>
   </CatalogPanel>
 );
@@ -160,7 +167,7 @@ export const OobSection: FC = () => (
     </span>
     <ul id={SHOW_OOB_LOG_ID} class='space-y-1 text-sm text-foreground' />
     <CatalogNote>
-      Uses <code>oobAppend()</code> for the log and <code>oobSwap()</code> for the badge.
+      Uses <code>createOobAppendAttrs()</code> for the log and <code>createOobSwapAttrs()</code> for the badge.
     </CatalogNote>
   </CatalogPanel>
 );
@@ -221,7 +228,7 @@ export const ResponseHeadersSection: FC = () => (
     />
     <span hidden hx-get={`${SHOWCASE_PATHS.api.toast}?type=info`} hx-trigger={`${SHOW_HEADERS_EVENT} from:body`} hx-swap='none' />
     <CatalogNote>
-      Uses <code>hxHeaders()</code> on the response, and <code>readHxRequest()</code> with <code>hxTarget()</code> on the request.
+      Uses <code>createHxHeaders()</code> on the response, and <code>readHxRequest()</code> with <code>readHxTarget()</code> on the request.
     </CatalogNote>
   </CatalogPanel>
 );

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { attrOf, attrsOf, elementOf, elementsOf, innerOf, render, tagOf } from "@y-core/forge/testing";
+import { readAttribute, readAttributes, findElement, findElements, readInnerMarkup, render, findTag } from "@y-core/forge/testing";
 
 import { TURNSTILE_DEMO_DEFAULTS } from "../../../src/showcase/model/turnstile";
 import { ShowcaseContent } from "../../../src/showcase/views/components";
@@ -25,9 +25,9 @@ const occurrences = (html: string, needle: string) => html.split(needle).length 
 describe("FlashSection", () => {
   it("points the flash trigger at the toast endpoint as an out-of-band swap", async () => {
     const body = await bodyOf("htmx", "flash");
-    const trigger = [...body.matchAll(/<button[^>]*>/g)].map((match) => match[0]).find((tag) => attrsOf(tag)["hx-get"] !== undefined);
+    const trigger = [...body.matchAll(/<button[^>]*>/g)].map((match) => match[0]).find((tag) => readAttributes(tag)["hx-get"] !== undefined);
     expect(trigger).toBeDefined();
-    expect([attrOf(trigger ?? "", "hx-get"), attrOf(trigger ?? "", "hx-swap")]).toEqual(["/showcase/ui/api/toast?type=info", "none"]);
+    expect([readAttribute(trigger ?? "", "hx-get"), readAttribute(trigger ?? "", "hx-swap")]).toEqual(["/showcase/ui/api/toast?type=info", "none"]);
   });
 
   it("shows every severity Flash can emit, rather than describing them in prose", async () => {
@@ -49,9 +49,9 @@ describe("FlashSection", () => {
   });
 
   it("posts a form to the createFlash action, so the toast below arrives after a real redirect", async () => {
-    const form = elementOf(await bodyOf("htmx", "flash"), "form", 'action="/showcase/ui/api/flash"');
-    expect(attrsOf(form)).toEqual({ "data-slot": "form", method: "post", action: "/showcase/ui/api/flash" });
-    expect(attrsOf(form, 'type="submit"')).toEqual({ type: "submit", "data-slot": "button" });
+    const form = findElement(await bodyOf("htmx", "flash"), "form", 'action="/showcase/ui/api/flash"');
+    expect(readAttributes(form)).toEqual({ "data-slot": "form", method: "post", action: "/showcase/ui/api/flash" });
+    expect(readAttributes(form, 'type="submit"')).toEqual({ type: "submit", "data-slot": "button" });
   });
 
   it("renders the out-of-band wrapper hidden, since it is an instruction and not page content", async () => {
@@ -79,7 +79,7 @@ describe("LazySection", () => {
 
 const ROVING_LABELS = ["Inbox", "Drafts", "Sent", "Archive", "Spam", "Trash"];
 
-const buttonsOf = (html: string) => elementsOf(html, "button").map((button) => ({ tag: tagOf(button), label: innerOf(button) }));
+const buttonsOf = (html: string) => findElements(html, "button").map((button) => ({ tag: findTag(button), label: readInnerMarkup(button) }));
 
 const labelsWhere = (html: string, predicate: (tag: string) => boolean) =>
   buttonsOf(html)
@@ -96,7 +96,7 @@ describe("RovingFocusSection", () => {
   it("names the group as a vertical toolbar, so arrow keys are announced along the axis that moves", async () => {
     const body = await bodyOf("runtime", "roving-focus");
     const group = body.match(/<div[^>]*role="toolbar"[^>]*>/)?.[0] ?? "";
-    expect([attrOf(group, "role"), attrOf(group, "aria-orientation"), attrOf(group, "aria-label")]).toEqual([
+    expect([readAttribute(group, "role"), readAttribute(group, "aria-orientation"), readAttribute(group, "aria-label")]).toEqual([
       "toolbar",
       "vertical",
       "Mail folders",
@@ -106,20 +106,20 @@ describe("RovingFocusSection", () => {
   it("renders every folder as a ring item, in order", async () => {
     const body = await bodyOf("runtime", "roving-focus");
     expect(buttonsOf(body).map((button) => button.label)).toEqual(ROVING_LABELS);
-    expect(labelsWhere(body, (tag) => attrsOf(tag)["data-roving-item"] === "")).toEqual(ROVING_LABELS);
+    expect(labelsWhere(body, (tag) => readAttributes(tag)["data-roving-item"] === "")).toEqual(ROVING_LABELS);
   });
 
   it("marks exactly one initial tab stop, on Drafts", async () => {
     const body = await bodyOf("runtime", "roving-focus");
     expect(occurrences(body, "data-composite-item-active")).toBe(1);
-    expect(labelsWhere(body, (tag) => attrsOf(tag)["data-composite-item-active"] === "")).toEqual(["Drafts"]);
+    expect(labelsWhere(body, (tag) => readAttributes(tag)["data-composite-item-active"] === "")).toEqual(["Drafts"]);
   });
 
   it("disables only Sent natively and only Archive through aria-disabled", async () => {
     const body = await bodyOf("runtime", "roving-focus");
-    expect(labelsWhere(body, (tag) => attrsOf(tag).disabled === "")).toEqual(["Sent"]);
-    expect(labelsWhere(body, (tag) => attrsOf(tag)["aria-disabled"] !== undefined)).toEqual(["Archive"]);
-    expect(labelsWhere(body, (tag) => attrOf(tag, "aria-disabled") === "true")).toEqual(["Archive"]);
+    expect(labelsWhere(body, (tag) => readAttributes(tag).disabled === "")).toEqual(["Sent"]);
+    expect(labelsWhere(body, (tag) => readAttributes(tag)["aria-disabled"] !== undefined)).toEqual(["Archive"]);
+    expect(labelsWhere(body, (tag) => readAttribute(tag, "aria-disabled") === "true")).toEqual(["Archive"]);
   });
 
   it("leaves tabindex to the controller rather than rendering one on any item", async () => {
@@ -139,7 +139,7 @@ describe("NavDrawerSection", () => {
     const body = await bodyOf("runtime", "nav-drawer");
     const tags = [...body.matchAll(/<details[^>]*>/g)].map((match) => match[0]);
     expect(tags.length).toBe(1);
-    expect(attrOf(tags[0] ?? "", "data-ref")).toBe("nav-drawer-demo");
+    expect(readAttribute(tags[0] ?? "", "data-ref")).toBe("nav-drawer-demo");
     expect(/\sopen(?=[\s>=])/.test(tags[0] ?? "")).toBe(false);
   });
 
@@ -149,20 +149,20 @@ describe("NavDrawerSection", () => {
     const summaryAt = drawer.indexOf("<summary");
     const backdropAt = drawer.indexOf(backdrop);
     const panelAt = drawer.indexOf('data-slot="collapsible-content"');
-    expect([attrOf(backdrop, "aria-hidden"), attrOf(backdrop, "data-on-click")]).toEqual(["true", "closeDrawer"]);
+    expect([readAttribute(backdrop, "aria-hidden"), readAttribute(backdrop, "data-on-click")]).toEqual(["true", "closeDrawer"]);
     expect([summaryAt > -1, backdropAt > summaryAt, panelAt > backdropAt]).toEqual([true, true, true]);
   });
 
   it("gives the panel a Close button wired to the close action", async () => {
     const drawer = await drawerOf();
     const panel = drawer.slice(drawer.indexOf('data-slot="collapsible-content"'));
-    expect(buttonsOf(panel).map((button) => [button.label, attrOf(button.tag, "data-on-click")])).toEqual([["Close", "closeDrawer"]]);
+    expect(buttonsOf(panel).map((button) => [button.label, readAttribute(button.tag, "data-on-click")])).toEqual([["Close", "closeDrawer"]]);
   });
 
   it("closes the drawer from every in-page link it holds", async () => {
     const drawer = await drawerOf();
     const panel = drawer.slice(drawer.indexOf('data-slot="collapsible-content"'));
-    const links = [...panel.matchAll(/<a[^>]*>/g)].map((match) => [attrOf(match[0], "href"), attrOf(match[0], "data-on-click")]);
+    const links = [...panel.matchAll(/<a[^>]*>/g)].map((match) => [readAttribute(match[0], "href"), readAttribute(match[0], "data-on-click")]);
     expect(links).toEqual([
       ["#roving-focus", "closeDrawer"],
       ["#lazy", "closeDrawer"],
@@ -178,12 +178,12 @@ describe("NavDrawerSection", () => {
 describe("AfterTransitionsSection", () => {
   it("stamps the transition scope around a fading panel, its toggle and the idle status line", async () => {
     const body = await bodyOf("runtime", "after-transitions");
-    expect(attrsOf(body, 'data-scope="show-after-transitions"')).toEqual({ "data-scope": "show-after-transitions" });
-    expect(elementOf(body, "div", 'data-ref="transition-panel"')).toBe(
+    expect(readAttributes(body, 'data-scope="show-after-transitions"')).toEqual({ "data-scope": "show-after-transitions" });
+    expect(findElement(body, "div", 'data-ref="transition-panel"')).toBe(
       '<div data-ref="transition-panel" class="rounded-xl border border-border p-4 text-sm text-foreground data-faded:opacity-0 motion-safe:transition-opacity motion-safe:duration-500">This panel fades over half a second.</div>',
     );
-    expect(attrsOf(body, 'data-on-click="toggle-fade"')).toEqual({ type: "button", "data-slot": "button", "data-on-click": "toggle-fade" });
-    expect(elementOf(body, "p", 'data-ref="transition-status"')).toBe(
+    expect(readAttributes(body, 'data-on-click="toggle-fade"')).toEqual({ type: "button", "data-slot": "button", "data-on-click": "toggle-fade" });
+    expect(findElement(body, "p", 'data-ref="transition-status"')).toBe(
       '<p data-ref="transition-status" class="text-sm text-muted-foreground">Idle — press the button to fade the panel.</p>',
     );
   });

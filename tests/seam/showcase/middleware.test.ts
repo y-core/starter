@@ -1,16 +1,16 @@
 import { describe, expect, it } from "bun:test";
 
-import { fakeR2, mintTestCsrfToken } from "@y-core/forge/testing";
+import { createFakeR2, issueTestCsrfToken } from "@y-core/forge/testing";
 
 import { RATELIMITS } from "../../../src/app/env.schema";
 import type { AppEnv } from "../../../src/app/types";
 import { SHOWCASE_PATHS } from "../../../src/showcase/model/paths";
-import { CSRF_SECRET } from "../../env";
+import { APP_KEY } from "../../env";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
 import { createShowcaseEnv } from "./env";
 
-const ENV = createShowcaseEnv({ SHOWCASE_BUCKET: fakeR2() });
+const ENV = createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() });
 
 const POSTS = {
   flash: SHOWCASE_PATHS.api.flash,
@@ -30,7 +30,7 @@ const answerOf = async (path: string, headers: Record<string, string>) => {
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         "CF-Connecting-IP": "203.0.113.1",
-        "X-CSRF-Token": await mintTestCsrfToken(CSRF_SECRET, path),
+        "X-CSRF-Token": await issueTestCsrfToken(APP_KEY, path),
         ...headers,
       },
     },
@@ -62,7 +62,7 @@ describe("showcaseOriginGuard on every showcase POST", () => {
 function recordingLimiter(success: boolean) {
   const keys: string[] = [];
   const env = createShowcaseEnv({
-    SHOWCASE_BUCKET: fakeR2(),
+    SHOWCASE_BUCKET: createFakeR2(),
     SHOWCASE_RATE_LIMITER: {
       limit: async ({ key }: { key: string }) => {
         keys.push(key);
@@ -178,7 +178,7 @@ describe("a wrong method on the showcase POSTs", () => {
               Origin: SITE_ORIGIN,
               "Content-Type": "application/json",
               "CF-Connecting-IP": "203.0.113.1",
-              "X-CSRF-Token": await mintTestCsrfToken(CSRF_SECRET, path),
+              "X-CSRF-Token": await issueTestCsrfToken(APP_KEY, path),
             },
           },
           ENV,

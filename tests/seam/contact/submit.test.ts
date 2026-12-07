@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { CSRF_FIELD_DEFAULT, FORM_MAX_BYTES_DEFAULT, TURNSTILE_FIELD_DEFAULT } from "@y-core/forge/form";
-import { kvLogChannel } from "@y-core/forge/logging";
-import { buildRequest, captureLogs, createTestContext, fakeKV, mintTestCsrfToken, TURNSTILE_TEST_KEYS } from "@y-core/forge/testing";
+import { createKvLogChannel } from "@y-core/forge/logging";
+import { buildRequest, captureLogs, createTestContext, createFakeKV, issueTestCsrfToken, TURNSTILE_TEST_KEYS } from "@y-core/forge/testing";
 
 import { configStore, securityHeaders } from "../../../src/app/config";
 import { RATELIMITS } from "../../../src/app/env.schema";
@@ -10,7 +10,7 @@ import type { AppConfig, AppEnv } from "../../../src/app/types";
 import { contactAction } from "../../../src/contact/controllers/submit";
 import { ContactSchema } from "../../../src/contact/model/schema";
 import { createWorker } from "../../../src/worker";
-import { CONFIG_ENV, CSRF_SECRET } from "../../env";
+import { APP_KEY, CONFIG_ENV } from "../../env";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 import { PRODUCTION_CSP, normalisedCsp } from "../headers";
@@ -73,11 +73,11 @@ beforeAll(async () => {
       return new Response(null, { status: 202 });
     }
     if (url.toString() === TURNSTILE_URL) {
-      return new Response(JSON.stringify({ success: true, hostname: "localhost" }));
+      return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
     }
     return _savedFetch(url, ...args);
   };
-  _csrfToken = await mintTestCsrfToken(CSRF_SECRET, "/api/contact");
+  _csrfToken = await issueTestCsrfToken(APP_KEY, "/api/contact");
 });
 
 afterAll(() => {
@@ -130,7 +130,7 @@ describe("POST /api/contact — the message it delivers", () => {
         sent.push(String(init?.body));
         return new Response(null, { status: 202 });
       }
-      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost" }));
+      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
       return savedFetch(url, init);
     };
     try {
@@ -621,11 +621,34 @@ describe("POST /api/contact — Turnstile verification", () => {
     expect(await response.text()).toBe(refusal("name"));
   });
 
+  it("refuses a token solved for another form's action with the uniform 422 refusal", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => {
+      if (url.toString().includes("challenges.cloudflare.com")) {
+        return new Response(JSON.stringify({ success: true, hostname: "example.com", action: "auth-signin" }));
+      }
+      return new Response(null, { status: 202 });
+    };
+
+    const body = new URLSearchParams(VALID_FORM);
+    body.set("cf-turnstile-response", "valid-token");
+
+    try {
+      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: BASE_TEST_CONFIG });
+      const response = await contactAction(c);
+
+      expect(response.status).toBe(422);
+      expect(await response.text()).toBe(refusal("name"));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("proceeds to success when Turnstile verification passes", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (url) => {
       if (url.toString().includes("challenges.cloudflare.com")) {
-        return new Response(JSON.stringify({ success: true, hostname: "example.com" }));
+        return new Response(JSON.stringify({ success: true, hostname: "example.com", action: "contact" }));
       }
       return new Response(null, { status: 202 });
     };
@@ -648,27 +671,26 @@ describe("POST /api/contact — Turnstile verification", () => {
 describe("POST /api/contact — Cloudflare's Turnstile testing secret", () => {
   const TESTING_ENV = { ...MINIMUM_ENV, TURNSTILE_SECRET_KEY: TURNSTILE_TEST_KEYS.secret.pass } as unknown as AppEnv;
 
-  const siteverifyElsewhere = async (url: URL | RequestInfo) => {
-    if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: DEV_HOSTNAME }));
-    return new Response(null, { status: 202 });
-  };
-
-  async function submit(env: AppEnv): Promise<Response> {
+  it("fails the production entry with a 500 before calling siteverify", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = siteverifyElsewhere as typeof globalThis.fetch;
+    const called: string[] = [];
+    globalThis.fetch = (async (url: URL | RequestInfo) => {
+      called.push(url.toString());
+      return new Response(JSON.stringify({ success: true, hostname: DEV_HOSTNAME, action: "contact" }));
+    }) as typeof globalThis.fetch;
 
     try {
-      return await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() }, env);
+      const response = await app.request(
+        "/api/contact",
+        { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
+        TESTING_ENV,
+      );
+
+      expect(response.status).toBe(500);
+      expect(called).not.toContain(TURNSTILE_URL);
     } finally {
       globalThis.fetch = originalFetch;
     }
-  }
-
-  it("refuses a token verified against another hostname on the production entry", async () => {
-    const response = await submit(TESTING_ENV);
-
-    expect(response.status).toBe(422);
-    expect(await response.text()).toBe(refusal("name"));
   });
 });
 
@@ -890,7 +912,7 @@ describe("POST /api/contact — the guard order: shape, origin, rate limit, then
 });
 
 describe("POST /api/contact — body-read semantics", () => {
-  // `formToObject` leaves an absent field absent rather than substituting `""`, so a non-optional
+  // `convertFormToObject` leaves an absent field absent rather than substituting `""`, so a non-optional
   // `phone` would 422 every submission that omits the optional input.
   it("succeeds when the optional phone field is absent entirely", async () => {
     const body = new URLSearchParams({
@@ -1000,7 +1022,7 @@ describe("POST /api/contact — email delivery failure", () => {
       if (url.toString() === EMAIL_API_URL) {
         return new Response("Service Unavailable", { status: 503 });
       }
-      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "example.com" }));
+      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "example.com", action: "contact" }));
       return savedFetch(url);
     };
 
@@ -1022,7 +1044,7 @@ describe("POST /api/contact — email delivery failure", () => {
     const savedFetch = globalThis.fetch;
     globalThis.fetch = async (url, ...args) => {
       if (url.toString() === EMAIL_API_URL) return new Response("Service Unavailable", { status: 503 });
-      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost" }));
+      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
       return savedFetch(url, ...args);
     };
     try {
@@ -1048,14 +1070,14 @@ describe("POST /api/contact — email delivery failure", () => {
     const savedFetch = globalThis.fetch;
     globalThis.fetch = async (url, ...args) => {
       if (url.toString() === EMAIL_API_URL) return provider();
-      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost" }));
+      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
       return savedFetch(url, ...args);
     };
 
-    const kv = fakeKV();
+    const kv = createFakeKV();
     const capture = captureLogs();
     try {
-      const response = await createWorker(securityHeaders, () => [capture.channel, kvLogChannel(kv)]).request(
+      const response = await createWorker(securityHeaders, () => [capture.channel, createKvLogChannel(kv)]).request(
         "/api/contact",
         { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
         MINIMUM_ENV,

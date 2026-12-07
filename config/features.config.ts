@@ -18,7 +18,8 @@ export default defineFeatures({
         "config/steps.config.ts",
         "wrangler.jsonc",
         ".oxlintrc.json",
-        ".dev.vars.example",
+        "src/app/secrets.ts",
+        "src/app/secrets.fixtures.ts",
         "tests/env.ts",
         "tests/unit/site.config.test.ts",
         "tests/seam/layout.test.ts",
@@ -45,13 +46,21 @@ export default defineFeatures({
     // feature:email:begin
     email: {
       directories: ["src/email/", "tests/unit/email/"],
-      seams: ["src/app/config.ts", "config/steps.config.ts", "wrangler.jsonc", ".dev.vars.example", "tests/env.ts", "CLAUDE.md"],
+      seams: [
+        "src/app/config.ts",
+        "config/steps.config.ts",
+        "wrangler.jsonc",
+        "src/app/secrets.ts",
+        "src/app/secrets.fixtures.ts",
+        "tests/env.ts",
+        "CLAUDE.md",
+      ],
     },
     // feature:email:end
     // feature:turnstile:begin
     turnstile: {
       directories: ["tests/seam/turnstile/"],
-      seams: ["src/app/config.ts", "wrangler.jsonc", ".dev.vars.example", "tests/env.ts", "README.md", "CLAUDE.md"],
+      seams: ["src/app/config.ts", "wrangler.jsonc", "src/app/secrets.ts", "src/app/secrets.fixtures.ts", "tests/env.ts", "README.md", "CLAUDE.md"],
     },
     // feature:turnstile:end
     // feature:auth:begin
@@ -67,7 +76,8 @@ export default defineFeatures({
         "config/site.config.ts",
         "config/steps.config.ts",
         "wrangler.jsonc",
-        ".dev.vars.example",
+        "src/app/secrets.ts",
+        "src/app/secrets.fixtures.ts",
         "tests/env.ts",
         "tests/unit/site.config.test.ts",
         "tests/unit/relax.dev.test.ts",

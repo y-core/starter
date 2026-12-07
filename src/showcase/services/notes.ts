@@ -1,6 +1,6 @@
 import { err, ok } from "@y-core/forge/result";
 import type { Result } from "@y-core/forge/result";
-import { createRowLoader, requireRowsWritten, sql, uuidv7 } from "@y-core/forge/storage/db";
+import { createRowLoader, requireRowsWritten, sql, generateUuidv7 } from "@y-core/forge/storage/db";
 import type { D1Client, D1Failure, SqlFragment } from "@y-core/forge/storage/db";
 
 import { NOTES_KEPT, NOTES_SHOWN } from "../model/notes";
@@ -36,7 +36,7 @@ export async function addNote(
   note: NoteInput,
   deps: { newId?: (() => string) | undefined; now?: (() => number) | undefined } = {},
 ): Promise<Result<ShowcaseNote, "duplicate" | D1Failure>> {
-  const filed: ShowcaseNote = { id: (deps.newId ?? uuidv7)(), topic: note.topic, body: note.body, createdAt: (deps.now ?? Date.now)() };
+  const filed: ShowcaseNote = { id: (deps.newId ?? generateUuidv7)(), topic: note.topic, body: note.body, createdAt: (deps.now ?? Date.now)() };
   const written = await db.batch([
     // row-removal-authorised-by: the NOTES_KEPT retention cap on this public demo table, pruning a topic's oldest notes
     sql`DELETE FROM showcase_notes WHERE topic = ${filed.topic} AND id NOT IN (SELECT id FROM showcase_notes WHERE topic = ${filed.topic} ORDER BY id DESC LIMIT ${NOTES_KEPT - 1})`,

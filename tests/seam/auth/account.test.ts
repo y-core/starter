@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { elementOf, elementsOf, fakeAuthD1 } from "@y-core/forge/testing";
+import { findElement, findElements, createFakeAuthD1 } from "@y-core/forge/testing";
 import { openBunD1 } from "@y-core/forge/testing/d1/bun";
 
 import type { AppEnv } from "../../../src/app/types";
@@ -47,13 +47,13 @@ describe("the account page's recent activity", () => {
     const res = await account(env, cookie);
     const html = await res.text();
     await db.dispose();
-    const rows = elementsOf(html, "li", 'data-ref="security-event"').map((row) => [
-      elementOf(row, "span", 'data-ref="security-event-type"'),
-      elementOf(row, "span", 'data-ref="security-event-factor"'),
+    const rows = findElements(html, "li", 'data-ref="security-event"').map((row) => [
+      findElement(row, "span", 'data-ref="security-event-type"'),
+      findElement(row, "span", 'data-ref="security-event-factor"'),
     ]);
 
     expect(res.status).toBe(200);
-    expect(elementOf(html, "h2")).toBe('<h2 class="text-xl">Recent activity</h2>');
+    expect(findElement(html, "h2")).toBe('<h2 class="text-xl">Recent activity</h2>');
     expect(rows).toEqual([
       [
         '<span data-ref="security-event-type" class="text-sm font-medium text-foreground">Verified again</span>',
@@ -67,7 +67,7 @@ describe("the account page's recent activity", () => {
   });
 
   it("answers 503 when the security events cannot be read, rather than an empty list", async () => {
-    const db = fakeAuthD1([{ id: USER_ID, email: USER_EMAIL, factors: SETTLED.map((kind) => ({ kind })) }], {
+    const db = createFakeAuthD1([{ id: USER_ID, email: USER_EMAIL, factors: SETTLED.map((kind) => ({ kind })) }], {
       failOn: (sql) => (sql.startsWith("SELECT * FROM auth_security_events") ? new Error("D1 is unreachable") : null),
     });
     const env = envOver(db);

@@ -2,17 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:
 
 import { importKeyRing } from "@y-core/forge/crypto/keyring";
 import { verifySignedObjectUrl } from "@y-core/forge/storage/r2";
-import { createTestContext, fakeR2 } from "@y-core/forge/testing";
+import { createTestContext, createFakeR2 } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { readObjectWithLink, serveStoredObject, writeShowcaseObject } from "../../../src/showcase/services/r2-objects";
-import { SHOWCASE_SIGNED_URL_KEY_RING } from "../../env";
+import { APP_KEY_SLOTS } from "../../env";
 
 const NOW = 1_795_348_800_000;
 const LINK_BASE = "https://example.com/showcase/platform/r2/download";
 const BODY = "Written by the forge showcase at 2026-11-22T12:00:00.000Z.\n";
 
-function contextOver(bucket: ReturnType<typeof fakeR2>, url = "https://example.com/showcase/platform/r2") {
+function contextOver(bucket: ReturnType<typeof createFakeR2>, url = "https://example.com/showcase/platform/r2") {
   return createTestContext<AppEnv>(new Request(url), { env: { SHOWCASE_BUCKET: bucket } as unknown as AppEnv });
 }
 
@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe("writeShowcaseObject", () => {
   it("writes the text object under the showcase prefix and its server-chosen key", async () => {
-    const bucket = fakeR2();
+    const bucket = createFakeR2();
 
     expect(await writeShowcaseObject(contextOver(bucket), { now: () => NOW })).toEqual({ ok: true, data: undefined });
 
@@ -38,16 +38,16 @@ describe("writeShowcaseObject", () => {
 
 describe("readObjectWithLink", () => {
   it("answers that no object is stored yet, writing nothing", async () => {
-    const bucket = fakeR2();
-    const ring = await importKeyRing([SHOWCASE_SIGNED_URL_KEY_RING]);
+    const bucket = createFakeR2();
+    const ring = await importKeyRing(APP_KEY_SLOTS);
 
     expect(await readObjectWithLink(contextOver(bucket), { ring, linkBase: LINK_BASE })).toEqual({ ok: true, data: { stored: false } });
     expect((await bucket.list()).objects).toEqual([]);
   });
 
   it("answers the stored object's key and size, and a link that expires 15 minutes on and verifies to that key", async () => {
-    const ring = await importKeyRing([SHOWCASE_SIGNED_URL_KEY_RING]);
-    const bucket = fakeR2({ "showcase/r2-object.txt": BODY });
+    const ring = await importKeyRing(APP_KEY_SLOTS);
+    const bucket = createFakeR2({ "showcase/r2-object.txt": BODY });
 
     const result = await readObjectWithLink(contextOver(bucket), { ring, linkBase: LINK_BASE });
 
@@ -66,7 +66,7 @@ describe("readObjectWithLink", () => {
 
 describe("serveStoredObject", () => {
   it("serves the object under the showcase prefix as an attachment named for its key", async () => {
-    const bucket = fakeR2();
+    const bucket = createFakeR2();
     await bucket.put("showcase/r2-object.txt", BODY, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
 
     const served = await serveStoredObject(contextOver(bucket, LINK_BASE), "r2-object.txt");

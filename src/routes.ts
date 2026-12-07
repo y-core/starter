@@ -5,6 +5,7 @@ import { OFFLINE_PATH } from "./model/offline";
 
 export const routes = route({
   health: get("/api/health"),
+  healthDeep: get("/api/health/deep"),
   home: get("/"),
   offline: get(OFFLINE_PATH),
   robots: get("/robots.txt"),

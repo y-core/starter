@@ -5,7 +5,7 @@ import { AuthStoreError } from "@y-core/forge/auth";
 import type { AuthEmailChangeInspect } from "@y-core/forge/auth";
 import { EmailChangeConfirmView } from "@y-core/forge/auth/web";
 import type { AppContext } from "@y-core/forge/context";
-import { mintCsrf } from "@y-core/forge/form";
+import { issueCsrfToken } from "@y-core/forge/form";
 import { requestLog } from "@y-core/forge/logging";
 import type { JSXNode } from "@y-core/forge/render/jsx";
 import { v } from "@y-core/forge/validation";
@@ -15,15 +15,28 @@ import type { AppEnv } from "../../../app/types";
 import { resolveAuthRequestServices } from "../../app/auth";
 import { authPageRouteMap } from "../../routes";
 
-/** Forge's outcome by stage, with a store being down told apart from a refusal of the link itself. */
-type EmailChangeOutcome = { outcome: "moved" } | { outcome: "forwarded"; sentTo: string } | { outcome: "unavailable" } | { outcome: "refused" };
+/** Forge's outcome by stage, with a store being down and a link a newer one replaced told apart from any other refusal. */
+type EmailChangeOutcome =
+  | { outcome: "moved" }
+  | { outcome: "forwarded"; sentTo: string }
+  | { outcome: "unavailable" }
+  | { outcome: "stale" }
+  | { outcome: "refused" };
 
 type EmailChangeLinkData = { outcome: "open"; token: string; link: AuthEmailChangeInspect; csrfToken: string } | EmailChangeOutcome;
 
-const STATUS: Record<EmailChangeLinkData["outcome"], number> = { open: 200, moved: 200, forwarded: 200, unavailable: 503, refused: 400 };
+const STATUS: Record<EmailChangeLinkData["outcome"], number> = {
+  open: 200,
+  moved: 200,
+  forwarded: 200,
+  unavailable: 503,
+  stale: 409,
+  refused: 400,
+};
 
 const MOVED = "Your email address has been changed. Sign in again to continue.";
 const UNAVAILABLE = "Something went wrong on our side. Try the link again in a few minutes.";
+const STALE = "This link was replaced by a newer request — use the latest email.";
 const REFUSED = "That confirmation link is no longer valid. Request the change again from your account.";
 
 const EmailChangeConfirmSchema = v.strictObject({ token: v.pipe(v.string(), v.nonEmpty()) });
@@ -31,6 +44,7 @@ const EmailChangeConfirmSchema = v.strictObject({ token: v.pipe(v.string(), v.no
 function copy(data: EmailChangeOutcome): string {
   if (data.outcome === "moved") return MOVED;
   if (data.outcome === "forwarded") return `Check ${data.sentTo} for the last link, and open it to finish the change.`;
+  if (data.outcome === "stale") return STALE;
   return data.outcome === "unavailable" ? UNAVAILABLE : REFUSED;
 }
 
@@ -65,7 +79,7 @@ function refusal(c: AppContext<AppEnv>, error: string | AuthStoreError): EmailCh
     return { outcome: "unavailable" };
   }
   requestLog.get(c).warn("Email change confirmation refused", { reason: code });
-  return { outcome: "refused" };
+  return code === "stale" ? { outcome: "stale" } : { outcome: "refused" };
 }
 
 // The GET only reads the link: a mail client's scanner opens it before its owner does, so the move
@@ -81,7 +95,7 @@ export const emailChangeConfirmController = definePage(authPageRouteMap.authEmai
     const services = await resolveAuthRequestServices(c);
     const link = await services.emailChange.inspect(token, Date.now());
     if (!link.ok) return refusal(c, link.error);
-    return { outcome: "open", token, link: link.data, csrfToken: await mintCsrf(c, authPageRouteMap.authEmailConfirmSubmit.href()) };
+    return { outcome: "open", token, link: link.data, csrfToken: await issueCsrfToken(c, authPageRouteMap.authEmailConfirmSubmit.href()) };
   },
   view: (c, _config, state) => renderEmailChange(c, state.data),
 });

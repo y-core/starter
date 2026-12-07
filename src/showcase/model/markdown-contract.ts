@@ -1,7 +1,7 @@
 /** The callout kinds the showcase dialect reads, shared by the server renderer and the CodeMirror viewport. @internal */
 export const CALLOUT_KINDS = ["note", "tip", "warning"] as const;
 
-/** The `data-ref` of the editor pane `lazy()` observes before importing CodeMirror. @internal */
+/** The `data-ref` of the editor pane `registerLazyImport()` observes before importing CodeMirror. @internal */
 export const MARKDOWN_VIEWPORT_REF = "markdown-viewport";
 
 /** The `data-ref` of the element that scrolls the viewport. @internal */

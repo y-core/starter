@@ -2,9 +2,9 @@
 import { describe, expect, it } from "bun:test";
 
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
-import { attrOf, elementOf, mintTestCsrfToken } from "@y-core/forge/testing";
+import { readAttribute, findElement, issueTestCsrfToken } from "@y-core/forge/testing";
 
-import { CSRF_SECRET } from "../../env";
+import { APP_KEY } from "../../env";
 import { app } from "../app";
 import { createShowcaseEnv } from "./env";
 
@@ -14,7 +14,7 @@ const VERIFY_URL = "https://example.com/showcase/ui/api/turnstile-verify";
 
 const CALLER = { "CF-Connecting-IP": "203.0.113.1" };
 
-const verifyToken = () => mintTestCsrfToken(CSRF_SECRET, new URL(VERIFY_URL).pathname);
+const verifyToken = () => issueTestCsrfToken(APP_KEY, new URL(VERIFY_URL).pathname);
 
 const post = async (body: BodyInit, headers: Record<string, string> = {}) =>
   app.request(
@@ -102,7 +102,7 @@ describe("the Turnstile verify action's guards", () => {
 
   it("answers the verdict for the token the Turnstile page's playground form carries, sent as the form field", async () => {
     const page = await (await app.request("https://example.com/showcase/ui/turnstile", {}, MINIMUM_ENV)).text();
-    const token = attrOf(elementOf(page, "form", 'action="/showcase/ui/api/turnstile-verify"'), "value", `name="${CSRF_FIELD_DEFAULT}"`);
+    const token = readAttribute(findElement(page, "form", 'action="/showcase/ui/api/turnstile-verify"'), "value", `name="${CSRF_FIELD_DEFAULT}"`);
     const headers = { "Sec-Fetch-Site": "same-origin", ...CALLER };
 
     const res = await app.request(

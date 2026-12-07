@@ -3,11 +3,11 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { attrOf, elementOf, innerOf, render } from "@y-core/forge/testing";
+import { readAttribute, findElement, readInnerMarkup, render } from "@y-core/forge/testing";
 
 import { AccountView } from "../../../src/auth/views/account";
 
-// Here rather than in the seam suite because `fakeAuthD1` answers a verified address and a creation
+// Here rather than in the seam suite because `createFakeAuthD1` answers a verified address and a creation
 // date for every user it holds, so nothing driven through the app reaches these branches.
 const PROPS = {
   email: "ada@example.com",
@@ -24,29 +24,29 @@ const PROPS = {
 
 describe("AccountView", () => {
   it("warns a visitor whose address is unconfirmed, rather than defaulting to reassurance", async () => {
-    const badge = elementOf(await render(<AccountView {...PROPS} emailVerifiedAt={null} />), "span", 'data-ref="account-verified"');
+    const badge = findElement(await render(<AccountView {...PROPS} emailVerifiedAt={null} />), "span", 'data-ref="account-verified"');
 
-    expect(innerOf(badge)).toBe("Address unverified");
-    expect(attrOf(badge, "data-tone")).toBe("warning");
+    expect(readInnerMarkup(badge)).toBe("Address unverified");
+    expect(readAttribute(badge, "data-tone")).toBe("warning");
   });
 
   it("confirms an address the store stamped, on the tone that reads as settled", async () => {
-    const badge = elementOf(await render(<AccountView {...PROPS} />), "span", 'data-ref="account-verified"');
+    const badge = findElement(await render(<AccountView {...PROPS} />), "span", 'data-ref="account-verified"');
 
-    expect(innerOf(badge)).toBe("Address verified");
-    expect(attrOf(badge, "data-tone")).toBe("success");
+    expect(readInnerMarkup(badge)).toBe("Address verified");
+    expect(readAttribute(badge, "data-tone")).toBe("success");
   });
 
   it("says nothing about when the account was created where the store holds no date", async () => {
-    expect(elementOf(await render(<AccountView {...PROPS} createdAt={null} />), "p", 'data-ref="account-created"')).toBe("");
+    expect(findElement(await render(<AccountView {...PROPS} createdAt={null} />), "p", 'data-ref="account-created"')).toBe("");
   });
 
   it("offers no authenticator-app replacement where the page was given no path for one", async () => {
-    expect(elementOf(await render(<AccountView {...PROPS} totpReplacePath={null} />), "a", 'data-ref="account-totp-replace"')).toBe("");
+    expect(findElement(await render(<AccountView {...PROPS} totpReplacePath={null} />), "a", 'data-ref="account-totp-replace"')).toBe("");
   });
 
   it("renders that line when the store does hold one, so the case above is an absence and not a broken selector", async () => {
-    expect(elementOf(await render(<AccountView {...PROPS} />), "p", 'data-ref="account-created"')).toBe(
+    expect(findElement(await render(<AccountView {...PROPS} />), "p", 'data-ref="account-created"')).toBe(
       '<p data-ref="account-created" class="max-w-prose text-sm text-pretty text-muted-foreground">This account was created <time datetime="2021-05-17T00:00:00.000Z" class="tabular-nums">2021-05-17</time>.</p>',
     );
   });

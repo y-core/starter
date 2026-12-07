@@ -1,6 +1,6 @@
-import { routePaths } from "@y-core/forge/router";
+import { listRoutePaths } from "@y-core/forge/router";
 import { defineSiteConfig } from "@y-core/forge/site";
-import { iconTarget } from "@y-core/forge/tooling/assets";
+import { resolveIconTarget } from "@y-core/forge/tooling/assets";
 
 import { SITE_ORIGIN } from "../src/app/config";
 // feature:auth:begin
@@ -14,20 +14,20 @@ import assets from "./assets.config";
 import { ASSET_PUBLIC_PREFIX } from "./paths";
 
 const served = [
-  ...routePaths(routes),
-  ...routePaths(showcaseRouteMap), // feature:showcase
-  ...routePaths(contactRouteMap), // feature:contact
-  ...routePaths(authPageRouteMap), // feature:auth
-  ...routePaths(authRouteMap), // feature:auth
-  ...routePaths(accountRouteMap), // feature:auth
-  ...routePaths(adminRouteMap), // feature:auth
-  ...routePaths(adminPageRouteMap), // feature:auth
+  ...listRoutePaths(routes),
+  ...listRoutePaths(showcaseRouteMap), // feature:showcase
+  ...listRoutePaths(contactRouteMap), // feature:contact
+  ...listRoutePaths(authPageRouteMap), // feature:auth
+  ...listRoutePaths(authRouteMap), // feature:auth
+  ...listRoutePaths(accountRouteMap), // feature:auth
+  ...listRoutePaths(adminRouteMap), // feature:auth
+  ...listRoutePaths(adminPageRouteMap), // feature:auth
   AUTH_APPROVAL_PATH, // feature:auth
 ];
 
 const { icons } = assets;
 const files = [
-  ...(icons ? icons.outputs.map((output) => iconTarget(icons, output).path) : []),
+  ...(icons ? icons.outputs.map((output) => resolveIconTarget(icons, output).path) : []),
   ...(assets.js?.serviceWorker ? [SERVICE_WORKER_PATH] : []),
 ];
 

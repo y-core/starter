@@ -4,7 +4,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
-import { attrOf, elementOf, innerOf, render } from "@y-core/forge/testing";
+import { readAttribute, findElement, readInnerMarkup, render } from "@y-core/forge/testing";
 
 import type { NotesPageData } from "../../../src/showcase/model/types";
 import { D1QueriesDemo, NotesBoard } from "../../../src/showcase/views/d1-queries-demo";
@@ -19,25 +19,25 @@ const PAGE: NotesPageData = {
   queries: { list: "SELECT id FROM showcase_notes", load: "SELECT id, body FROM showcase_notes" },
 };
 
-const alertTextOf = (html: string) => innerOf(elementOf(html, "div", 'data-slot="alert-description"'));
-const alertTitleOf = (html: string) => innerOf(elementOf(html, "div", 'data-slot="alert-title"'));
+const alertTextOf = (html: string) => readInnerMarkup(findElement(html, "div", 'data-slot="alert-description"'));
+const alertTitleOf = (html: string) => readInnerMarkup(findElement(html, "div", 'data-slot="alert-title"'));
 
 describe("NotesBoard", () => {
   it("lists each note's body, topic, creation time and id", async () => {
     const html = await render(<NotesBoard data={{ topic: "idea", notes: [NOTE] }} />);
 
-    expect(attrOf(html, "id")).toBe("show-notes-board");
-    expect(elementOf(html, "li")).toBe(
+    expect(readAttribute(html, "id")).toBe("show-notes-board");
+    expect(findElement(html, "li")).toBe(
       '<li class="rounded-lg border border-border p-3 text-sm"><p class="text-foreground">Index the topic</p>' +
         `<p class="mt-1 text-xs text-muted-foreground">idea · 2026-11-22T12:00:00.000Z · <code>${NOTE.id}</code></p></li>`,
     );
-    expect(elementOf(html, "div", 'data-slot="alert"')).toBe("");
+    expect(findElement(html, "div", 'data-slot="alert"')).toBe("");
   });
 
   it("shows the empty notice when the topic holds no note", async () => {
     const html = await render(<NotesBoard data={{ topic: "idea", notes: [] }} />);
 
-    expect(elementOf(html, "p")).toBe('<p class="text-sm text-muted-foreground">No notes in this topic yet.</p>');
+    expect(findElement(html, "p")).toBe('<p class="text-sm text-muted-foreground">No notes in this topic yet.</p>');
   });
 
   it("leads with the duplicate refusal", async () => {
@@ -64,22 +64,22 @@ describe("D1QueriesDemo", () => {
   it("posts the form to the write route through htmx, swapping the board, with its CSRF token", async () => {
     const html = await render(<D1QueriesDemo data={PAGE} />);
 
-    expect(attrOf(html, "hx-post", 'data-slot="form"')).toBe("/showcase/platform/d1/notes");
-    expect(attrOf(html, "hx-target", 'data-slot="form"')).toBe("#show-notes-board");
-    expect(attrOf(html, "hx-swap", 'data-slot="form"')).toBe("outerHTML");
-    expect(attrOf(html, "value", `name="${CSRF_FIELD_DEFAULT}"`)).toBe("token-1");
+    expect(readAttribute(html, "hx-post", 'data-slot="form"')).toBe("/showcase/platform/d1/notes");
+    expect(readAttribute(html, "hx-target", 'data-slot="form"')).toBe("#show-notes-board");
+    expect(readAttribute(html, "hx-swap", 'data-slot="form"')).toBe("outerHTML");
+    expect(readAttribute(html, "value", `name="${CSRF_FIELD_DEFAULT}"`)).toBe("token-1");
   });
 
   it("selects the shown topic in the form and marks its link current", async () => {
     const html = await render(<D1QueriesDemo data={PAGE} />);
 
-    expect(attrOf(html, "aria-current", 'href="/showcase/platform/d1?topic=question"')).toBe("page");
-    expect(attrOf(html, "aria-current", 'href="/showcase/platform/d1?topic=idea"')).toBe("");
-    expect(elementOf(html, "option", "selected")).toBe('<option data-slot="select-option" value="question" selected>question</option>');
+    expect(readAttribute(html, "aria-current", 'href="/showcase/platform/d1?topic=question"')).toBe("page");
+    expect(readAttribute(html, "aria-current", 'href="/showcase/platform/d1?topic=idea"')).toBe("");
+    expect(findElement(html, "option", "selected")).toBe('<option data-slot="select-option" value="question" selected>question</option>');
   });
 
   it("prints the SQL text of the key query and the row loader", async () => {
-    const panel = elementOf(await render(<D1QueriesDemo data={PAGE} />), "section", 'id="d1-queries"');
+    const panel = findElement(await render(<D1QueriesDemo data={PAGE} />), "section", 'id="d1-queries"');
 
     expect([...panel.matchAll(/<code>([^<]*)<\/code>/g)].map((match) => match[1])).toEqual([
       "SELECT id FROM showcase_notes",

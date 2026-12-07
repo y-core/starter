@@ -59,7 +59,7 @@ import {
   Toggle,
   ToggleGroup,
   Toolbar,
-  toneSurface,
+  resolveToneSurfaceClasses,
   Tooltip,
 } from "@y-core/forge/ui/core";
 import { FlashContainer, Resumable } from "@y-core/forge/ui/server";
@@ -92,7 +92,7 @@ export const SHOWCASE_PAGES: Record<ShowcasePage, { label: string; needs: string
   runtime: {
     label: "Runtime",
     needs:
-      "This app's showcase scopes (src/showcase/client/scopes.ts, imported by src/client/main.ts) and a call to resume() — signals drive the bound controls through bindControls, and lazy() holds the panel module back until its anchor is seen.",
+      "This app's showcase scopes (src/showcase/client/scopes.ts, imported by src/client/main.ts) and a call to resume() — signals drive the bound controls through bindControls, and registerLazyImport() holds the panel module back until its anchor is seen.",
   },
   htmx: {
     label: "HTMX",
@@ -1152,7 +1152,7 @@ const ToggleSection: FC = () => (
 const SURFACE_APPEARANCES = ["solid", "soft", "outline"] as const;
 
 const ToneSurfaceSection: FC = () => (
-  <CatalogSection id='tone-surface' title='toneSurface'>
+  <CatalogSection id='tone-surface' title='resolveToneSurfaceClasses'>
     <CatalogNote>{TONE_SURFACE_NOTE}</CatalogNote>
     <div class='grid w-full grid-cols-[5rem_repeat(3,minmax(0,1fr))] items-center gap-2'>
       <ToneMatrixHead appearances={SURFACE_APPEARANCES} />
@@ -1160,7 +1160,9 @@ const ToneSurfaceSection: FC = () => (
         <>
           <ToneLabel key={tone} tone={tone} />
           {SURFACE_APPEARANCES.map((appearance) => (
-            <div key={`${tone}-${appearance}`} class={`${toneSurface({ tone, appearance })} rounded-box border-field px-3 py-2 text-sm`}>
+            <div
+              key={`${tone}-${appearance}`}
+              class={`${resolveToneSurfaceClasses({ tone, appearance })} rounded-box border-field px-3 py-2 text-sm`}>
               {tone}
             </div>
           ))}
@@ -1755,7 +1757,7 @@ const ResumableSection: FC = () => (
   <CatalogStack id='resumable' title='Resumable'>
     <CatalogNote>
       Live-filtering list. State is serialised into data-state; the scope resumes on first interaction, never on page load, and the result count is
-      a computed() value with no server roundtrip.
+      a createComputed() value with no server roundtrip.
     </CatalogNote>
     <Resumable name={SHOW_SCOPES.filter} state={{ query: "" }}>
       <div class='space-y-3'>

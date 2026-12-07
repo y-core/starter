@@ -1,7 +1,7 @@
 /** The D1 queries page's notes service on wrangler's D1 engine: the read plans through the topic index, and the guarded write's rollback. */
 import { expect, test } from "@playwright/test";
 import { createD1Client } from "@y-core/forge/storage/db";
-import { explainPlan, openTestD1, scansTable, usesIndex } from "@y-core/forge/testing/d1";
+import { explainPlan, openTestD1, hasTableScan, hasIndexLookup } from "@y-core/forge/testing/d1";
 import type { TestD1 } from "@y-core/forge/testing/d1";
 
 import { NOTES_INDEX, NOTES_KEPT } from "../../../src/showcase/model/notes";
@@ -39,7 +39,7 @@ test.describe("the notes service on wrangler's D1 engine", () => {
     const query = noteIdsByTopic("idea", 10);
     const plan = await explainPlan(d1, query.text, query.params);
 
-    expect([usesIndex(plan, NOTES_INDEX), scansTable(plan, "showcase_notes")]).toEqual([true, false]);
+    expect([hasIndexLookup(plan, NOTES_INDEX), hasTableScan(plan, "showcase_notes")]).toEqual([true, false]);
   });
 
   test("the row loader's statement reaches its rows by primary key, scanning no table", async () => {
@@ -48,7 +48,7 @@ test.describe("the notes service on wrangler's D1 engine", () => {
     const query = notesByIds(JSON.stringify(["note-0000"]));
     const plan = await explainPlan(d1, query.text, query.params);
 
-    expect(scansTable(plan, "showcase_notes")).toBe(false);
+    expect(hasTableScan(plan, "showcase_notes")).toBe(false);
   });
 
   test("lists a topic's notes newest first, leaving another topic's out", async () => {

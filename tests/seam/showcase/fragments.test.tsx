@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { assets } from "@assets";
-import { attrsOf, elementOf, innerOf } from "@y-core/forge/testing";
+import { readAttributes, findElement, readInnerMarkup } from "@y-core/forge/testing";
 
 import { SEARCH_TERM_MAX } from "../../../src/showcase/model/fragments";
 import {
@@ -18,7 +18,7 @@ import { createMinimumEnv } from "../bindings";
 
 const MINIMUM_ENV = createMinimumEnv();
 
-const refusedField = async (res: Response) => [res.status, innerOf(elementOf(await res.text(), "li"))];
+const refusedField = async (res: Response) => [res.status, readInnerMarkup(findElement(await res.text(), "li"))];
 
 const FRAGMENT_TYPE = "text/html; charset=utf-8";
 
@@ -249,7 +249,7 @@ const feedRows = (first: number, next: number | null) =>
 const FEED_END = '<li class="py-2 text-center text-sm text-muted-foreground">End of list</li>';
 
 const DIALOG_TRIGGER =
-  '<h3 class="text-sm font-semibold text-foreground">One button, two jobs</h3><p class="text-sm text-pretty text-muted-foreground">asyncDialogTrigger adds the hx-get and the target that load this body, and the command and ARIA popup attributes that open the modal.</p>';
+  '<h3 class="text-sm font-semibold text-foreground">One button, two jobs</h3><p class="text-sm text-pretty text-muted-foreground">createAsyncDialogTriggerAttrs adds the hx-get and the target that load this body, and the command and ARIA popup attributes that open the modal.</p>';
 
 const oobBody = (item: string) =>
   `<div hx-swap-oob="beforeend:#show-oob-log"><li>Added ${item}</li></div><span id="show-oob-badge" class="text-sm text-muted-foreground" hx-swap-oob="outerHTML:#show-oob-badge">Last added: ${item}</span>`;
@@ -365,7 +365,7 @@ describe("headers fragment", () => {
         ["source", "—"],
         ["target", "div#show-headers-result"],
         ["currentUrl", "https://example.com/showcase/ui/htmx"],
-        ["hxTarget", "div#show-headers-result"],
+        ["readHxTarget", "div#show-headers-result"],
       ]),
     ]);
   });
@@ -383,7 +383,7 @@ describe("headers fragment", () => {
         ["source", "—"],
         ["target", "—"],
         ["currentUrl", "—"],
-        ["hxTarget", "—"],
+        ["readHxTarget", "—"],
       ]),
     ]);
   });
@@ -399,7 +399,7 @@ describe("htmx page", () => {
     const res = await get("/showcase/ui/htmx");
     const html = await res.text();
     const tags = [...html.matchAll(/<([a-z][a-z0-9-]*)\b[^>]*>/g)];
-    const carriers = (id: string) => tags.filter(([tag]) => attrsOf(tag).id === id).map(([, name]) => name);
+    const carriers = (id: string) => tags.filter(([tag]) => readAttributes(tag).id === id).map(([, name]) => name);
 
     expect(res.status).toBe(200);
     expect({

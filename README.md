@@ -22,7 +22,16 @@ Then browse **[the devbox site](https://starter.devbox.test:8443)**. The same UR
 a link you paste from a terminal is the link you open in a browser.
 
 Registration is auto-detected from the `dev` block in `wrangler.jsonc` — already
-`local_protocol: "https"` on port 8787 — so there is nothing to register by hand.
+`local_protocol: "https"` on port 8787 — so there is nothing to register by hand. `forge cf dev`
+binds `127.0.0.1` and names that origin as `SITE_ORIGIN`, so the proxy needs two local overrides in
+`.forge/settings.json`, which is gitignored: listen everywhere, and name the devbox origin as the
+public one, which `forge cf dev` then passes as `SITE_ORIGIN`:
+
+```json
+{ "dev": { "ip": "0.0.0.0", "origin": "https://starter.devbox.test:8443" } }
+```
+
+Set the local secrets first, as Secrets below says.
 
 `devctl` is a host command; it cannot be run from inside the workspace.
 
@@ -30,19 +39,12 @@ Registration is auto-detected from the `dev` block in `wrangler.jsonc` — alrea
 
 ```sh
 bun install
-cp .dev.vars.example .dev.vars   # then set each secret, as Secrets below says
+bunx forge cf secret status   # what is left to set up locally, as Secrets below says
 bun run dev
 ```
 
-Browse **[the local site](https://localhost:8787)** and accept the self-signed certificate.
-
-Wrangler serves dev over https, so `SITE_ORIGIN` must name the origin the browser actually uses.
-`.dev.vars` ships the canonical devbox origin, so for the proxy-less path set the override it
-documents:
-
-```ini
-SITE_ORIGIN=https://localhost:8787
-```
+Browse **[the local site](https://127.0.0.1:8787)** and accept the self-signed certificate.
+`forge cf dev` sets `SITE_ORIGIN` to the origin it serves, so there is nothing to override.
 
 ## Start your own app
 
@@ -82,10 +84,11 @@ bun run test:browser      # the browser set — real Chromium over loopback http
 Read the membership off `--list`. `verify:scheduled` runs Firefox and WebKit as well, on devctl's
 `playwright-compat` server, and fails without it.
 
-`bun run test:browser` needs nothing started first: `playwright.config.ts` starts a dev server on
-**8788, bound to `127.0.0.1`**, and never reuses one already listening. To watch the same pages by
-hand, `bun run dev:browser` starts that server with the same port, bind address and origin override
-— with `test:browser` stopped, since the two want the one port.
+`bun run test:browser` needs nothing started first: `playwright.config.ts` starts `forge cf dev --tests`,
+read from forge's `readTestServer()` — **8788, bound to `127.0.0.1`**, on the committed secret fixtures
+and a state directory cleared at start — and never reuses one already listening. To watch the same
+pages by hand, run `bun run build:assets && bunx forge cf dev --tests` with `test:browser` stopped,
+since the two want the one port.
 
 ## Layout
 
@@ -108,31 +111,38 @@ construction.
 
 ## Secrets
 
-Never commit `.dev.vars`. Locally it holds dev values; in production every secret is set with
-`wrangler secret`. `.dev.vars.example` is the committed template — copy it, then generate a real
-CSRF secret:
+`src/app/secrets.ts` declares every secret the Worker reads. Local values live in `.forge/secrets/`,
+which is gitignored; tests read the committed `src/app/secrets.fixtures.ts` instead. Ask forge what
+is left to set up, which never prints a value:
 
 ```sh
-openssl rand -hex 32
+bunx forge cf secret status
 ```
+
+The key roots, `APP_KEY` and `AUTH_KEY`, are two slots each, and `bun run dev` generates both on its
+first run. Set every other value from where its status row's source says, typed at the prompt or
+piped, never as an argument:
+
+```sh
+bunx forge cf secret set HEALTH_SECRET   # openssl rand -hex 32 | bunx forge cf secret set HEALTH_SECRET
+```
+
+A deployed Worker holds its own values: set each one on the host with `--env X`, or `--remote` for the
+top-level Worker, never in an agent workspace. The deploy pipeline's `forge cf sync --commit` generates
+the root slots there.
 
 <!-- feature:auth:begin -->
-Do the same for `AUTH_KEY_RING`, `SESSION_SECRET` and `ADMIN_APPROVAL_CODE`. The approval code is the one an account presents to claim the
-administrator role; the config schema rejects a missing one and one shorter than 32 characters. Production needs its own, never the dev value:
-
-```sh
-openssl rand -hex 32 | wrangler secret put ADMIN_APPROVAL_CODE
-```
-
-Changing the code ends every approval granted under the old one.
+`ADMIN_APPROVAL_CODE` is the code an account presents to claim the administrator role; the declaration
+rejects a missing one and one shorter than 32 characters. Changing it ends every approval granted under
+the old one.
 <!-- feature:auth:end -->
 
 <!-- feature:turnstile:begin -->
-The Turnstile `1x…` values in the template are Cloudflare's official test keys: the site key always
-renders the widget and the secret key always passes verification. They pass only under
-`forge cf dev`, which lets a check skip the hostname and action comparisons those keys cannot
-satisfy; a deployed Worker refuses every submission made with them. They are safe to commit and must never
-reach production.
+The Turnstile secret fixture is Cloudflare's always-pass testing secret, and the site key fixture a
+placeholder. The testing secret passes only in a `forge cf dev` build, which skips the hostname and
+action comparisons it cannot satisfy. `forge cf secret set` accepts it as a local value even though it
+is also the fixture, and refuses it for a deployed Worker; pair it with Cloudflare's always-pass testing
+site key, `1x00000000000000000000AA`, or set the keys of a widget of your own.
 <!-- feature:turnstile:end -->
 
 <!-- feature:auth:begin -->
@@ -155,7 +165,7 @@ present the code after signing in, not before. The flow is forge's: its `AUTH_FL
 relaxed in `config/steps.config.ts` in the same commit, and `SITE_ORIGIN` in `src/app/config.ts` set to that origin. Until then nothing runs it
 and nothing fails without it. `config/site.config.ts` derives the allowed paths from every route map. **This template defines no `cf:*`
 script**, because every resource id in `wrangler.jsonc` is a local placeholder (forge's `CONFIG_BASELINE.md` §4); a fork adds them in the
-commit that gives it real ids. The credentials go in the shell, never in `.dev.vars`:
+commit that gives it real ids. The credentials go in the shell, never in a file:
 
 ```sh
 export CLOUDFLARE_ZONE_ID=… CLOUDFLARE_API_TOKEN=…
@@ -164,19 +174,21 @@ bunx forge cf sync zone --commit   # write them
 ```
 
 **Sync the zone, then push, then deploy.** Allowing a route early is harmless; deploying a route the zone does not allow challenges every real
-visitor. `--commit` replaces the phase's whole rule list, so a rule added in the dashboard does not survive it. The token needs
+visitor. `--commit` owns only the two rules forge marks, and writes every other rule back unchanged and in place: run it without `--commit`
+first, and confirm that every rule added in the dashboard reads `kept` and that none warns it looks like forge's old one. The token needs
 `Zone → Zone WAF: Edit` and `Zone → Zone: Read`; if both phases fail with code 10000, the missing one is `Account → Account Rulesets: Edit`. The
 rest is forge's `src/tooling/cf/README.md`, section "Reconciling zone rules".
 
 <!-- feature:db:begin -->
 
-**Create the database before the first deploy.** `forge cf sync` holds the account to `wrangler.jsonc`, and takes its credentials from the shell
-through its own flags. The token must be user-scoped and hold Workers CI, since `package.json` pins `bun@`:
+**Create the database before the first deploy.** `forge cf sync` holds the account to `wrangler.jsonc`. It reads `CLOUDFLARE_API_TOKEN` from the
+shell, and the account from `account_id` in `wrangler.jsonc`, then `CLOUDFLARE_ACCOUNT_ID`, then the one account the token reaches. The token
+must be user-scoped and hold Workers CI, since `package.json` pins `bun@`:
 
 ```sh
-export CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=…
-bunx forge cf sync --account-id "$CLOUDFLARE_ACCOUNT_ID" --api-token "$CLOUDFLARE_API_TOKEN"            # report what differs, change nothing
-bunx forge cf sync --commit --account-id "$CLOUDFLARE_ACCOUNT_ID" --api-token "$CLOUDFLARE_API_TOKEN"   # create and write the ids
+export CLOUDFLARE_API_TOKEN=…
+bunx forge cf sync            # report what differs, change nothing
+bunx forge cf sync --commit   # create and write the ids
 ```
 
 The commit also creates `forge-starter-backups`, the `BACKUPS` bucket `bun run db:backup` writes its dumps to.
@@ -191,38 +203,50 @@ wrangler d1 create forge-starter --jurisdiction eu
 A preview database is created with `wrangler d1 create` and its id set as `preview_database_id` by hand; read replication is turned on in the
 Cloudflare dashboard. The rest is forge's `src/tooling/cf/README.md`, section "Setting up a D1 database".
 
-**Set the Workers Builds build command to `bun run build:assets`, the non-production branch deploy command to `bunx forge cf preview`, and the
-deploy command to:**
+**A deploy never applies a migration; it refuses to ship code ahead of one.** Put the migration check in front of `bunx forge cf deploy` in the
+deploy command below:
 
 ```sh
-bunx forge db migrate status --check --target remote --account-id "$CLOUDFLARE_ACCOUNT_ID" --api-token "$CLOUDFLARE_API_TOKEN" \
-  && bunx forge cf deploy
+bunx forge db migrate status --check --target remote && bunx forge cf deploy
 ```
 
-**A deploy never applies a migration; it refuses to ship code ahead of one.** The check exits non-zero while any migration is pending on the
+The check exits non-zero while any migration is pending on the
 deployed database, so the previous Worker keeps serving. Apply each migration by hand before pushing the code that needs it:
 
 ```sh
-bunx forge db schema check && bunx forge db migrate --target remote --account-id "$CLOUDFLARE_ACCOUNT_ID" --api-token "$CLOUDFLARE_API_TOKEN"
+bunx forge db schema check && bunx forge db migrate --target remote
 ```
 
-Keeping the apply a human step means a preview branch or two overlapping builds can never write the deployed schema. Set
-`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as build secrets; the build's token needs `Account → D1 → Read`, and the one
-the apply reads from your shell `Account → D1 → Edit` (forge's `DATABASE_MANAGEMENT.md` §9a). `public/` is generated and
-gitignored, so never force a deploy past a failed asset build.
+Keeping the apply a human step means a preview branch or two overlapping builds can never write the deployed schema. The build's token needs
+`Account → D1 → Read`, and the one the apply reads from your shell `Account → D1 → Edit` (forge's `DATABASE_MANAGEMENT.md` §9a).
 <!-- feature:db:end -->
+
+**Deploy only through Workers Builds**; `forge cf deploy` refuses to upload anywhere else. Set `CLOUDFLARE_API_TOKEN` as a build secret, the
+build command to the install and the asset build ending in the gate, so a failing gate stops the build before the deploy command runs:
+
+```sh
+bun install --frozen-lockfile && bun run build:assets && bunx forge verify
+```
+
+Set the non-production branch deploy command to `bunx forge cf preview`, and the deploy command to:
+
+```sh
+bunx forge cf secret status --remote --check && bunx forge cf sync --commit && bunx forge cf deploy
+```
+
+The first step fails while the Worker lacks a value you provide, and the second generates each missing key slot and never overwrites one, so
+the token needs `Account → Workers Scripts → Edit`. `public/` is generated and gitignored, so never force a deploy past a failed asset build.
 
 ## Gotchas
 
 **`allowedOrigins` is derived from `SITE_ORIGIN` alone**, so an origin the browser uses but
 `SITE_ORIGIN` does not name makes every form POST fail the origin check with a 403. Swapping
-`SITE_ORIGIN` is the posture rather than a workaround (`WORKERS_PLATFORM.md` §4e); under
-`forge cf dev`, `FORGE_DEV_ORIGINS` in `.dev.vars` admits a second origin at once, which no case
-here needs. `rg SITE_ORIGIN` finds every place it is
-set — `wrangler.jsonc` is deliberately none of them.
+`SITE_ORIGIN` is the posture rather than a workaround (`WORKERS_PLATFORM.md` §4e): under
+`forge cf dev`, a profile's `origin` in `.forge/settings.json` swaps it, as the devbox does, and
+`FORGE_DEV_ORIGINS` under `dev.vars` admits a second origin at once.
 
-**`SITE_ORIGIN` is required only by `env.dev`, which `bun run dev` selects** — production does not declare it, so it
-falls through to the literal in `src/app/config.ts`.
+**`SITE_ORIGIN` is declared nowhere** — `forge cf dev` sets it to the origin it serves, or to the profile's
+`origin`, the browser suite's included, and production falls through to the literal in `src/app/config.ts`.
 
 **Nothing installs the browser.** The workspace image bakes Chromium and sets `CHROME_PATH`, which
 is what the gate's prerequisite probe resolves and what `playwright.config.ts` points

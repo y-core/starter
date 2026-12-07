@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { renderShell } from "@y-core/forge/app";
-import { fragmentResponse } from "@y-core/forge/http";
+import { createFragmentResponse } from "@y-core/forge/http";
 import { renderToString } from "@y-core/forge/render/jsx";
 import { Alert } from "@y-core/forge/ui/core";
 
@@ -41,7 +41,7 @@ export const markdownController = definePage(showcaseRouteMap.markdown, {
 export function createMarkdownPreviewController() {
   return defineAction(showcaseRouteMap.api.markdownPreview, {
     schema: MarkdownPreviewSchema,
-    handle: (data) => fragmentResponse(renderShowcaseMarkdown(data.source, WIKI_PAGES)),
+    handle: (data) => createFragmentResponse(renderShowcaseMarkdown(data.source, WIKI_PAGES)),
   });
 }
 
@@ -51,7 +51,8 @@ export function createMarkdownTasksController() {
     schema: MarkdownTasksSchema,
     handle: async (data) => {
       const ticked = tickShowcaseTasks(data.source, data.task);
-      if (ticked.ok) return fragmentResponse(await renderToString(<MarkdownTasksFields tasks={renderShowcaseTasks(ticked.data, WIKI_PAGES)} />));
+      if (ticked.ok)
+        return createFragmentResponse(await renderToString(<MarkdownTasksFields tasks={renderShowcaseTasks(ticked.data, WIKI_PAGES)} />));
       const body = await renderToString(
         <>
           <Alert tone='destructive'>
@@ -60,7 +61,7 @@ export function createMarkdownTasksController() {
           <MarkdownTasksFields tasks={renderShowcaseTasks(data.source, WIKI_PAGES)} />
         </>,
       );
-      return fragmentResponse(body, 409);
+      return createFragmentResponse(body, 409);
     },
   });
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { getAppContext } from "@y-core/forge/context";
 import { createController, createMiddleware, get, route } from "@y-core/forge/router";
-import { d1Sessions } from "@y-core/forge/storage/db";
+import { createD1Sessions } from "@y-core/forge/storage/db";
 import type { D1PreparedStatement } from "@y-core/forge/storage/db";
 import { captureLogs } from "@y-core/forge/testing";
 import type { CapturedLogs } from "@y-core/forge/testing";
@@ -30,7 +30,7 @@ lookupApp.map(
   createController(lookupRouteMap, {
     actions: {
       lookups: {
-        middleware: createMiddleware(d1Sessions<AppEnv>({ binding: (c) => c.env.DB })),
+        middleware: createMiddleware(createD1Sessions<AppEnv>({ binding: (c) => c.env.DB })),
         handler: async (context) => {
           const c = getAppContext<AppEnv>(context);
           const { users } = await resolveAuthRequestServices(c);

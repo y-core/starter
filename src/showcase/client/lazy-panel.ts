@@ -40,7 +40,7 @@ function createLazyPanel(el: Element): Element {
 function mount(el: Element, statusRef: string, loaded: string): void {
   const status = el.querySelector(`[data-ref='${statusRef}']`);
   if (status) status.textContent = loaded;
-  // Idempotent: `lazy()` calls `init` once per element, but a re-resumed scope would call it again.
+  // Idempotent: `registerLazyImport()` calls `init` once per element, but a re-resumed scope would call it again.
   if (el.querySelector("ul") === null) el.appendChild(createLazyPanel(el));
 }
 

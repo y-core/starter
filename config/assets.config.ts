@@ -1,5 +1,5 @@
 import { defineAssetsConfig } from "@y-core/forge/tooling/assets";
-import { forgeUiSpriteSources } from "@y-core/forge/ui/assets/build";
+import { listForgeUiSpriteSources } from "@y-core/forge/ui/assets/build";
 
 import { securityHeaders } from "../src/app/config";
 import { ASSET_PUBLIC_PREFIX } from "./paths";
@@ -28,7 +28,7 @@ export default defineAssetsConfig({
             { key: "alert", file: "triangle-alert.svg", sha256: "4866f38b8560d410f21e3226413e0b77997b6dfbb6931fadfe0a0d5aef9ffeb4" },
           ],
         },
-        ...forgeUiSpriteSources(),
+        ...listForgeUiSpriteSources(),
       ],
     },
   },

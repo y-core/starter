@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { assets } from "@assets";
-import { attrOf, attrsOf, classesOf, elementOf, tagOf } from "@y-core/forge/testing";
+import { readAttribute, readAttributes, readClasses, findElement, findTag } from "@y-core/forge/testing";
 
 import { app } from "./app";
 import { createMinimumEnv } from "./bindings";
@@ -18,26 +18,26 @@ async function getHomeHtml(): Promise<string> {
 describe("Layout — page meta", () => {
   it("leaves the site's own title uncomposed and keeps the canonical on the one indexable page", async () => {
     const text = await getHomeHtml();
-    expect(elementOf(text, "title")).toBe("<title>Forge Studio</title>");
-    expect(elementOf(text, "link", 'rel="canonical"')).toBe('<link rel="canonical" href="https://example.com/">');
-    expect(elementOf(text, "meta", 'name="robots"')).toBe("");
+    expect(findElement(text, "title")).toBe("<title>Forge Studio</title>");
+    expect(findElement(text, "link", 'rel="canonical"')).toBe('<link rel="canonical" href="https://example.com/">');
+    expect(findElement(text, "meta", 'name="robots"')).toBe("");
   });
 
   it("composes a page's own title with the site's, and drops the canonical it is noindex against", async () => {
     const res = await app.request("/does-not-exist", {}, MINIMUM_ENV);
     const text = await res.text();
     expect(res.status).toBe(404);
-    expect(elementOf(text, "title")).toBe("<title>Page not found — Forge Studio</title>");
-    expect(elementOf(text, "meta", 'name="robots"')).toBe(NOINDEX);
-    expect(elementOf(text, "link", 'rel="canonical"')).toBe("");
+    expect(findElement(text, "title")).toBe("<title>Page not found — Forge Studio</title>");
+    expect(findElement(text, "meta", 'name="robots"')).toBe(NOINDEX);
+    expect(findElement(text, "link", 'rel="canonical"')).toBe("");
   });
 
   it("carries the site's shared description and OG tags onto a page that states neither", async () => {
     const res = await app.request("/does-not-exist", {}, MINIMUM_ENV);
     const text = await res.text();
-    expect(elementOf(text, "meta", 'property="og:title"')).toBe('<meta property="og:title" content="Forge Studio">');
-    expect(elementOf(text, "meta", 'property="og:type"')).toBe('<meta property="og:type" content="website">');
-    expect(elementOf(text, "meta", 'name="twitter:card"')).toBe('<meta name="twitter:card" content="summary">');
+    expect(findElement(text, "meta", 'property="og:title"')).toBe('<meta property="og:title" content="Forge Studio">');
+    expect(findElement(text, "meta", 'property="og:type"')).toBe('<meta property="og:type" content="website">');
+    expect(findElement(text, "meta", 'name="twitter:card"')).toBe('<meta name="twitter:card" content="summary">');
   });
 
   it("renders the JSON-LD once, nonced, so the strict policy admits it", async () => {
@@ -64,14 +64,19 @@ describe("Layout — dead mobile-nav-markup regression guards", () => {
 
   it('renders data-slot="navbar" on the <details> the CSS and viewport-collapse controller key off', async () => {
     const text = await getHomeHtml();
-    expect(tagOf(text, 'data-slot="navbar"').startsWith("<details ")).toBe(true);
-    expect(attrsOf(text, 'data-slot="navbar"')).toEqual({ "data-slot": "navbar", id: "primary-nav", "data-navbar-drawer": "", "data-side": "top" });
+    expect(findTag(text, 'data-slot="navbar"').startsWith("<details ")).toBe(true);
+    expect(readAttributes(text, 'data-slot="navbar"')).toEqual({
+      "data-slot": "navbar",
+      id: "primary-nav",
+      "data-navbar-drawer": "",
+      "data-side": "top",
+    });
   });
 
   it('renders data-scope="navbar" so the eager Resumable scope resumes the bar', async () => {
     const text = await getHomeHtml();
-    expect(tagOf(text, 'data-scope="navbar"').startsWith("<div ")).toBe(true);
-    expect(Object.keys(attrsOf(text, 'data-scope="navbar"'))).toEqual(["data-scope", "data-island-state"]);
+    expect(findTag(text, 'data-scope="navbar"').startsWith("<div ")).toBe(true);
+    expect(Object.keys(readAttributes(text, 'data-scope="navbar"'))).toEqual(["data-scope", "data-island-state"]);
   });
 });
 
@@ -89,7 +94,7 @@ describe("Layout — nav landmark structure", () => {
 
   it('renders id="primary-nav" on the navbar', async () => {
     const text = await getHomeHtml();
-    expect(attrOf(text, "id", 'data-slot="navbar"')).toBe("primary-nav");
+    expect(readAttribute(text, "id", 'data-slot="navbar"')).toBe("primary-nav");
   });
 });
 
@@ -97,7 +102,7 @@ describe("Layout — sticky neutralisation on the navbar <details>", () => {
   // Tokens rather than the whole class attribute, which would fail on a library restyle that changed
   // nothing about this override.
   function navbarTokens(html: string): Set<string> {
-    return new Set(classesOf(html, 'data-slot="navbar"'));
+    return new Set(readClasses(html, 'data-slot="navbar"'));
   }
 
   it("keeps this app's positioning overrides through the merge", async () => {
@@ -118,7 +123,7 @@ describe("Layout — sticky neutralisation on the navbar <details>", () => {
 });
 
 function barEntries(html: string): { slot: string; label: string }[] {
-  const nav = elementOf(html, "nav", 'aria-label="Primary"');
+  const nav = findElement(html, "nav", 'aria-label="Primary"');
   return [...nav.matchAll(/data-slot="(menu-trigger|navbar-link)"[^>]*>\s*(?:<span>)?([^<]*)/g)].map(([, slot = "", label = ""]) => ({
     slot,
     label,
@@ -127,19 +132,19 @@ function barEntries(html: string): { slot: string; label: string }[] {
 
 describe("Layout — nav content", () => {
   it('labels the mobile toggle with the hard-coded aria-label="Menu"', async () => {
-    expect(attrOf(await getHomeHtml(), "aria-label", 'data-slot="navbar-toggle"')).toBe("Menu");
+    expect(readAttribute(await getHomeHtml(), "aria-label", 'data-slot="navbar-toggle"')).toBe("Menu");
   });
 
   it("links no log viewer from the production bar, which serves none", async () => {
     const text = await getHomeHtml();
-    expect(elementOf(text, "a", 'href="/logs"')).toBe("");
+    expect(findElement(text, "a", 'href="/logs"')).toBe("");
     expect(barEntries(text).filter((entry) => entry.label === "Logs")).toEqual([]);
   });
 
   it("renders the theme toggle after the navbar", async () => {
     const text = await getHomeHtml();
     const nav = text.indexOf('<nav aria-label="Primary"');
-    const theme = text.indexOf(tagOf(text, 'data-scope="theme"'));
+    const theme = text.indexOf(findTag(text, 'data-scope="theme"'));
     expect(nav).toBeGreaterThan(-1);
     expect(theme).toBeGreaterThan(text.indexOf("</nav>", nav));
   });
@@ -148,7 +153,7 @@ describe("Layout — nav content", () => {
 describe("Layout — brand link identity vs navigation", () => {
   it("renders the brand link to / outside the <nav> element", async () => {
     const text = await getHomeHtml();
-    const brandIdx = text.indexOf(tagOf(text, 'aria-label="Forge Studio — Home"'));
+    const brandIdx = text.indexOf(findTag(text, 'aria-label="Forge Studio — Home"'));
     const navIdx = text.indexOf('<nav aria-label="Primary"');
     expect(brandIdx).toBeGreaterThan(-1);
     expect(navIdx).toBeGreaterThan(-1);
@@ -160,26 +165,26 @@ describe("Layout — the brand link on every page the shell renders", () => {
   const BRAND = 'aria-label="Forge Studio — Home"';
 
   it("points the home page's brand link at /", async () => {
-    expect(attrOf(await getHomeHtml(), "href", BRAND)).toBe("/");
+    expect(readAttribute(await getHomeHtml(), "href", BRAND)).toBe("/");
   });
 
   it("points the offline page's brand link at /", async () => {
     const res = await app.request("/offline", {}, MINIMUM_ENV);
     expect(res.status).toBe(200);
-    expect(attrOf(await res.text(), "href", BRAND)).toBe("/");
+    expect(readAttribute(await res.text(), "href", BRAND)).toBe("/");
   });
 
   it("points the not-found page's brand link at /", async () => {
     const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
     expect(res.status).toBe(404);
-    expect(attrOf(await res.text(), "href", BRAND)).toBe("/");
+    expect(readAttribute(await res.text(), "href", BRAND)).toBe("/");
   });
   // feature:showcase:begin
 
   it("points a slice page's brand link at /", async () => {
     const res = await app.request("/showcase/ui", {}, MINIMUM_ENV);
     expect(res.status).toBe(200);
-    expect(attrOf(await res.text(), "href", BRAND)).toBe("/");
+    expect(readAttribute(await res.text(), "href", BRAND)).toBe("/");
   });
   // feature:showcase:end
 });
@@ -195,7 +200,7 @@ describe("Layout — ThemeToggle single instance", () => {
 describe("Layout — skip link", () => {
   it("renders the #main-content skip link before <header", async () => {
     const text = await getHomeHtml();
-    const skipIdx = text.indexOf(tagOf(text, 'href="#main-content"'));
+    const skipIdx = text.indexOf(findTag(text, 'href="#main-content"'));
     const headerIdx = text.indexOf("<header");
     expect(skipIdx).toBeGreaterThan(-1);
     expect(headerIdx).toBeGreaterThan(-1);
@@ -213,7 +218,7 @@ describe("Layout — hamburger/close sprite pair", () => {
   // Read off the manifest rather than spelled out, because the sprite path carries a content hash.
   it("renders both the hamburger and close icon refs in the toggle summary, and neither panel glyph", async () => {
     const sprite = assets.path("svg/sprite.svg");
-    const toggle = elementOf(await getHomeHtml(), "summary", 'data-slot="navbar-toggle"');
+    const toggle = findElement(await getHomeHtml(), "summary", 'data-slot="navbar-toggle"');
     const refs = [...toggle.matchAll(/<use href="([^"]*)"><\/use>/g)].map((match) => match[1]);
     expect(refs).toEqual([`${sprite}#icon-hamburger`, `${sprite}#icon-close`]);
   });

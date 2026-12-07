@@ -1,4 +1,4 @@
-/** The resumable scope that owns the `afterTransitions` demo. @internal */
+/** The resumable scope that owns the `registerAfterTransitions` demo. @internal */
 export const TRANSITION_DEMO_SCOPE = "show-after-transitions";
 
 /** The `data-on-click` action that fades the panel out or back in. @internal */
@@ -27,7 +27,7 @@ export const TRANSITION_SETTLED_IN = "Settled — the panel is back.";
 
 /** The demo's explanatory note. @internal */
 export const TRANSITION_NOTE =
-  "afterTransitions runs a callback once every transition on an element settles, and at once when none is running — so with reduced motion the status below settles on the click itself.";
+  "registerAfterTransitions runs a callback once every transition on an element settles, and at once when none is running — so with reduced motion the status below settles on the click itself.";
 
 /** The panel's own text. @internal */
 export const TRANSITION_PANEL = "This panel fades over half a second.";

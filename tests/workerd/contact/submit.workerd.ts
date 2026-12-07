@@ -4,8 +4,6 @@ import { CSRF_FIELD_DEFAULT } from "@y-core/forge/testing/form";
 import { serveWorker } from "@y-core/forge/testing/harness";
 import type { ServedWorker } from "@y-core/forge/testing/harness";
 
-import { TURNSTILE_TESTING_ENV } from "../../env";
-
 const VALID = {
   name: "Jane Example",
   email: "jane@example.com",
@@ -24,7 +22,7 @@ let served: ServedWorker;
 
 test.beforeAll(async () => {
   test.setTimeout(200_000);
-  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, vars: TURNSTILE_TESTING_ENV });
+  served = await serveWorker({ config: "./wrangler.jsonc", dev: true });
 });
 
 test.afterAll(async () => {

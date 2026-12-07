@@ -1,7 +1,7 @@
 {
   "version": 6,
   "desired": {
-    "@y-core/forge/auth/schema.sql": "49ba5926af53b2ce814d170916da51e89d5f8361275ae10de1cefcb228f823ce",
+    "@y-core/forge/auth/schema.sql": "9666382b0f63f2135a7034f1aa8b498b2a83972485641ae419d9db21f7c5bd42",
     "config/db/schema.sql": "7e41171ce1f10bca27a28253ba7f8a9be96f7e809fc2b46d8ac1d4f1fa44ae69"
   },
   "declared": {
@@ -21,6 +21,7 @@
       "auth_identity_links_user_id",
       "auth_nonces",
       "auth_nonces_expires_at",
+      "auth_otp_budget",
       "auth_otp_state",
       "auth_recovery_codes",
       "auth_recovery_codes_user_hash",
@@ -42,5 +43,5 @@
       "showcase_notes_topic_id"
     ]
   },
-  "migrationsDigest": "f0cf4e214935ee1d172c09fe9b435884833c09f81355ba772e65b0a41c078336"
+  "migrationsDigest": "d2bb69f121c29330f226332b2afab3d1fe8b2109780272292d955dbd0337dc21"
 }

@@ -92,13 +92,14 @@ export const FlashSection: FC<{ csrfToken?: string | undefined }> = ({ csrfToken
   </CatalogSection>
 );
 
-/** The `lazy()` demo — a module held back until its anchor enters the viewport. @internal */
+/** The `registerLazyImport()` demo — a module held back until its anchor enters the viewport. @internal */
 export const LazySection: FC = () => (
   <CatalogSection id='lazy' title='Lazy'>
     <Resumable name={LAZY_DEMO_SCOPE} class='w-full space-y-3'>
       <CatalogNote>
-        <code>lazy()</code> holds a module back until its anchor is seen: the panel below names a <code>data-ref</code>, the scope observes it, and
-        the module is fetched and evaluated the first time the panel enters the viewport. A rejected load is retried up to three times.
+        <code>registerLazyImport()</code> holds a module back until its anchor is seen: the panel below names a <code>data-ref</code>, the scope
+        observes it, and the module is fetched and evaluated the first time the panel enters the viewport. A rejected load is retried up to three
+        times.
       </CatalogNote>
       <div data-ref={LAZY_DEMO_REF} class='flex min-h-24 w-full flex-col gap-3 rounded-xl border border-dashed border-border p-4'>
         <p data-ref={LAZY_DEMO_STATUS_REF} class='text-sm text-foreground'>
@@ -197,9 +198,9 @@ export const NavDrawerSection: FC = () => (
   </CatalogSection>
 );
 
-/** The `afterTransitions` demo — a status line that waits for a fade to settle. @internal */
+/** The `registerAfterTransitions` demo — a status line that waits for a fade to settle. @internal */
 export const AfterTransitionsSection: FC = () => (
-  <CatalogSection id='after-transitions' title='afterTransitions'>
+  <CatalogSection id='after-transitions' title='registerAfterTransitions'>
     <Resumable name={TRANSITION_DEMO_SCOPE} class='w-full space-y-3'>
       <CatalogNote>{TRANSITION_NOTE}</CatalogNote>
       <div

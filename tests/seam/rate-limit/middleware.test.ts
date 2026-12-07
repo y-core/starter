@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { createController, createMiddleware, get, route } from "@y-core/forge/router";
-import { rateLimit } from "@y-core/forge/security";
+import { createRateLimiter } from "@y-core/forge/security";
 
 import { securityHeaders } from "../../../src/app/config";
 import type { AppEnv } from "../../../src/app/types";
@@ -18,7 +18,7 @@ function createProbeApp() {
   probed.map(
     probeRouteMap,
     createController(probeRouteMap, {
-      actions: { probe: { middleware: createMiddleware(rateLimit<AppEnv>(rateLimitPolicy)), handler: () => new Response("ok") } },
+      actions: { probe: { middleware: createMiddleware(createRateLimiter<AppEnv>(rateLimitPolicy)), handler: () => new Response("ok") } },
     }),
   );
   return probed;

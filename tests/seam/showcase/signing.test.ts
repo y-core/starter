@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { elementOf, elementsOf, innerOf } from "@y-core/forge/testing";
+import { findElement, findElements, readInnerMarkup } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { app } from "../app";
@@ -10,8 +10,8 @@ const PAGE_URL = "https://example.com/showcase/platform/signing";
 
 /** Each `<dt>`'s inner markup beside the `<dd>` at the same position — an unpaired one shows as `undefined`. */
 const rowsOf = (html: string) => {
-  const terms = elementsOf(html, "dt").map(innerOf);
-  const values = elementsOf(html, "dd").map(innerOf);
+  const terms = findElements(html, "dt").map(readInnerMarkup);
+  const values = findElements(html, "dd").map(readInnerMarkup);
   return Array.from({ length: Math.max(terms.length, values.length) }, (_, at) => [terms[at], values[at]] as const);
 };
 
@@ -25,7 +25,7 @@ describe("GET /showcase/platform/signing", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(res.headers.get("cache-control")).toBe("no-store");
-    const main = elementOf(await res.text(), "main");
+    const main = findElement(await res.text(), "main");
     const rows = rowsOf(main);
     expect(valueOf(rows, "Opened")).toEqual(["4111 1111 1111 1111"]);
     expect(valueOf(rows, "One byte changed")).toEqual(["unopenable"]);
@@ -41,7 +41,7 @@ describe("GET /showcase/platform/signing", () => {
   });
 
   it("derives a different pseudonym under the other purpose", async () => {
-    const rows = rowsOf(elementOf(await (await app.request(PAGE_URL, {}, createMinimumEnv())).text(), "main"));
+    const rows = rowsOf(findElement(await (await app.request(PAGE_URL, {}, createMinimumEnv())).text(), "main"));
 
     const [pseudonym] = valueOf(rows, "Pseudonym");
     const [otherPseudonym] = valueOf(rows, "Under another purpose");

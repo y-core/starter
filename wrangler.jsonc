@@ -15,6 +15,9 @@
   // deliberately rather than inheriting a `workers.dev` subdomain from an omitted key.
   "workers_dev": false,
   "vars": {
+    // Each key root's active slot, `A` or `B`, flipped by `forge cf secret rotate`, never by hand.
+    "APP_KEY_ACTIVE": "A",
+    "AUTH_KEY_ACTIVE": "A", // feature:auth
     // feature:email:begin
     // Plain-text vars, not secrets: the envelope sender and the one address a submission is delivered
     // to. `EMAIL_FROM`'s domain is what MailChannels checks for Domain Lockdown, so it must stay a
@@ -34,20 +37,19 @@
   // and that default has changed. What reaches here is the console channel, redacted by the same
   // logger-wide policy as the KV one — forge applies it before either channel sees a record.
   "observability": { "enabled": true, "head_sampling_rate": 1 },
-  // The block's presence is the mechanism, not its contents: it is what stops `wrangler types`
-  // inferring `Env` from the gitignored `.dev.vars`, which is how the generated declaration came to
-  // carry `TURNSTILE_DEV_HOSTNAME` — a key no file in `src/` reads.
+  // `src/app/secrets.ts` is the declaration; `validate-secrets-config` holds this list, in its order, to it.
   "secrets": {
     "required": [
+      "APP_KEY_A",
+      "APP_KEY_B",
+      "AUTH_KEY_A", // feature:auth
+      "AUTH_KEY_B", // feature:auth
+      "ADMIN_APPROVAL_CODE", // feature:auth
       "EMAIL_API_KEY", // feature:email
       "TURNSTILE_SECRET_KEY", // feature:turnstile
       "TURNSTILE_SITE_KEY", // feature:turnstile
-      "AUTH_KEY_RING", // feature:auth
-      "SESSION_SECRET", // feature:auth
-      "ADMIN_APPROVAL_CODE", // feature:auth
-      "SHOWCASE_SIGNED_URL_KEY_RING", // feature:showcase
       "SHOWCASE_WEBHOOK_SECRET", // feature:showcase
-      "CSRF_SECRET",
+      "HEALTH_SECRET",
     ],
   },
   "assets": {
@@ -90,30 +92,32 @@
     { "binding": "SHOWCASE_KV", "id": "showcase_kv_local", "preview_id": "showcase_kv_local" }, // feature:showcase
   ],
   // Every binding, var and secret is non-inheritable, so `dev` restates them under the same names that
-  // `forge cf sync` resolves. `SITE_ORIGIN` is required here and nowhere else: the
-  // block is what lets wrangler load it from `.dev.vars`, and production declares it nowhere.
+  // `forge cf sync` resolves. `SITE_ORIGIN` is declared nowhere: `forge cf dev` sets it to the origin it
+  // serves, and production falls through to the literal in `src/app/config.ts`.
   "env": {
     "dev": {
       "workers_dev": false,
       "preview_urls": false,
       "routes": [],
       "vars": {
+        "APP_KEY_ACTIVE": "A",
+        "AUTH_KEY_ACTIVE": "A", // feature:auth
         "EMAIL_FROM": "hello@yourdomain.com", // feature:email
         "EMAIL_TO": "hello@yourdomain.com", // feature:email
         "D1_DATABASE_ID": "db_local", // feature:db
       },
       "secrets": {
         "required": [
+          "APP_KEY_A",
+          "APP_KEY_B",
+          "AUTH_KEY_A", // feature:auth
+          "AUTH_KEY_B", // feature:auth
+          "ADMIN_APPROVAL_CODE", // feature:auth
           "EMAIL_API_KEY", // feature:email
           "TURNSTILE_SECRET_KEY", // feature:turnstile
           "TURNSTILE_SITE_KEY", // feature:turnstile
-          "AUTH_KEY_RING", // feature:auth
-          "SESSION_SECRET", // feature:auth
-          "ADMIN_APPROVAL_CODE", // feature:auth
-          "SHOWCASE_SIGNED_URL_KEY_RING", // feature:showcase
           "SHOWCASE_WEBHOOK_SECRET", // feature:showcase
-          "SITE_ORIGIN",
-          "CSRF_SECRET",
+          "HEALTH_SECRET",
         ],
       },
       // feature:db:begin

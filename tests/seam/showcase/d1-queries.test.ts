@@ -2,10 +2,10 @@ import { describe, expect, it } from "bun:test";
 
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
 import { createUuidv7 } from "@y-core/forge/storage/db";
-import { attrsOf, elementOf, elementsOf, fakeD1, innerOf, mintTestCsrfToken, tagOf } from "@y-core/forge/testing";
+import { readAttributes, findElement, findElements, createFakeD1, readInnerMarkup, issueTestCsrfToken, findTag } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
-import { CSRF_SECRET } from "../../env";
+import { APP_KEY } from "../../env";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
 import { createShowcaseEnv, limiterAnswering } from "./env";
@@ -32,7 +32,7 @@ const stored = (topic: string, body: string): StoredNote => ({ id: nextId(), top
 /** A `DB` holding `seed` in memory that answers the board's two reads and files an insert unless its topic already holds the body. */
 function notesDb(seed: StoredNote[] = [], failOn: (sql: string) => Error | null = () => null) {
   const rows = [...seed];
-  const db = fakeD1(
+  const db = createFakeD1(
     (sql, params) => {
       if (sql.startsWith("SELECT id FROM showcase_notes")) {
         const [topic, limit] = params;
@@ -67,38 +67,43 @@ const FORM_POST = {
 };
 
 async function post(env: AppEnv, fields: Record<string, string>, headers: Record<string, string> = {}): Promise<Response> {
-  const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await mintTestCsrfToken(CSRF_SECRET, WRITE_PATH), ...fields }).toString();
+  const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await issueTestCsrfToken(APP_KEY, WRITE_PATH), ...fields }).toString();
   return app.request(WRITE_URL, { method: "POST", body, headers: { ...FORM_POST, ...headers } }, env);
 }
 
 const inserts = (db: ReturnType<typeof notesDb>["db"]) => db.calls.filter((call) => call.sql.startsWith("INSERT"));
 const boardOf = (html: string) => {
-  const panel = elementOf(html, "section", 'id="d1-notes"');
-  const open = tagOf(panel, 'id="show-notes-board"');
+  const panel = findElement(html, "section", 'id="d1-notes"');
+  const open = findTag(panel, 'id="show-notes-board"');
   return open === "" ? "" : panel.slice(panel.indexOf(open));
 };
-const emptyNoticeOf = (board: string) => innerOf(elementOf(board, "p"));
+const emptyNoticeOf = (board: string) => readInnerMarkup(findElement(board, "p"));
 
 /** What an element holds beyond the children named, as an `extra` key a `toEqual` then reports — `{}` when it holds only them. */
 const extraOf = (element: string, ...children: string[]) => {
-  const extra = innerOf(element).replace(children.join(""), "");
+  const extra = readInnerMarkup(element).replace(children.join(""), "");
   return extra === "" ? {} : { extra };
 };
 
 const notesOf = (board: string) =>
-  elementsOf(board, "li").map((note) => {
-    const [body = "", meta = ""] = elementsOf(note, "p");
-    return { body: innerOf(body), meta: innerOf(meta), ...extraOf(note, body, meta) };
+  findElements(board, "li").map((note) => {
+    const [body = "", meta = ""] = findElements(note, "p");
+    return { body: readInnerMarkup(body), meta: readInnerMarkup(meta), ...extraOf(note, body, meta) };
   });
 
 const alertsOf = (board: string) =>
-  elementsOf(board, "div", 'data-slot="alert"').map((alert) => {
-    const title = elementOf(alert, "div", 'data-slot="alert-title"');
-    const description = elementOf(alert, "div", 'data-slot="alert-description"');
-    return { attrs: attrsOf(alert), title: innerOf(title), description: innerOf(description), ...extraOf(alert, title, description) };
+  findElements(board, "div", 'data-slot="alert"').map((alert) => {
+    const title = findElement(alert, "div", 'data-slot="alert-title"');
+    const description = findElement(alert, "div", 'data-slot="alert-description"');
+    return {
+      attrs: readAttributes(alert),
+      title: readInnerMarkup(title),
+      description: readInnerMarkup(description),
+      ...extraOf(alert, title, description),
+    };
   });
 
-const codesOf = (html: string) => elementsOf(html, "code").map(innerOf);
+const codesOf = (html: string) => findElements(html, "code").map(readInnerMarkup);
 
 const metaOf = (note: StoredNote) => `${note.topic} · ${new Date(note.created_at).toISOString()} · <code>${note.id}</code>`;
 const DESTRUCTIVE_ALERT = { "data-slot": "alert", "data-tone": "destructive", "data-appearance": "soft" };
@@ -118,7 +123,7 @@ describe("GET /showcase/platform/d1", () => {
       { body: "Older idea", meta: metaOf(older) },
     ]);
     expect(alertsOf(boardOf(html))).toEqual([]);
-    expect(codesOf(elementOf(html, "section", 'id="d1-queries"'))).toEqual([IDS_SQL, ROWS_SQL]);
+    expect(codesOf(findElement(html, "section", 'id="d1-queries"'))).toEqual([IDS_SQL, ROWS_SQL]);
   });
 
   it("reads the ids, then every row in one row-loader statement", async () => {
@@ -169,7 +174,7 @@ describe("POST /showcase/platform/d1/notes", () => {
     const filed = rows.at(-1) as StoredNote;
 
     expect([res.status, res.headers.get("content-type")]).toEqual([200, "text/html; charset=utf-8"]);
-    expect(attrsOf(html)).toEqual({ id: "show-notes-board" });
+    expect(readAttributes(html)).toEqual({ id: "show-notes-board" });
     expect(notesOf(html)).toEqual([
       { body: "A fresh idea", meta: metaOf(filed) },
       { body: "Already here", meta: metaOf(seed) },
@@ -223,7 +228,7 @@ describe("POST /showcase/platform/d1/notes", () => {
       [
         "a post carrying neither Origin nor Fetch-Metadata with 403",
         async (env) => {
-          const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await mintTestCsrfToken(CSRF_SECRET, WRITE_PATH), topic: "idea", body: "x" });
+          const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await issueTestCsrfToken(APP_KEY, WRITE_PATH), topic: "idea", body: "x" });
           const headers = { "Content-Type": "application/x-www-form-urlencoded", "CF-Connecting-IP": "203.0.113.1" };
           return app.request(WRITE_URL, { method: "POST", body: body.toString(), headers }, env);
         },
@@ -251,7 +256,7 @@ describe("POST /showcase/platform/d1/notes", () => {
         "a token minted for another path with 403",
         async (env) => {
           const body = new URLSearchParams({
-            [CSRF_FIELD_DEFAULT]: await mintTestCsrfToken(CSRF_SECRET, "/showcase/platform/r2/write"),
+            [CSRF_FIELD_DEFAULT]: await issueTestCsrfToken(APP_KEY, "/showcase/platform/r2/write"),
             topic: "idea",
             body: "x",
           });
@@ -279,7 +284,7 @@ describe("POST /showcase/platform/d1/notes", () => {
     it("a post carrying no CF-Connecting-IP with 503", async () => {
       const { db } = notesDb();
       const { "CF-Connecting-IP": _absent, ...headers } = FORM_POST;
-      const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await mintTestCsrfToken(CSRF_SECRET, WRITE_PATH), topic: "idea", body: "x" });
+      const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await issueTestCsrfToken(APP_KEY, WRITE_PATH), topic: "idea", body: "x" });
 
       const res = await app.request(WRITE_URL, { method: "POST", body: body.toString(), headers }, createShowcaseEnv({ DB: db }));
 

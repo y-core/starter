@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { renderShell } from "@y-core/forge/app";
-import { ContentDisposition, pdfResponse } from "@y-core/forge/http";
+import { ContentDisposition, createPdfResponse } from "@y-core/forge/http";
 import { createPdfRenderer } from "@y-core/forge/render/pdf";
 
 import { definePage } from "../../app/handlers";
@@ -25,7 +25,7 @@ export function createAttachedInvoicePdfController() {
   const render = createAttachedInvoiceRender();
   const disposition = new ContentDisposition({ type: "attachment", filename: `invoice-${SHOWCASE_INVOICE.number}-with-data.pdf` }).toString();
   return definePage(showcaseRouteMap.pdfAttachmentsDownload, {
-    view: async () => pdfResponse(await render(), 200, { "content-disposition": disposition }),
+    view: async () => createPdfResponse(await render(), 200, { "content-disposition": disposition }),
   });
 }
 

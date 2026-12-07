@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { assetSecurityHeaders } from "@y-core/forge/security";
+import { listAssetSecurityHeaders } from "@y-core/forge/security";
 
 import { configStore, securityHeaders } from "../../src/app/config";
 import { CONFIG_ENV } from "../env";
@@ -32,9 +32,8 @@ describe("configStore — SITE_ORIGIN falls through to the literal", () => {
   });
 
   it("still refuses a secret the environment does not carry", () => {
-    // The origin gained a default; nothing else did. `CSRF_SECRET` remains fail-closed, which is
-    // what keeps a dev server from booting without `.dev.vars`.
-    expect(() => configStore.get(envWithout("CSRF_SECRET"))).toThrow();
+    // The origin gained a default; nothing else did. Each `APP_KEY` slot remains fail-closed.
+    expect(() => configStore.get(envWithout("APP_KEY_A"))).toThrow();
   });
 });
 
@@ -87,7 +86,7 @@ describe('configStore — site.indexable admits only the exact string "true"', (
 });
 
 describe("securityHeaders — the request-independent set every _headers rule carries", () => {
-  const headers = new Map(assetSecurityHeaders(securityHeaders));
+  const headers = new Map(listAssetSecurityHeaders(securityHeaders));
 
   it("pins HSTS for two years across subdomains, preload-eligible", () => {
     expect(headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");

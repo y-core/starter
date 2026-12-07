@@ -1,7 +1,7 @@
 import type { AppContext } from "@y-core/forge/context";
 import { ok } from "@y-core/forge/result";
 import type { Result } from "@y-core/forge/result";
-import { jsonCodec, resolveKVStore } from "@y-core/forge/storage/kv";
+import { createJsonCodec, resolveKVStore } from "@y-core/forge/storage/kv";
 
 import type { AppEnv } from "../../app/types";
 import type { KvCacheReading, KvCacheStamp } from "../model/types";
@@ -13,7 +13,7 @@ export async function readKvCache(c: AppContext<AppEnv>, { ttl, now }: { ttl: nu
   const store = resolveKVStore<AppEnv, KvCacheStamp>(c, {
     binding: (cc) => cc.env.SHOWCASE_KV,
     required: false,
-    store: { prefix: "showcase", codec: jsonCodec<KvCacheStamp>() },
+    store: { prefix: "showcase", codec: createJsonCodec<KvCacheStamp>() },
   });
   if (store === null) return ok({ bound: false });
 

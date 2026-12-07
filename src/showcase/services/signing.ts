@@ -1,4 +1,4 @@
-import { atRestKeyId, derivePseudonym, openAtRest, sealAtRest, signKeyRingValue, verifyKeyRingValue } from "@y-core/forge/crypto/keyring";
+import { deriveAtRestKeyId, derivePseudonym, openAtRest, sealAtRest, signKeyRingValue, verifyKeyRingValue } from "@y-core/forge/crypto/keyring";
 import type { AtRestOpened, AtRestRefusal, KeyRing } from "@y-core/forge/crypto/keyring";
 import type { Result } from "@y-core/forge/result";
 import type { VerifiedWebhook, WebhookRefusal, WebhookSigning } from "@y-core/forge/security";
@@ -47,7 +47,7 @@ async function runSealing(ring: KeyRing): Promise<SigningDemo["sealing"]> {
     opened: decoder.decode(opened.data.plaintext),
     tampered: openedOrRefusal(await openAtRest(ring, binding, withLastByteFlipped(frame))),
     otherRow: openedOrRefusal(await openAtRest(ring, { purpose: SEAL_PURPOSE, context: rowContext("row-2") }, frame)),
-    truncatedKeyId: atRestKeyId(frame.slice(0, TRUNCATED_FRAME_BYTES)) ?? null,
+    truncatedKeyId: deriveAtRestKeyId(frame.slice(0, TRUNCATED_FRAME_BYTES)) ?? null,
   };
 }
 

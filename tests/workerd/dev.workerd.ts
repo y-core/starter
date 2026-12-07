@@ -3,24 +3,21 @@ import { expect, test } from "@playwright/test";
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/testing/form"; // feature:auth
 import { serveWorker } from "@y-core/forge/testing/harness";
 import type { ServedWorker } from "@y-core/forge/testing/harness";
-import { elementOf } from "@y-core/forge/testing/markup";
+import { findElement } from "@y-core/forge/testing/markup";
 
 import type { AppEnv } from "../../src/app/types"; // feature:auth
-import { CONFIG_ENV, WIDGET_ORIGINS } from "../env";
-import { TURNSTILE_TESTING_ENV } from "../env"; // feature:auth
+import { WIDGET_ORIGINS } from "../env";
 
 const LOGS_PATH = "/logs";
 
 const HSTS = "max-age=63072000; includeSubDomains; preload";
 
-const VARS: Record<string, string> = { ...CONFIG_ENV };
-Object.assign(VARS, TURNSTILE_TESTING_ENV); // feature:auth
-
 let served: ServedWorker;
 
 test.beforeAll(async () => {
   test.setTimeout(200_000);
-  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, vars: VARS });
+  // Every secret is the committed fixture, Turnstile's published always-pass testing secret included, which this armed build accepts.
+  served = await serveWorker({ config: "./wrangler.jsonc", dev: true });
 });
 
 test.afterAll(async () => {
@@ -77,7 +74,7 @@ test.describe("GET /logs on a `forge cf dev` build", () => {
     const body = await res.text();
 
     expect(res.status).toBe(200);
-    expect(body).toBe(elementOf(body, "tbody", 'id="log-tbody"'));
+    expect(body).toBe(findElement(body, "tbody", 'id="log-tbody"'));
   });
 
   test("answers an htmx request that does not ask for a partial with the whole page", async () => {
@@ -89,7 +86,7 @@ test.describe("GET /logs on a `forge cf dev` build", () => {
 
 test.describe("the navbar of a `forge cf dev` build", () => {
   test("links the log viewer from the bar", async () => {
-    const nav = elementOf(await (await get("/", "10.1.0.6")).text(), "nav", 'aria-label="Primary"');
+    const nav = findElement(await (await get("/", "10.1.0.6")).text(), "nav", 'aria-label="Primary"');
 
     expect(/<a\b[^>]*href="\/logs"[^>]*>([^<]*)<\/a>/.exec(nav)?.[1]).toBe("Logs");
   });

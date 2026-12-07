@@ -3,8 +3,8 @@ import type { AuthNotifier } from "@y-core/forge/auth";
 import { AUTH_ROUTE_GROUPS, createAuthGuards, requireAuth, requireEnrolment, resolveAuth } from "@y-core/forge/auth/web";
 import type { Approval, AuthRouteGroup, AuthRouteMaps, AuthWebPaths } from "@y-core/forge/auth/web";
 import type { AppContext, Middleware, RefuseHook } from "@y-core/forge/context";
-import { forMethod } from "@y-core/forge/router";
-import { requireFormContentType, routeKeySuffix } from "@y-core/forge/security";
+import { createMethodFilter } from "@y-core/forge/router";
+import { requireFormContentType, deriveRouteKeySuffix } from "@y-core/forge/security";
 import type { RateLimitOptions } from "@y-core/forge/security";
 
 import { originPolicy } from "../../app/config";
@@ -33,7 +33,7 @@ function accountGuards(routes: AuthGuardedRoutes): Middleware[] {
 // A shared fallback bucket would let one header-less client exhaust every other's budget; forge
 // answers a throwing key with 503 (`WORKERS_PLATFORM.md` §3b).
 /** The signed-in console's budget, keyed `<ip>:<route pattern>` so one page's limit is not another's. */
-export const consoleLimitPolicy: RateLimitOptions<AppEnv> = { ...rateLimitPolicy, keySuffix: routeKeySuffix };
+export const consoleLimitPolicy: RateLimitOptions<AppEnv> = { ...rateLimitPolicy, keySuffix: deriveRouteKeySuffix };
 
 /** What `require-admin` answers a signed-in non-administrator with, rendered by the slice's composition point. */
 export type AdminForbiddenRenderer = (c: AppContext<AppEnv>) => Response | Promise<Response>;
@@ -109,7 +109,7 @@ export function createAuthMiddleware(
       // token grind costs a D1 read and a nonce consume per hit. `shape` and `origin` hold the confirming POST.
       {
         paths: [routes.emailConfirm],
-        shape: [forMethod("POST", requireFormContentType())],
+        shape: [createMethodFilter("POST", requireFormContentType())],
         origin: originPolicy,
         rateLimit: rateLimitPolicy,
         onRefuse,

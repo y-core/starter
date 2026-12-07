@@ -1,6 +1,6 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
-import { hxAttrs, SWAP } from "@y-core/forge/render/htmx";
+import { createHxAttrs, SWAP } from "@y-core/forge/render/htmx";
 import type { FC } from "@y-core/forge/render/jsx";
 import { FormField, Separator, Textarea, Toggle } from "@y-core/forge/ui/core";
 import { Resumable } from "@y-core/forge/ui/server";
@@ -76,7 +76,7 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
             class={SOURCE_CLASS}
             field={{ name: "source" }}
             data-markdown
-            {...hxAttrs({
+            {...createHxAttrs({
               post: SHOWCASE_PATHS.api.markdownPreview,
               target: `#${SHOW_MARKDOWN_PREVIEW_ID}`,
               swap: SWAP.innerHtml,
@@ -117,7 +117,7 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
             class={SOURCE_CLASS}
             aria-label='Markdown source'
             data-ref={MARKDOWN_VIEWPORT_SOURCE_REF}
-            {...hxAttrs({
+            {...createHxAttrs({
               post: SHOWCASE_PATHS.api.markdownPreview,
               target: `#${SHOW_MARKDOWN_VIEWER_ID}`,
               swap: SWAP.innerHtml,
@@ -148,7 +148,12 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
       <form
         id={SHOW_MARKDOWN_TASKS_ID}
         class='space-y-3'
-        {...hxAttrs({ post: SHOWCASE_PATHS.api.markdownTasks, target: `#${SHOW_MARKDOWN_TASKS_ID}`, swap: SWAP.innerHtml, trigger: "change" })}>
+        {...createHxAttrs({
+          post: SHOWCASE_PATHS.api.markdownTasks,
+          target: `#${SHOW_MARKDOWN_TASKS_ID}`,
+          swap: SWAP.innerHtml,
+          trigger: "change",
+        })}>
         <MarkdownTasksFields tasks={data.tasks} />
       </form>
     </CatalogPanel>

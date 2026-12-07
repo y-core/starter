@@ -1,4 +1,4 @@
-import { routePaths } from "@y-core/forge/router";
+import { listRoutePaths } from "@y-core/forge/router";
 import { defineSiteConfig, renderRobotsTxt, renderSitemapXml, resolveSiteConfig } from "@y-core/forge/site";
 import type { ResolvedSiteConfig, RobotsConfig } from "@y-core/forge/site";
 
@@ -9,7 +9,7 @@ const PLAIN_TEXT = "text/plain; charset=utf-8";
 const XML = "application/xml; charset=utf-8";
 const DISALLOW_ALL: RobotsConfig = { rules: [{ userAgent: "*", disallow: ["/"] }], sitemap: false };
 const ALLOW_ALL: RobotsConfig = { rules: [{ userAgent: "*", allow: ["/"] }], sitemap: true };
-const PAGES = routePaths(routes, { method: "GET" });
+const PAGES = listRoutePaths(routes, { method: "GET" });
 
 /** Resolves the site surface for one origin, refusing every crawler unless `indexable` is set. */
 export function resolveSite(pages: readonly string[], origin: string, indexable: boolean): ResolvedSiteConfig {

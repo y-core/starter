@@ -3,8 +3,8 @@
 
 import { assets, CoreIcon, ICON_LINKS } from "@assets";
 import type { PageMeta } from "@y-core/forge/app";
-import { mergeMeta, metaTags } from "@y-core/forge/app";
-import { rawHtml } from "@y-core/forge/html";
+import { mergeMeta, renderMetaTags } from "@y-core/forge/app";
+import { markSafeHtml } from "@y-core/forge/html";
 import type { JSXNode } from "@y-core/forge/render/jsx";
 import { FOUC_SCRIPT, Navbar, ThemeToggle } from "@y-core/forge/ui/chrome";
 import { Announcer, Separator } from "@y-core/forge/ui/core";
@@ -38,14 +38,14 @@ export function Layout({ ctx, meta, primaryNav, homeHref, children }: LayoutProp
         <meta charset='utf-8' />
         <meta name='viewport' content='width=device-width, initial-scale=1' />
 
-        {metaTags({ ...merged, title: documentTitle(merged.title) }, { nonce })}
+        {renderMetaTags({ ...merged, title: documentTitle(merged.title) }, { nonce })}
 
         {ICON_LINKS.map((link) => (
           <link rel={link.rel} href={link.href} type={link.type} sizes={link.sizes} />
         ))}
 
         {/* FOUC_SCRIPT before stylesheet to set data-theme-preference */}
-        <script nonce={nonce}>{rawHtml(FOUC_SCRIPT)}</script>
+        <script nonce={nonce}>{markSafeHtml(FOUC_SCRIPT)}</script>
 
         <link rel='stylesheet' href={assets.path("css/main.css")} />
 

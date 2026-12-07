@@ -34,6 +34,9 @@ export const TURNSTILE_TEST_KEYS: readonly TurnstileTestKey[] = [
   { id: "invisible", siteKey: "1x00000000000000000000BB", label: "Invisible — always passes", note: "Nothing is drawn; the token arrives anyway." },
 ];
 
+/** The action the verify route requires a token to carry, and so the widget's `data-action` by default. @public */
+export const TURNSTILE_VERIFY_ACTION = "playground";
+
 /** What the page renders when the query string says nothing. @public */
 export const TURNSTILE_DEMO_DEFAULTS: TurnstileDemoOptions = {
   key: "pass",
@@ -41,7 +44,7 @@ export const TURNSTILE_DEMO_DEFAULTS: TurnstileDemoOptions = {
   load: "eager",
   challenge: "render",
   appearance: "always",
-  action: "",
+  action: TURNSTILE_VERIFY_ACTION,
   cData: "",
   language: "auto",
   tabindex: null,
@@ -58,7 +61,7 @@ function pick<T extends string>(params: URLSearchParams, name: string, allowed: 
 /** Reads the playground's options off the query string, rejecting anything the controls cannot produce. @public */
 export function loadTurnstileOptions(params: URLSearchParams): TurnstileDemoOptions {
   const key = TURNSTILE_TEST_KEYS.find((candidate) => candidate.id === params.get("key"));
-  const action = params.get("action") ?? "";
+  const action = params.get("action") ?? TURNSTILE_DEMO_DEFAULTS.action;
   const cData = params.get("cData") ?? "";
   const rawTab = params.get("tabindex");
   const tab = rawTab === null || rawTab.trim() === "" ? Number.NaN : Number(rawTab);

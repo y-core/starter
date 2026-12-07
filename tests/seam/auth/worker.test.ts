@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:
 
 import { createChallengeStore, createFactorStore, createTotpAppFactor, importAuthKeyRing } from "@y-core/forge/auth";
 import { createD1Client } from "@y-core/forge/storage/db";
-import { captureLogs, mockExecutionContext } from "@y-core/forge/testing";
+import { captureLogs, createMockExecutionContext } from "@y-core/forge/testing";
 import { openBunD1 } from "@y-core/forge/testing/d1/bun";
 import type { TestD1 } from "@y-core/forge/testing/d1/bun";
 
+import FIXTURES from "../../../src/app/secrets.fixtures";
 import type { AppEnv } from "../../../src/app/types";
 import workerModule, { createScheduled } from "../../../src/worker";
-import { AUTH_KEY_RING } from "../../env";
 import { app, quietChannels } from "../app";
 import { createMinimumEnv } from "../bindings";
 
@@ -25,8 +25,8 @@ describe("the auth slice on the worker module", () => {
   });
 
   // Auth degraded into a no-op guard is worse than auth refusing (`BOUNDARIES.md` §5).
-  it("refuses to serve rather than degrading when the session secret is absent", async () => {
-    const { SESSION_SECRET: _absent, ...env } = MINIMUM_ENV as unknown as Record<string, unknown>;
+  it("refuses to serve rather than degrading when an auth key slot is absent", async () => {
+    const { AUTH_KEY_A: _absent, ...env } = MINIMUM_ENV as unknown as Record<string, unknown>;
 
     const res = await app.request("/", {}, env as unknown as AppEnv);
 
@@ -45,7 +45,7 @@ describe("the auth slice on the worker module", () => {
     await createScheduled(quietChannels)(
       {} as ScheduledController,
       { ...MINIMUM_ENV, DB: db.binding } as unknown as AppEnv,
-      mockExecutionContext(),
+      createMockExecutionContext(),
     );
 
     expect((await db.rows<{ key: string }>("SELECT key FROM auth_challenges")).map((row) => row.key)).toEqual(["live"]);
@@ -62,7 +62,7 @@ describe("the auth slice on the worker module", () => {
     await createScheduled(quietChannels)(
       {} as ScheduledController,
       { ...MINIMUM_ENV, DB: db.binding } as unknown as AppEnv,
-      mockExecutionContext(),
+      createMockExecutionContext(),
     );
 
     expect((await db.rows("SELECT key FROM auth_challenges")).length).toBe(1);
@@ -76,7 +76,7 @@ describe("the auth slice on the worker module", () => {
     await createScheduled(() => [capture.channel])(
       {} as ScheduledController,
       { ...MINIMUM_ENV, DB: db.binding } as unknown as AppEnv,
-      mockExecutionContext(),
+      createMockExecutionContext(),
     );
     return capture.records.filter((record) => record.message === "auth.purge.incomplete");
   }
@@ -109,8 +109,6 @@ describe("the auth slice on the worker module", () => {
 });
 
 describe("the authenticator-app secret purge on a scheduled run", () => {
-  // A fixture key, not a secret: the one the ring was rotated to, so `AUTH_KEY_RING` is the retired one.
-  const ROTATED_KEY = "4b7d1e9a2c5f8b0e3a6d9c2f5b8e1a4d7c0f3b6e9a2d5c8f1b4e7a0d3c6f9b2e";
   const NOW = Date.UTC(2026, 10, 22, 3, 0, 0);
   const DAY_MS = 86_400_000;
   const OWNER_ID = "01890a5d-ac96-774b-bcce-b302099a8057";
@@ -125,7 +123,7 @@ describe("the authenticator-app secret purge on a scheduled run", () => {
   });
 
   interface SecretState {
-    /** The ring the secret was sealed under: the retired key alone, or the key the ring rotated to. */
+    /** The slot the secret was sealed under: `A`, retired by the flip, or `B`, the one it made active. */
     readonly sealedUnder: "retired" | "active";
     readonly idleDays: number;
     /** Days since the owner last answered with the app, for a secret enrolled long before that. */
@@ -144,7 +142,7 @@ describe("the authenticator-app secret purge on a scheduled run", () => {
     );
     const client = createD1Client(db.binding);
     const totp = createTotpAppFactor({
-      keys: await importAuthKeyRing([state.sealedUnder === "retired" ? AUTH_KEY_RING : ROTATED_KEY]),
+      keys: await importAuthKeyRing([state.sealedUnder === "retired" ? FIXTURES.AUTH_KEY_A : FIXTURES.AUTH_KEY_B]),
       factors: createFactorStore(client),
       challenges: createChallengeStore(client),
       issuer: "Forge Studio",
@@ -169,15 +167,15 @@ describe("the authenticator-app secret purge on a scheduled run", () => {
     return db;
   }
 
-  /** The env of a deployment whose auth ring was rotated, the retired key kept on it to open what it sealed. */
+  /** The env of a deployment whose `AUTH_KEY` selector flipped to `B`, the retired `A` slot kept to open what it sealed. */
   function rotatedEnv(binding: TestD1["binding"]): AppEnv {
-    return { ...MINIMUM_ENV, AUTH_KEY_RING: `${ROTATED_KEY},${AUTH_KEY_RING}`, DB: binding } as unknown as AppEnv;
+    return { ...MINIMUM_ENV, AUTH_KEY_ACTIVE: "B", DB: binding } as unknown as AppEnv;
   }
 
   /** Runs the scheduled handler over `db`, answering the factor kinds left and every `auth.totp-purge` record it logged. */
   async function scheduledRun(db: TestD1) {
     const capture = captureLogs();
-    await createScheduled(() => [capture.channel])({} as ScheduledController, rotatedEnv(db.binding), mockExecutionContext());
+    await createScheduled(() => [capture.channel])({} as ScheduledController, rotatedEnv(db.binding), createMockExecutionContext());
     const kinds = (await db.rows<{ kind: string }>("SELECT kind FROM auth_factors ORDER BY kind")).map((row) => row.kind);
     await db.dispose();
     const records = capture.records.filter((record) => record.message === "auth.totp-purge");
@@ -246,7 +244,7 @@ describe("the authenticator-app secret purge on a scheduled run", () => {
     const db = await ownerDatabase({ sealedUnder: "retired", idleDays: 91, passkey: true });
     const refusing = { ...db.binding, batch: async () => Promise.reject(new Error("D1_ERROR: Network connection lost.")) };
 
-    const run = createScheduled(quietChannels)({} as ScheduledController, rotatedEnv(refusing), mockExecutionContext());
+    const run = createScheduled(quietChannels)({} as ScheduledController, rotatedEnv(refusing), createMockExecutionContext());
 
     await expect(run).rejects.toMatchObject({ code: "unavailable", operation: "factors.purgeStaleTotpSecrets" });
     await db.dispose();

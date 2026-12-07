@@ -1,5 +1,5 @@
 import type { HealthCheckFn } from "@y-core/forge/app";
-import { latestD1Backup } from "@y-core/forge/storage/backup";
+import { findLatestD1Backup } from "@y-core/forge/storage/backup";
 import { defineD1Binding } from "@y-core/forge/storage/db";
 
 import { configStore } from "../../app/config";
@@ -13,7 +13,7 @@ const BACKUP_MAX_AGE_MS = 26 * 60 * 60 * 1000;
 
 /** Whether the newest complete backup of the deployed database is at most 26 hours old; a database never backed up fails it. */
 const backupFresh: HealthCheckFn<AppEnv> = async (c) => {
-  const latest = await latestD1Backup(c.env.BACKUPS, { databaseId: configStore.get(c.env).database.id });
+  const latest = await findLatestD1Backup(c.env.BACKUPS, { databaseId: configStore.get(c.env).database.id });
   return latest !== null && Date.now() - Date.parse(latest.takenAt) <= BACKUP_MAX_AGE_MS;
 };
 

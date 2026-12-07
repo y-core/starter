@@ -2,7 +2,7 @@ import type { Forge } from "@y-core/forge/app";
 import {
   AUTH_NAV_FILTERS,
   AUTH_NAV_SIGNOUT_SLOT,
-  authNav,
+  renderAuthNav,
   registerAccount,
   registerAdmin,
   registerApproval,
@@ -80,5 +80,5 @@ export const authAccountNav: AppNavContribution<string> = {
   },
   // The sign-out token every page carries is minted here, making each page identity-dependent with no
   // `Vary`: add `Vary: Cookie` with any cache.
-  state: authNav({ signoutPath: authWebPaths.auth.signout() }),
+  state: renderAuthNav({ signoutPath: authWebPaths.auth.signout() }),
 };

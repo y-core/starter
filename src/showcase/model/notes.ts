@@ -1,4 +1,4 @@
-import { formMultilineText, v } from "@y-core/forge/validation";
+import { createFormMultilineText, v } from "@y-core/forge/validation";
 
 /** The topics a D1 queries note may be filed under. @public */
 export const NOTE_TOPICS = ["idea", "question", "praise"] as const;
@@ -22,7 +22,7 @@ export const NotesQuerySchema = v.object({ topic: v.optional(v.picklist(NOTE_TOP
 export const NoteFormSchema = v.strictObject({
   topic: v.picklist(NOTE_TOPICS),
   body: v.pipe(
-    formMultilineText(),
+    createFormMultilineText(),
     v.minLength(1, "Write a note first."),
     v.maxLength(NOTE_BODY_MAX, `Keep a note to ${NOTE_BODY_MAX} characters.`),
   ),

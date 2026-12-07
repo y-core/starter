@@ -1,26 +1,29 @@
 import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
 
-import { fakeD1, fakeR2 } from "@y-core/forge/testing";
+import { createFakeD1, createFakeR2 } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
+import { HEALTH_SECRET } from "../../env";
 import { app } from "../app";
 import { backupObjects, createMinimumEnv } from "../bindings";
+
+const MONITOR = { headers: { "x-health-secret": HEALTH_SECRET } };
 
 function healthEnv(db: unknown): AppEnv {
   return { ...createMinimumEnv(), DB: db } as unknown as AppEnv;
 }
 
-describe("GET /api/health — the DB and DB:schema checks", () => {
+describe("GET /api/health/deep — the DB and DB:schema checks", () => {
   it("answers 200 with DB, DB:schema and csrf all passing when no recorded fingerprint disagrees with the schema", async () => {
-    const res = await app.request("/api/health", {}, healthEnv(fakeD1()));
+    const res = await app.request("/api/health/deep", MONITOR, healthEnv(createFakeD1()));
 
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, checks: { DB: true, "DB:schema": true, "DB:backup": true, csrf: true } });
   });
 
   it("answers 503 with DB:schema failing and DB still passing when the recorded fingerprint has drifted", async () => {
-    const drifted = fakeD1((sql) => (sql.includes("_forge_migrations") ? [{ fingerprint: "not-the-fingerprint-of-this-schema" }] : []));
-    const res = await app.request("/api/health", {}, healthEnv(drifted));
+    const drifted = createFakeD1((sql) => (sql.includes("_forge_migrations") ? [{ fingerprint: "not-the-fingerprint-of-this-schema" }] : []));
+    const res = await app.request("/api/health/deep", MONITOR, healthEnv(drifted));
 
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ ok: false, checks: { DB: true, "DB:schema": false, "DB:backup": true, csrf: true } });
@@ -29,7 +32,7 @@ describe("GET /api/health — the DB and DB:schema checks", () => {
 
 describe("GET /api/health — without a usable DB binding", () => {
   it("is refused with a 500 before the health route runs when the DB binding is absent", async () => {
-    const { DB: _absent, ...env } = healthEnv(fakeD1()) as unknown as Record<string, unknown>;
+    const { DB: _absent, ...env } = healthEnv(createFakeD1()) as unknown as Record<string, unknown>;
 
     const res = await app.request("/api/health", {}, env as unknown as AppEnv);
 
@@ -46,7 +49,7 @@ describe("GET /api/health — without a usable DB binding", () => {
   });
 });
 
-describe("GET /api/health — the DB:backup check", () => {
+describe("GET /api/health/deep — the DB:backup check", () => {
   const TAKEN_AT = "2026-11-20T03:00:00.000Z";
 
   afterEach(() => {
@@ -54,8 +57,8 @@ describe("GET /api/health — the DB:backup check", () => {
   });
 
   async function backupCheck(objects: Record<string, string>): Promise<{ status: number; backup: boolean | undefined }> {
-    const env = { ...healthEnv(fakeD1()), BACKUPS: fakeR2(objects) } as unknown as AppEnv;
-    const res = await app.request("/api/health", {}, env);
+    const env = { ...healthEnv(createFakeD1()), BACKUPS: createFakeR2(objects) } as unknown as AppEnv;
+    const res = await app.request("/api/health/deep", MONITOR, env);
     const body = (await res.json()) as { checks: Record<string, boolean> };
     return { status: res.status, backup: body.checks["DB:backup"] };
   }
@@ -93,8 +96,8 @@ describe("GET /api/health — the DB:backup check", () => {
 
   it("reads only the dumps of the configured database id", async () => {
     setSystemTime(new Date("2026-11-20T04:00:00.000Z"));
-    const env = { ...healthEnv(fakeD1()), D1_DATABASE_ID: "db_other", BACKUPS: fakeR2(backupObjects(TAKEN_AT)) } as unknown as AppEnv;
-    const res = await app.request("/api/health", {}, env);
+    const env = { ...healthEnv(createFakeD1()), D1_DATABASE_ID: "db_other", BACKUPS: createFakeR2(backupObjects(TAKEN_AT)) } as unknown as AppEnv;
+    const res = await app.request("/api/health/deep", MONITOR, env);
 
     expect(((await res.json()) as { checks: Record<string, boolean> }).checks["DB:backup"]).toBe(false);
   });

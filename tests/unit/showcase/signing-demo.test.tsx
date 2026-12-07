@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { elementOf, elementsOf, innerOf, render } from "@y-core/forge/testing";
+import { findElement, findElements, readInnerMarkup, render } from "@y-core/forge/testing";
 
 import type { SigningDemo } from "../../../src/showcase/model/types";
 import { SigningDemoView } from "../../../src/showcase/views/signing-demo";
@@ -42,12 +42,12 @@ const DEMO: SigningDemo = {
 
 /** Each `<dt>`'s inner markup beside the `<dd>` at the same position — an unpaired one shows as `undefined`. */
 const rowsOf = (html: string) => {
-  const terms = elementsOf(html, "dt").map(innerOf);
-  const values = elementsOf(html, "dd").map(innerOf);
+  const terms = findElements(html, "dt").map(readInnerMarkup);
+  const values = findElements(html, "dd").map(readInnerMarkup);
   return Array.from({ length: Math.max(terms.length, values.length) }, (_, at) => [terms[at], values[at]] as const);
 };
 
-const panelRows = async (id: string) => rowsOf(elementOf(await render(<SigningDemoView data={DEMO} />), "section", `id="${id}"`));
+const panelRows = async (id: string) => rowsOf(findElement(await render(<SigningDemoView data={DEMO} />), "section", `id="${id}"`));
 
 describe("SigningDemoView", () => {
   it("shows the sealed sample opening, then each sealing refusal", async () => {

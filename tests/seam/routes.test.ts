@@ -1,8 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
-import { elementOf, fakeKV } from "@y-core/forge/testing";
+import { findElement, createFakeKV } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../src/app/types";
+import { HEALTH_SECRET } from "../env";
 import { app } from "./app";
 import { createMinimumEnv } from "./bindings";
 import { PRODUCTION_CSP, cspNonce, normalisedCsp } from "./headers";
@@ -10,25 +11,20 @@ import { PRODUCTION_CSP, cspNonce, normalisedCsp } from "./headers";
 const MINIMUM_ENV = createMinimumEnv();
 
 describe("GET /api/health", () => {
-  it("returns healthy", async () => {
+  it("answers liveness alone, naming no check", async () => {
     const response = await app.request("/api/health", {}, MINIMUM_ENV);
 
-    const body = (await response.json()) as { ok: boolean; checks: Record<string, boolean> };
-
     expect(response.status).toBe(200);
-    expect(body.ok).toBe(true);
-    expect(body.checks.csrf).toBe(true);
+    expect(await response.json()).toEqual({ ok: true });
   });
 
-  it("reports csrf unhealthy with a 503 when CSRF_SECRET passes the config schema but cannot become a key ring", async () => {
-    const weakRing = { ...MINIMUM_ENV, CSRF_SECRET: "ab".repeat(32) } as AppEnv;
+  // The slot check is the ring import's own strength rule, so a key too uniform to import never reaches the csrf check.
+  it("refuses to serve with a 500 when an APP_KEY slot is too uniform to be a key", async () => {
+    const weakRing = { ...MINIMUM_ENV, APP_KEY_A: "ab".repeat(32) } as AppEnv;
 
     const response = await app.request("/api/health", {}, weakRing);
-    const body = (await response.json()) as { ok: boolean; checks: Record<string, boolean> };
 
-    expect(response.status).toBe(503);
-    expect(body.ok).toBe(false);
-    expect(body.checks.csrf).toBe(false);
+    expect(response.status).toBe(500);
   });
 
   it("includes required security headers", async () => {
@@ -61,15 +57,43 @@ describe("GET /api/health", () => {
   });
 });
 
+describe("GET /api/health/deep", () => {
+  const deep = (headers: Record<string, string>) => app.request("/api/health/deep", { headers }, createMinimumEnv());
+
+  it("runs the checks for a monitor carrying the health secret", async () => {
+    const response = await deep({ "x-health-secret": HEALTH_SECRET });
+
+    const body = (await response.json()) as { ok: boolean; checks: Record<string, boolean> };
+
+    expect(response.status).toBe(200);
+    expect(body.ok).toBe(true);
+    expect(body.checks.csrf).toBe(true);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("refuses a request with no health secret with 403, before any check runs", async () => {
+    const response = await deep({});
+
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe("Forbidden");
+  });
+
+  it("refuses a request carrying the wrong health secret with 403", async () => {
+    const response = await deep({ "x-health-secret": "f".repeat(64) });
+
+    expect(response.status).toBe(403);
+  });
+});
+
 describe("GET /", () => {
   it("renders the home page", async () => {
     const res = await app.request("/", {}, MINIMUM_ENV);
     expect(res.status).toBe(200);
-    expect(elementOf(await res.text(), "title")).toBe("<title>Forge Studio</title>");
+    expect(findElement(await res.text(), "title")).toBe("<title>Forge Studio</title>");
   });
 });
 
-const LOGS_ENV = { ...MINIMUM_ENV, LOGS_KV: fakeKV() } as unknown as AppEnv;
+const LOGS_ENV = { ...MINIMUM_ENV, LOGS_KV: createFakeKV() } as unknown as AppEnv;
 
 describe("GET /logs — the production entry", () => {
   // Only a `forge cf dev` build mounts the viewer, so this is the router's own not-found, not a refusal.
@@ -77,7 +101,7 @@ describe("GET /logs — the production entry", () => {
     const res = await app.request("/logs", {}, LOGS_ENV);
     const text = await res.text();
     expect(res.status).toBe(404);
-    expect(elementOf(text, "title")).toBe("<title>Page not found — Forge Studio</title>");
+    expect(findElement(text, "title")).toBe("<title>Page not found — Forge Studio</title>");
     expect(text).not.toContain("log-tbody");
   });
 
