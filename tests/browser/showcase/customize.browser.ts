@@ -1,13 +1,16 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { COPY_CONFIRM_MS, PRESET_FIELDS } from "../../../src/showcase/model/customize-contract";
-
 const ORIGIN = "https://127.0.0.1:8788";
 
 const THEME_PATH = "/showcase/ui/theme";
 
 const SHARE_PATH = "/showcase/ui/theme?";
+
+// Copied from src/showcase/model/customize-contract.ts: that module loads forge's TypeScript, which Node will not strip under node_modules.
+const COPY_CONFIRM_MS = 2000;
+
+const PRESET_FIELDS = ["grayHue", "grayChroma"];
 
 function settle(page: Page): Promise<void> {
   return page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
