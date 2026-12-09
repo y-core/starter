@@ -11,7 +11,6 @@ export const database = defineD1Binding<AppEnv>({ name: "DB" });
 // A daily backup, and two hours' slack for a run that starts late.
 const BACKUP_MAX_AGE_MS = 26 * 60 * 60 * 1000;
 
-/** Whether the newest complete backup of the deployed database is at most 26 hours old; a database never backed up fails it. */
 const backupFresh: HealthCheckFn<AppEnv> = async (c) => {
   const latest = await findLatestD1Backup(c.env.BACKUPS, { databaseId: configStore.get(c.env).database.id });
   return latest !== null && Date.now() - Date.parse(latest.takenAt) <= BACKUP_MAX_AGE_MS;

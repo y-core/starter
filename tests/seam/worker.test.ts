@@ -8,7 +8,7 @@ import {
   buildRequest,
   captureLogs,
   findElement,
-  createMockExecutionContext,
+  createFakeExecutionContext,
   findTag,
 } from "@y-core/forge/testing";
 
@@ -18,7 +18,7 @@ import { routes } from "../../src/routes";
 import { createWorker } from "../../src/worker";
 import { app, worker } from "./app";
 import { SITE_ORIGIN, createMinimumEnv } from "./bindings";
-import { PRODUCTION_CSP, normalisedCsp } from "./headers";
+import { PRODUCTION_CSP, normalizedCsp } from "./headers";
 
 const MINIMUM_ENV = createMinimumEnv();
 
@@ -31,7 +31,7 @@ describe("the worker module", () => {
   });
 
   it("serves a request through the named app", async () => {
-    const res = await worker.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), MINIMUM_ENV, createMockExecutionContext());
+    const res = await worker.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), MINIMUM_ENV, createFakeExecutionContext());
     expect(res.status).toBe(200);
   });
 });
@@ -63,7 +63,7 @@ describe("GET /", () => {
 
   it("includes required security headers", async () => {
     const res = await app.request("/", {}, MINIMUM_ENV);
-    expect(normalisedCsp(res)).toBe(PRODUCTION_CSP);
+    expect(normalizedCsp(res)).toBe(PRODUCTION_CSP);
     expect(res.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
@@ -100,7 +100,7 @@ describe("GET /* (404 catch-all)", () => {
 
   it("includes required security headers on the 404 response", async () => {
     const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
-    expect(normalisedCsp(res)).toBe(PRODUCTION_CSP);
+    expect(normalizedCsp(res)).toBe(PRODUCTION_CSP);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
   });
 

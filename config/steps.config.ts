@@ -1,5 +1,3 @@
-/** The gate's step table, loaded by `forge verify` through the default export. */
-
 import { resolveAppRoot } from "@y-core/forge/tooling/cli";
 import {
   createAppContrastConfig,
@@ -33,13 +31,16 @@ const SERVER_DIRS = [
   ...["src/email/app", "src/email/services"], // feature:email
   ...["src/auth/app", "src/auth/controllers", "src/auth/services", "src/auth/views"], // feature:auth
 ];
-const CROSSINGS = [
-  "src/worker.ts",
-  "src/app/config.ts",
-  "src/client/main.ts", // feature:showcase
-  "src/client/main.ts", // feature:contact
-  "src/app/relax.dev.ts", // feature:auth
+const CLIENT_SCOPES: string[] = [
+  "the showcase's mounted scopes", // feature:showcase
+  "the contact form's result scope", // feature:contact
 ];
+const CROSSINGS = new Map<string, string>([
+  ["src/worker.ts", "the one composition root, which mounts every slice's routes, middleware and contributions"],
+  ["src/app/config.ts", "joins each slice's config entries into the one validated store by an `Object.assign` statement"],
+  ...(CLIENT_SCOPES.length === 0 ? [] : [["src/client/main.ts", `the client entry, which registers ${CLIENT_SCOPES.join(" and ")}`] as const]),
+  ["src/app/relax.dev.ts", "the development wiring, which layers auth's revealing notifier onto the dev target"], // feature:auth
+]);
 const OPT_INS = {
   importBoundary: { guarded: [], crossings: CROSSINGS, features: true },
   db: true, // feature:db

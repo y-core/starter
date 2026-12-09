@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
-import { createPrimaryNav } from "@y-core/forge/ui/chrome";
+import { CoreIcon } from "@assets";
+import { createPrimaryNav, Navbar } from "@y-core/forge/ui/chrome";
 import type { NavSectionItem } from "@y-core/forge/ui/chrome";
 
 import type { AppNavContribution, AppPrimaryNav } from "../../src/app/types";
@@ -55,13 +56,16 @@ describe("AppPrimaryNav — the contribution list", () => {
     expect(labels(appNav([{ items: [{ label: "Menus", href: "menus" }], hrefs: { menus: "/menus" } }]))).toEqual(["Menus"]);
   });
 
-  it("refuses an entry labelled as the navbar toggle, with its resolver", () => {
+  it("leaves an entry labeled as the navbar toggle, with its resolver, for the navbar to refuse when rendered", () => {
     const refused: AppNavContribution<string> = {
       items: [{ label: " menu ", href: "menu" }],
       hrefs: { menu: "/menu" },
       state: () => Promise.resolve({ activeFilters: [], slots: {} }),
     };
-    expect(() => appNav([refused])).toThrow(`createPrimaryNav: a nav entry may not be labelled " menu "; the bar's toggle owns that name.`);
+    const nav = appNav([refused]);
+    expect(() => Navbar({ config: nav.definition(), resolveHref: nav.resolveHref, icon: CoreIcon })).toThrow(
+      `Navbar: a nav entry may not be labeled " menu "; the bar's toggle owns that name.`,
+    );
   });
 });
 

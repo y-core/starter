@@ -1,7 +1,7 @@
 import type { MiddlewareContribution, MiddlewareGlobal } from "@y-core/forge/app";
 import type { AuthNotifier } from "@y-core/forge/auth";
-import { AUTH_ROUTE_GROUPS, createAuthGuards, requireAuth, requireEnrolment, resolveAuth } from "@y-core/forge/auth/web";
-import type { Approval, AuthRouteGroup, AuthRouteMaps, AuthWebPaths } from "@y-core/forge/auth/web";
+import { AUTH_ROUTE_GROUPS, createAuthGuards, requireAuth, requireEnrollment, resolveAuth } from "@y-core/forge/auth/web";
+import type { Approval, AuthRouteGroup, AuthRouteMaps, AuthWebOptions, AuthWebPaths } from "@y-core/forge/auth/web";
 import type { AppContext, Middleware, RefuseHook } from "@y-core/forge/context";
 import { createMethodFilter } from "@y-core/forge/router";
 import { requireFormContentType, deriveRouteKeySuffix } from "@y-core/forge/security";
@@ -10,7 +10,7 @@ import type { RateLimitOptions } from "@y-core/forge/security";
 import { originPolicy } from "../../app/config";
 import type { AppEnv } from "../../app/types";
 import { rateLimitPolicy } from "../../rate-limit/mod";
-import { authServicesGuard, authSessionGuard, createAuthEnrolmentOptions, createAuthIdentityOptions, resolveAuthRequestServices } from "./auth";
+import { authServicesGuard, authSessionGuard, createAuthEnrollmentOptions, createAuthIdentityOptions, resolveAuthRequestServices } from "./auth";
 
 // The navbar shows a signed-in visitor different destinations, so the identity is needed on the
 // unguarded routes too. `/api/` renders none, and would pay a session-store read for nothing.
@@ -20,13 +20,11 @@ export const navIdentityGuard: MiddlewareGlobal = {
   exclude: ["/api/*"],
 };
 
-// Dropping `requireEnrolment` would leave a visitor who still owes the mandatory factor sitting on
-// a signed-in page, which is a mandatory demand read as an optional one.
-/** The identity and enrolment guards this app's own account page carries, as forge's group does. */
 function accountGuards(routes: AuthGuardedRoutes): Middleware[] {
   return [
     requireAuth<AppEnv>(createAuthIdentityOptions(routes.paths)),
-    requireEnrolment<AppEnv>(createAuthEnrolmentOptions(routes.paths, routes.account)),
+    // Without it, a visitor who still owes the mandatory factor would sit on a signed-in page.
+    requireEnrollment<AppEnv>(createAuthEnrollmentOptions(routes.paths, routes.account)),
   ];
 }
 
@@ -42,22 +40,20 @@ export type AdminForbiddenRenderer = (c: AppContext<AppEnv>) => Response | Promi
 export interface AuthGuardedRoutes {
   groups: AuthRouteMaps;
   paths: AuthWebPaths;
+  web: AuthWebOptions<AppEnv>;
   approval: string;
   welcome: string;
   account: string;
   emailConfirm: string;
 }
 
-/** Forge's group table, plus this app's own admin pages carrying the guards of forge's `admin.users`. */
 const AUTH_GUARD_GROUPS: readonly AuthRouteGroup[] = [
   ...AUTH_ROUTE_GROUPS,
-  { path: ["admin", "backups"], guards: ["require-auth", "require-enrolment", "require-admin", "require-fresh-step-up"], medium: "html" },
+  { path: ["admin", "backups"], guards: ["require-auth", "require-enrollment", "require-admin", "require-fresh-step-up"], medium: "html" },
 ];
 
-// Forge's groups send a stale sign-out to its confirm page themselves, and `undefined` hands every other
-// refusal to their plain answer (`UPGRADING.md` §7a).
-/** Answers a non-administrator with the forbidden page, and declines every other refusal on the auth pages. */
 function authRefusal(renderForbidden: AdminForbiddenRenderer): RefuseHook<AppEnv> {
+  // `undefined` hands every other refusal, a stale sign-out included, to forge's own answer (`UPGRADING.md` §7a).
   return (c, refusal) => (refusal.guard === "admin" ? renderForbidden(c) : undefined);
 }
 
@@ -67,9 +63,10 @@ export function authGuardGroups(approval: Approval<AppEnv>, onRefuse: RefuseHook
     routes: routes.groups,
     groups: AUTH_GUARD_GROUPS,
     auth: createAuthIdentityOptions(routes.paths),
-    enrolment: createAuthEnrolmentOptions(routes.paths, routes.account),
+    enrollment: createAuthEnrollmentOptions(routes.paths, routes.account),
+    web: routes.web,
     // The unauthenticated auth POSTs declare no guards of their own, so without this their group is
-    // emitted with no cross-origin defence at all.
+    // emitted with no cross-origin defense at all.
     origin: originPolicy,
     approval,
     onRefuse,
@@ -79,8 +76,8 @@ export function authGuardGroups(approval: Approval<AppEnv>, onRefuse: RefuseHook
       auth: rateLimitPolicy,
       "auth.verify": rateLimitPolicy,
       "auth.verify.ceremony": rateLimitPolicy,
-      "auth.enrol": rateLimitPolicy,
-      "auth.enrol.ceremony": rateLimitPolicy,
+      "auth.enroll": rateLimitPolicy,
+      "auth.enroll.ceremony": rateLimitPolicy,
       account: consoleLimitPolicy,
       admin: rateLimitPolicy,
     },
@@ -100,7 +97,7 @@ export function createAuthMiddleware(
     session: authSessionGuard,
     sessionMaxAgeAtLeastMs: authGuards.sessionMaxAgeAtLeastMs,
     // The notifier first: the navbar identity builds this request's auth services, which read it.
-    globals: [authServicesGuard({ notifier, emailConfirmPath: routes.emailConfirm }), navIdentityGuard],
+    globals: [authServicesGuard({ notifier, emailConfirmPath: routes.emailConfirm, unlockPath: routes.paths.auth.unlock() }), navIdentityGuard],
     guards: [
       ...authGuards.guards,
       // This app's own signed-in landing page, outside forge's account group but owing its guards.

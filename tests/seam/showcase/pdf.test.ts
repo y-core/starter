@@ -70,7 +70,10 @@ describe("the served invoice document", () => {
   it("audits to the one untagged finding a base-14 render carries", () => {
     const { document, options } = served();
     expect(auditPdf(document, options)).toEqual([
-      { rule: "tagged", message: "the document carries no structure tree, so a screen reader has only the drawing order to read" },
+      {
+        rule: "tagged",
+        message: "the document carries no structure tree, so a screen reader has only the drawing order to read; set tagged: true",
+      },
     ]);
   });
 

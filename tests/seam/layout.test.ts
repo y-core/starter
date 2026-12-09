@@ -98,7 +98,7 @@ describe("Layout — nav landmark structure", () => {
   });
 });
 
-describe("Layout — sticky neutralisation on the navbar <details>", () => {
+describe("Layout — sticky neutralization on the navbar <details>", () => {
   // Tokens rather than the whole class attribute, which would fail on a library restyle that changed
   // nothing about this override.
   function navbarTokens(html: string): Set<string> {

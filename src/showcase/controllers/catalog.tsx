@@ -18,7 +18,6 @@ import type { ShowcasePage } from "../views/types";
 
 const showcaseFlash = createFlash<AppEnv>({ ring: resolveCsrfRing, name: "show-flash", path: SHOWCASE_PATHS.index });
 
-/** The action each catalog page's one state-changing form posts to. */
 const PAGE_ACTIONS: Partial<Record<ShowcasePage, string>> = {
   htmx: showcaseRouteMap.api.flash.href(),
   turnstile: showcaseRouteMap.api.turnstileVerify.href(),

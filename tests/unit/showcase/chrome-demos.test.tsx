@@ -13,18 +13,15 @@ const page = () => render(<ShowcaseContent data={{ turnstile: TURNSTILE_DEMO_DEF
 
 const bodyOf = async (id: string) => sectionBodies(await page()).get(id) ?? "";
 
-/** Every opening tag whose `data-slot` carries `slot` as one of its space-separated tokens. */
 const slotTags = (html: string, slot: string) =>
   findTags(html, "data-slot").filter((tag) => readAttribute(tag, "data-slot").split(" ").includes(slot));
 
-/** Each rail's own markup, cut at the next rail's id — the rails are siblings in placement order. */
 function rails(body: string): Record<"rail" | "top" | "right" | "bottom", string> {
   const at = (id: string) => body.indexOf(`id="show-toolbar-${id}"`);
   const [rail, top, right, bottom] = ["rail", "top", "right", "bottom"].map(at);
   return { rail: body.slice(rail, top), top: body.slice(top, right), right: body.slice(right, bottom), bottom: body.slice(bottom) };
 }
 
-/** The action labels every rail repeats, in the order the definition declares them. */
 const RAIL_LABELS = ["Fit panel to content", "Show or hide the panel", "Reset the panel"];
 
 describe("ChromeToolbarSection", () => {

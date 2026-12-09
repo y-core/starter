@@ -1,4 +1,3 @@
-/** The Turnstile verify action given a secret, on a bare app with siteverify stubbed. */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { Forge } from "@y-core/forge/app";
@@ -34,7 +33,6 @@ const createVerifyApp = () => {
   return app;
 };
 
-/** What the action's rate-limit and CSRF guards need before the pipeline under test runs. */
 const GUARDED_ENV = { ...CONFIG_ENV, SHOWCASE_RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;
 
 const post = async (fields: Record<string, string>) => {

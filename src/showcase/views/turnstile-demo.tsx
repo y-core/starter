@@ -62,7 +62,6 @@ const options = <T extends string>(values: readonly T[], selected: T) =>
     </Select.Option>
   ));
 
-/** The option panel: a plain GET form, so the whole configuration is the URL. */
 const OptionsForm: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
   <Form method='get' action={SHOWCASE_PATHS.turnstile} class='grid gap-4 sm:grid-cols-2'>
     <FormField class={OPTION_FIELD}>
@@ -117,7 +116,6 @@ const OptionsForm: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
   </Form>
 );
 
-/** The configured widget, in the form it is meant to live in. */
 const PlaygroundWidget: FC<{ data: TurnstileDemoOptions; csrfToken?: string | undefined }> = ({ data, csrfToken }) => (
   <Form
     action={SHOWCASE_PATHS.api.turnstileVerify}
@@ -164,8 +162,6 @@ const PlaygroundSection: FC<{ data: TurnstileDemoOptions; csrfToken?: string | u
   </CatalogPanel>
 );
 
-// `load='focus'` on the first three: three eager widgets would issue three challenges to anyone who
-// scrolls past, and the script waits on a `focusin` within the enclosing form.
 const VariantsSection: FC = () => (
   <CatalogPanel
     id='turnstile-variants'
@@ -205,7 +201,7 @@ const KeysSection: FC = () => (
       <thead class='text-muted-foreground'>
         <tr>
           <th class='py-2 pe-4 font-medium'>Sitekey</th>
-          <th class='py-2 pe-4 font-medium'>Behaviour</th>
+          <th class='py-2 pe-4 font-medium'>Behavior</th>
         </tr>
       </thead>
       <tbody>

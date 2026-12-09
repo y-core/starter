@@ -3,8 +3,6 @@ import { ANNOUNCE_SETTLE_MS, ANNOUNCER_REGION_SLOTS } from "@y-core/forge/ui/con
 
 import { postAsEngine } from "../caller";
 
-/** The contact POST over loopback https, from the form the home page renders. */
-
 test.beforeEach(({ context, browserName, baseURL }) => postAsEngine(context, browserName, baseURL));
 
 test("contact POST is not refused as a cross-origin request", async ({ page }) => {

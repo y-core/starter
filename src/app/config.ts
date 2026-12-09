@@ -2,7 +2,7 @@ import { createConfig, createEnvRef } from "@y-core/forge/config";
 import { importKeyRing } from "@y-core/forge/crypto/keyring";
 import type { KeyRingResolver } from "@y-core/forge/crypto/keyring";
 import type { OriginProtectionOptions, SecurityHeadersOptions } from "@y-core/forge/security";
-import { BaseUrlConfigSchema, createSharedSecretCheck, NONCE } from "@y-core/forge/security";
+import { BaseUrlConfigSchema, createSharedSecretCheck, nonceKey } from "@y-core/forge/security";
 import { TURNSTILE_CSP } from "@y-core/forge/security"; /* feature:turnstile */
 import { v } from "@y-core/forge/validation";
 
@@ -23,7 +23,7 @@ WIDGET_ORIGINS.push(TURNSTILE_CSP); /* feature:turnstile */
 // HSTS are forge's defaults already, and naming a `permissionsPolicy` feature *enables* it.
 /** The production CSP, layered by `#app/relax` alone and never widened here. */
 export const securityHeaders: SecurityHeadersOptions = {
-  scriptSrc: ["'self'", NONCE, ...WIDGET_ORIGINS],
+  scriptSrc: ["'self'", nonceKey, ...WIDGET_ORIGINS],
   connectSrc: ["'self'", ...WIDGET_ORIGINS],
   frameSrc: ["'self'", ...WIDGET_ORIGINS],
 };

@@ -13,12 +13,9 @@ import { createWorker } from "../../../src/worker";
 import { APP_KEY, CONFIG_ENV } from "../../env";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
-import { PRODUCTION_CSP, normalisedCsp } from "../headers";
+import { PRODUCTION_CSP, normalizedCsp } from "../headers";
 
-/** A hostname the site origin does not name, which a production build refuses whatever secret verified it. */
 const DEV_HOSTNAME = "elsewhere.example";
-
-/** One of Cloudflare's three published testing secrets, whose siteverify answer names no hostname of this site. */
 
 const BASE_TEST_CONFIG: AppConfig = configStore.get({ SITE_ORIGIN, ...CONFIG_ENV });
 
@@ -39,18 +36,16 @@ const EMAIL_API_URL = "https://api.mailchannels.net/tx/v1/send";
 const TURNSTILE_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 const EXPECTED_SUCCESS_HTML =
-  '<div class="rounded-2xl border border-status-success-border bg-status-success-subtle px-4 py-3 text-sm text-status-success-subtle-foreground" data-success><p>Thanks. We&#39;ll review your note and get back to you soon.</p></div>';
+  '<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-success)] [--tone-fg:var(--color-success-foreground)] [--tone-text:var(--color-success-text)] [--tone-soft:var(--color-status-success-subtle)] [--tone-soft-fg:var(--color-status-success-subtle-foreground)] [--tone-soft-border:var(--color-status-success-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-success><p>Thanks. We&#39;ll review your note and get back to you soon.</p></div>';
 const EXPECTED_EMAIL_ERROR_HTML =
-  '<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="Something went wrong. Please try again or contact us directly."><p>Something went wrong. Please try again or contact us directly.</p></div>';
+  '<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-destructive)] [--tone-fg:var(--color-destructive-foreground)] [--tone-text:var(--color-destructive-text)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft-border:var(--color-status-danger-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-announce-failure="Something went wrong. Please try again or contact us directly."><p>Something went wrong. Please try again or contact us directly.</p></div>';
 
-/** The whole refusal body forge's pipeline renders for a declined submission: one `<li>` naming the failing field and nothing else. */
 function refusal(field: string): string {
-  return `<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="Please correct the following fields."><p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5"><li>${field}</li></ul></div>`;
+  return `<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-destructive)] [--tone-fg:var(--color-destructive-foreground)] [--tone-text:var(--color-destructive-text)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft-border:var(--color-status-danger-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-announce-failure="Please correct the following fields."><p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5"><li>${field}</li></ul></div>`;
 }
 
-/** The panel the contact group's refusal hook answers with, carrying `message` for the announcer. */
 function refusedPanel(message: string): string {
-  return `<div data-announce-failure="${message}"><div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="${message}"><p>${message}</p></div></div>`;
+  return `<div data-announce-failure="${message}"><div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-destructive)] [--tone-fg:var(--color-destructive-foreground)] [--tone-text:var(--color-destructive-text)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft-border:var(--color-status-danger-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-announce-failure="${message}"><p>${message}</p></div></div>`;
 }
 
 const MINIMUM_ENV = {
@@ -60,7 +55,6 @@ const MINIMUM_ENV = {
   RATE_LIMITER: { limit: async () => ({ success: true }) },
 } as unknown as AppEnv;
 
-/** The address every POST arrives from, unless a case is measuring the key or its absence. */
 const CALLER_IP = "203.0.113.1";
 
 let _savedFetch: typeof globalThis.fetch;
@@ -84,9 +78,8 @@ afterAll(() => {
   globalThis.fetch = _savedFetch;
 });
 
-// `CF-Connecting-IP` rides on every POST because behind Cloudflare it always does, and the default
-// keying fails closed without it — the one case that asserts the 503 builds its headers by hand.
 function postHeaders(): Record<string, string> {
+  // Cloudflare always sends `CF-Connecting-IP`, and the limiter's default keying fails closed without it.
   return { ...HTMX_HEADERS, "X-CSRF-Token": _csrfToken, Origin: SITE_ORIGIN, "CF-Connecting-IP": CALLER_IP };
 }
 
@@ -115,7 +108,7 @@ describe("POST /api/contact", () => {
   it("includes required security headers", async () => {
     const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: VALID_FORM.toString() }, MINIMUM_ENV);
 
-    expect(normalisedCsp(response)).toBe(PRODUCTION_CSP);
+    expect(normalizedCsp(response)).toBe(PRODUCTION_CSP);
     expect(response.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
@@ -279,7 +272,6 @@ describe("POST /api/contact — malformed requests", () => {
 });
 
 describe("POST /api/contact — the form body cap", () => {
-  /** A form of exactly `bytes` bytes, every byte past the declared fields spent on an overlong message. */
   function formOfBytes(bytes: number, fields: Record<string, string> = {}): string {
     const form = new URLSearchParams({ ...Object.fromEntries(VALID_FORM_WITH_TOKEN), ...fields, message: "" });
     form.set("message", "a".repeat(bytes - form.toString().length));
@@ -287,7 +279,7 @@ describe("POST /api/contact — the form body cap", () => {
   }
 
   const TOO_LARGE_HTML =
-    '<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="The submitted form is too large. Please reduce its size and try again."><p>The submitted form is too large. Please reduce its size and try again.</p></div>';
+    '<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-destructive)] [--tone-fg:var(--color-destructive-foreground)] [--tone-text:var(--color-destructive-text)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft-border:var(--color-status-danger-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-announce-failure="The submitted form is too large. Please reduce its size and try again."><p>The submitted form is too large. Please reduce its size and try again.</p></div>';
 
   it("refuses a body one byte over the cap with 413 and the too-large fragment, under a header token", async () => {
     const body = formOfBytes(FORM_MAX_BYTES_DEFAULT + 1);
@@ -724,7 +716,6 @@ const REFUSED = "We could not accept this message. Please reload the page and tr
 const LIMITED = "Too many messages from here. Please wait a moment and try again.";
 const UNAVAILABLE = "Something went wrong. Please try again or contact us directly.";
 
-/** A limiter recording every key it is asked about, answering each with `success`. */
 function recordingLimiter(success: boolean) {
   const keys: string[] = [];
   const env = {
@@ -739,7 +730,6 @@ function recordingLimiter(success: boolean) {
   return { keys, env };
 }
 
-/** What a refusal answers with, the htmx swap headers and Retry-After included. */
 async function refusalOf(response: Response) {
   return {
     status: response.status,
@@ -1065,7 +1055,6 @@ describe("POST /api/contact — email delivery failure", () => {
 
   // The provider echoes the recipient address back in its rejection body, which `src/email/services/email.ts`
   // logs structurally — so this is the path a real address takes towards the store that outlives it.
-  /** The KV store and an unpersisted channel beside it after one submission, with the provider's answer chosen by the case. */
   async function capturedDelivery(provider: () => Response, expectStatus: number): Promise<{ stored: string[]; streamed: string[] }> {
     const savedFetch = globalThis.fetch;
     globalThis.fetch = async (url, ...args) => {

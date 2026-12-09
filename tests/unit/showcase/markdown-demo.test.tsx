@@ -11,7 +11,7 @@ import { MarkdownDemo } from "../../../src/showcase/views/markdown-demo";
 const TASKS = { source: "- [ ] a\n- [x] b", rendering: markSafeHtml("<ul>t</ul>"), done: 1, total: 2 };
 
 const page = () =>
-  render(<MarkdownDemo data={{ source: "a < b & c", preview: markSafeHtml("<p>x</p>"), tasks: TASKS, pages: { "theme customiser": "/t" } }} />);
+  render(<MarkdownDemo data={{ source: "a < b & c", preview: markSafeHtml("<p>x</p>"), tasks: TASKS, pages: { "theme customizer": "/t" } }} />);
 
 describe("MarkdownDemo", () => {
   it("heads the page Markdown", async () => {
@@ -86,7 +86,7 @@ describe("MarkdownDemo", () => {
 
   it("hands the editor pane the wiki page map as JSON, entity-escaped", async () => {
     expect(readAttribute(findTag(await page(), 'data-ref="markdown-viewport"'), "data-wiki-pages")).toBe(
-      "{&quot;theme customiser&quot;:&quot;/t&quot;}",
+      "{&quot;theme customizer&quot;:&quot;/t&quot;}",
     );
   });
 

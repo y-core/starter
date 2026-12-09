@@ -23,7 +23,6 @@ export const htmxOnlyGuard: Middleware = (context, next) => {
   return isSafeMethod(c.method) || isHxRequest(c) ? next() : new Response("Forbidden", { status: 403 });
 };
 
-/** Answers an origin, rate-limit or CSRF refusal of the enquiry in the form's own result panel. */
 const refuseIntoForm = refuseAsFragment<AppEnv>({
   target: "#contact-result",
   render: (_c, refusal) => {

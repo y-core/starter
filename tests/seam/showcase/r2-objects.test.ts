@@ -19,7 +19,6 @@ const CALLER = { "CF-Connecting-IP": "203.0.113.1" };
 
 const FORM_POST = { "Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": "same-origin" };
 
-/** A token for the write route, minted under the frozen clock so its issue time is never ahead of the check. */
 const writeToken = () => issueTestCsrfToken(APP_KEY, new URL(WRITE_URL).pathname);
 
 async function write(env: AppEnv, headers: Record<string, string> = {}): Promise<Response> {
@@ -36,7 +35,6 @@ async function storedKeys(bucket: R2BucketLike): Promise<string[]> {
 
 const alertTitleOf = (main: string) => readInnerMarkup(findElement(main, "div", 'data-slot="alert-title"'));
 
-/** Each `<dt>`'s inner markup beside the `<dd>` at the same position — an unpaired one shows as `undefined`. */
 const termsOf = (html: string) => {
   const terms = findElements(html, "dt").map(readInnerMarkup);
   const values = findElements(html, "dd").map(readInnerMarkup);
@@ -47,7 +45,6 @@ const factsOf = (main: string) => termsOf(findElement(main, "section", 'id="r2-o
 
 const downloadHrefOf = (main: string) => /href="(https:\/\/example\.com\/showcase\/platform\/r2\/download\?[^"]*)"/.exec(main)?.[1];
 
-/** Writes the object through the form route, then answers the signed download link the page renders for it. */
 async function linkFromPage(env: AppEnv): Promise<URL> {
   if ((await write(env)).status !== 303) throw new Error("R2 objects fixture: the write route did not redirect");
   const res = await app.request(PAGE_URL, {}, env);

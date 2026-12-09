@@ -7,7 +7,6 @@ import { Alert, Badge, Button, Card, Field, Form, FormField, Select, Skeleton, S
 
 import { CatalogStack } from "./catalog";
 
-/** Forge's own feedback components, as the corpus every surface below renders. */
 const FEEDBACK_ROWS = [
   { name: "Alert", subpath: "ui/core" },
   { name: "FlashOob", subpath: "ui/server" },
@@ -146,9 +145,9 @@ export const SettingsSurface: FC = () => (
   </CatalogStack>
 );
 
-/** Two near-neighbour choices made side by side: `Alert` against `Toast`, `Spinner` against `Skeleton`. @public */
+/** Two near-neighbor choices made side by side: `Alert` against `Toast`, `Spinner` against `Skeleton`. @public */
 export const FeedbackSurface: FC = () => (
-  <CatalogStack id='composition-feedback' title='Two out loud near neighbours'>
+  <CatalogStack id='composition-feedback' title='Two out loud near neighbors'>
     <Card>
       <Card.Header>
         <Card.Title>Alert or Toast</Card.Title>

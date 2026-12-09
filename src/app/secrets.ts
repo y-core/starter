@@ -1,5 +1,3 @@
-/** Every secret this Worker reads, declared once: forge's tooling, gate and `secret()` all read this module's default export. */
-
 import { APPROVAL_TTL_MS, AUTH_OTP_TTL_MS } from "@y-core/forge/auth"; /* feature:auth */
 import { defineSecrets } from "@y-core/forge/config";
 import { CSRF_MAX_AGE_MS_DEFAULT } from "@y-core/forge/form";

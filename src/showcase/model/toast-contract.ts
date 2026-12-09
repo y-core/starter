@@ -5,6 +5,6 @@ export const TOAST_CYCLE_SCOPE = "show-toast-cycle";
 export const TOAST_CYCLE_DURATION = 5000;
 
 // Showcase-only. A shipped toast is gone once its duration elapses; putting one back on a timer is a
-// demo device, not a `Toast` behaviour, and it lives here rather than in `ui/core` for that reason.
+// demo device, not a `Toast` behavior, and it lives here rather than in `ui/core` for that reason.
 /** How long the box stays empty before the scope re-inserts the toast. @internal */
 export const TOAST_CYCLE_GAP = 2000;

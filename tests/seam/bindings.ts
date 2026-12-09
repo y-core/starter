@@ -10,12 +10,12 @@ const DUMP = "PRAGMA defer_foreign_keys=TRUE;\nCREATE TABLE notes (id TEXT PRIMA
 
 /** One dump of `db_local` taken at `takenAt`, with its sidecar unless `complete` is false, keyed as `forge db backup` keeps them. */
 export function backupObjects(takenAt: string, complete = true): Record<string, string> {
-  const key = `d1-backups/db_local/${takenAt}-00000085-0000024c-00004c6d.sql`;
+  const key = `d1-backups/db_local/${takenAt}-00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683.sql`;
   if (!complete) return { [key]: DUMP };
   const sidecar = {
     key,
     databaseId: "db_local",
-    bookmark: "00000085-0000024c-00004c6d",
+    bookmark: "00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683",
     takenAt,
     size: new TextEncoder().encode(DUMP).byteLength,
     md5: "0".repeat(32),

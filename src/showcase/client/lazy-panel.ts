@@ -7,7 +7,6 @@ import {
   LAZY_RETRY_STATUS_REF,
 } from "../model/lazy-contract";
 
-/** The rows themselves, built rather than server-rendered — that is the cost the deferral defers. */
 function createLazyPanel(el: Element): Element {
   const doc = el.ownerDocument;
   const panel = doc.createElement("div");
@@ -36,7 +35,6 @@ function createLazyPanel(el: Element): Element {
   return panel;
 }
 
-/** Replaces one status line, and appends the payload beside it if it is not already there. */
 function mount(el: Element, statusRef: string, loaded: string): void {
   const status = el.querySelector(`[data-ref='${statusRef}']`);
   if (status) status.textContent = loaded;

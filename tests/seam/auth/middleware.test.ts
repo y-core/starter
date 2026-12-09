@@ -37,7 +37,6 @@ const REVOKE_OTHERS_PATH = "/account/sessions/revoke-others";
 
 const SAME_ORIGIN_POST: Record<string, string> = { Origin: SITE_ORIGIN, "Sec-Fetch-Site": "same-origin" };
 
-/** A limiter that records every key it is asked about and answers each with `success`. */
 function recordingLimiter(success = true) {
   const keys: string[] = [];
   return {
@@ -237,7 +236,6 @@ describe("the csrf policies' reach", () => {
 });
 
 describe("the auth groups' one shared budget", () => {
-  /** A same-origin, token-less POST to `path` from the caller, whose only purpose is to reach the limiter. */
   function spend(path: string, env: AppEnv, contentType: string): Promise<Response> {
     return app.request(
       path,
@@ -246,12 +244,12 @@ describe("the auth groups' one shared budget", () => {
     );
   }
 
-  it("keys the sign-in, the passkey step-up ceremony and the passkey enrolment ceremony by the caller's address alone, so one budget spans them", async () => {
+  it("keys the sign-in, the passkey step-up ceremony and the passkey enrollment ceremony by the caller's address alone, so one budget spans them", async () => {
     const limiter = recordingLimiter();
     const env = consoleEnv(limiter.binding);
     await spend("/auth/signin", env, "application/x-www-form-urlencoded");
     await spend("/auth/verify/passkey/begin", env, "application/json");
-    await spend("/auth/enrol/passkey/register/begin", env, "application/json");
+    await spend("/auth/enroll/passkey/register/begin", env, "application/json");
 
     expect(limiter.keys).toEqual([CALLER_IP, CALLER_IP, CALLER_IP]);
   });
@@ -311,7 +309,6 @@ describe("the chain's order on an auth POST", () => {
 // The covers ride on forge's guard groups, which the slice's contribution re-wraps by spreading them,
 // so this is what shows they still reach the chain's registration check through that re-wrap.
 describe("the CSRF policy's cover of the auth routes", () => {
-  /** Registers the chain over the auth contribution and the limiter its groups name, under a policy excluding `exclude`. */
   function register(exclude: string[]) {
     const chained = createApp<AppEnv>({ config: configStore });
     const auth = createAuthMiddleware(createAuthApproval(authGuardedRoutes.approval), adminForbiddenController, authGuardedRoutes, (env) =>

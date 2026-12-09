@@ -6,7 +6,7 @@ import type { AppEnv } from "../../src/app/types";
 import { HEALTH_SECRET } from "../env";
 import { app } from "./app";
 import { createMinimumEnv } from "./bindings";
-import { PRODUCTION_CSP, cspNonce, normalisedCsp } from "./headers";
+import { PRODUCTION_CSP, cspNonce, normalizedCsp } from "./headers";
 
 const MINIMUM_ENV = createMinimumEnv();
 
@@ -30,7 +30,7 @@ describe("GET /api/health", () => {
   it("includes required security headers", async () => {
     const response = await app.request("/api/health", {}, MINIMUM_ENV);
 
-    expect(normalisedCsp(response)).toBe(PRODUCTION_CSP);
+    expect(normalizedCsp(response)).toBe(PRODUCTION_CSP);
     expect(response.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
@@ -47,7 +47,7 @@ describe("GET /api/health", () => {
   it("admits no inline script by hash outside dev", async () => {
     const response = await app.request("/api/health", {}, MINIMUM_ENV);
 
-    expect(normalisedCsp(response)).toBe(PRODUCTION_CSP);
+    expect(normalizedCsp(response)).toBe(PRODUCTION_CSP);
   });
 
   it("returns Cache-Control: no-store", async () => {

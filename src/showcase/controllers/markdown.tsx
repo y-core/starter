@@ -21,7 +21,7 @@ import { MarkdownDemo, MarkdownTasksFields } from "../views/markdown-demo";
 
 const WIKI_PAGES: WikiPages = {
   components: showcaseRouteMap.index.href(),
-  "theme customiser": showcaseRouteMap.theme.href(),
+  "theme customizer": showcaseRouteMap.theme.href(),
   markdown: showcaseRouteMap.markdown.href(),
 };
 

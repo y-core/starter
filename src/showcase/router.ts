@@ -100,7 +100,7 @@ export const showcaseNav: AppNavContribution<string> = {
             { label: "HTMX", href: "showcaseHtmx" },
             { label: "Chrome", href: "showcaseChrome" },
             { label: "Turnstile", href: "showcaseTurnstile" },
-            { label: "Theme customiser", href: "showcaseTheme" },
+            { label: "Theme customizer", href: "showcaseTheme" },
           ],
         },
         {

@@ -1,4 +1,3 @@
-/** The theme customiser as this app serves it: inside the shell, kept out of the index, and read entirely off its URL. */
 import { describe, expect, it } from "bun:test";
 
 import { readAttribute, readAttributes, findElement, readInnerMarkup, findTag } from "@y-core/forge/testing";
@@ -16,7 +15,7 @@ const pageText = async (search = "") => (await app.request(`${THEME_PATH}${searc
 
 const sliderValue = (html: string, field: string) => readAttribute(findTag(html, `data-field="${field}"`), "value");
 
-describe("the theme customiser page", () => {
+describe("the theme customizer page", () => {
   it("answers 200 inside this app's shell, titled Theme and kept out of the index", async () => {
     const res = await app.request(THEME_PATH, {}, MINIMUM_ENV);
     const text = await res.text();
@@ -32,8 +31,8 @@ describe("the theme customiser page", () => {
     });
   });
 
-  it("heads the page Theme customiser", async () => {
-    expect(readInnerMarkup(findElement(await pageText(), "h1"))).toBe("Theme customiser");
+  it("heads the page Theme customizer", async () => {
+    expect(readInnerMarkup(findElement(await pageText(), "h1"))).toBe("Theme customizer");
   });
 
   it("prints forge's neutral gray step 11 at the default dials", async () => {

@@ -21,9 +21,6 @@ interface LayoutProps {
   children?: JSXNode | undefined;
 }
 
-// Composed here rather than by each caller: a page states the thing it is, and which site it belongs
-// to is the shell's fact — including for the auth and log pages, whose titles forge writes.
-/** A page's title as the document carries it, the site's own left uncomposed. */
 function documentTitle(title: string): string {
   return title === site.title ? title : `${title} — ${site.title}`;
 }

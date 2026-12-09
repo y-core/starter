@@ -82,7 +82,7 @@ import type { ShowcasePage } from "./types";
 export const SHOWCASE_PAGES: Record<ShowcasePage, { label: string; needs: string }> = {
   index: {
     label: "Catalog",
-    needs: "Nothing beyond the stylesheet — every section here is server-rendered markup and native behaviour, and works with JavaScript disabled.",
+    needs: "Nothing beyond the stylesheet — every section here is server-rendered markup and native behavior, and works with JavaScript disabled.",
   },
   interactive: {
     label: "Interactive",
@@ -113,7 +113,6 @@ export const SHOWCASE_PAGES: Record<ShowcasePage, { label: string; needs: string
 /** The order the pages are offered in — the rail lists them, and nothing else orders pages. */
 export const PAGE_ORDER: ShowcasePage[] = ["index", "interactive", "runtime", "htmx", "turnstile", "chrome"];
 
-/** The order the groups are read in — plainest primitives first, page-level behaviour last. */
 const GROUP_ORDER: ShowcaseGroup[] = [
   "Primitives",
   "Forms & Controls",
@@ -121,16 +120,14 @@ const GROUP_ORDER: ShowcaseGroup[] = [
   "Interaction & Overlay",
   "Feedback",
   "Chrome",
-  "Behaviour",
+  "Behavior",
 ];
 
-/** The leading rail: where the reader can go — every showcase page, as a route. */
 function pagesConfig(): NavDefinition {
   const pages = PAGE_ORDER.map((key) => ({ label: SHOWCASE_PAGES[key].label, href: SHOWCASE_PATHS[key] }));
   return { sections: [{ items: [{ heading: "Pages", group: pages }] }] };
 }
 
-/** The trailing rail: what is on the page being read — that page's own bands, as anchors. */
 function sectionsConfig(page: ShowcasePage): NavDefinition {
   const bands = GROUP_ORDER.map((heading) => ({
     heading,
@@ -149,7 +146,6 @@ const anchorHref = (key: string) => `#${key}`;
 const BADGE_APPEARANCES = ["solid", "soft", "outline"] as const;
 const PANEL_APPEARANCES = ["soft", "solid"] as const;
 
-/** The header row and the tone label a matrix column and row are read by. */
 const ToneMatrixHead: FC<{ appearances: readonly Appearance[] }> = ({ appearances }) => (
   <>
     <span />
@@ -167,9 +163,8 @@ const ToneLabel: FC<{ tone: Tone }> = ({ tone }) => <MatrixLabel>{tone}</MatrixL
 
 const BUTTON_SIZES = ["sm", "md", "lg"] as const;
 const BUTTON_SHAPES = ["default", "icon", "square", "circle"] as const;
-/** The control width each size's non-default shape reads from — spelled out, so Tailwind can see them. */
+// Spelled out whole so Tailwind's source scan sees each class.
 const BUTTON_SHAPE_BOX = { sm: "w-control-sm", md: "w-control-md", lg: "w-control-lg" } as const;
-/** The tones a state has to be legible on: `state-disabled` composes over `--tone`, it does not replace it. */
 const STATE_TONES = ["primary", "neutral", "destructive"] as const;
 
 const AlertSection: FC = () => (
@@ -243,7 +238,7 @@ const BadgeSection: FC = () => (
   <CatalogSection id='badge' title='Badge'>
     <CatalogPurpose
       id='badge'
-      best="labelling a record's status or category"
+      best="labeling a record's status or category"
       instead={[{ when: "offering a low-stakes or repeated action", id: "button" }]}
     />
     <Badge>Neutral</Badge>
@@ -509,10 +504,10 @@ const ProgressSection: FC = () => (
       instead={[{ when: "the value sits within a known range instead", id: "meter" }]}
     />
     <div class='w-full max-w-sm space-y-3'>
-      <Progress value={0} max={100} />
-      <Progress value={33} max={100} />
-      <Progress value={66} max={100} />
-      <Progress value={100} max={100} />
+      <Progress value={0} max={100} label='Horizontal, 0%' />
+      <Progress value={33} max={100} label='Horizontal, 33%' />
+      <Progress value={66} max={100} label='Horizontal, 66%' />
+      <Progress value={100} max={100} label='Horizontal, 100%' />
     </div>
     <div class='flex h-40 items-stretch gap-4'>
       <Progress value={25} max={100} orientation='vertical' label='Vertical, 25%' />
@@ -864,8 +859,6 @@ const TimelineSection: FC = () => (
 
 const CAROUSEL_SLIDES = ["Alpha", "Beta", "Gamma"];
 
-// A dot is a fragment link, so the document scrolls too: the offset is `CatalogSection`'s own
-// `scroll-mt-24` plus the heading block above the slide, landing a dot where `#carousel` lands.
 const CarouselSlide: FC<{ id: string; title: string; snap?: "start" | "center" | undefined }> = ({ id, title, snap }) => (
   <Carousel.Item id={id} label={title} class='scroll-mt-36' {...(snap ? { snap } : {})}>
     <Card>
@@ -891,12 +884,12 @@ const CarouselSection: FC = () => (
       <Carousel.Dots ids={CAROUSEL_SLIDES.map((_, index) => `show-carousel-${index + 1}`)} />
     </Resumable>
     <Resumable name={SHOW_SCOPES.carousel} class='w-full max-w-md'>
-      <Carousel label='Centre-snapping slides'>
+      <Carousel label='Center-snapping slides'>
         {CAROUSEL_SLIDES.map((title, index) => (
           <CarouselSlide id={`show-carousel-center-${index + 1}`} title={title} snap='center' />
         ))}
       </Carousel>
-      <Carousel.Dots ids={CAROUSEL_SLIDES.map((_, index) => `show-carousel-center-${index + 1}`)} label='Centred slides' />
+      <Carousel.Dots ids={CAROUSEL_SLIDES.map((_, index) => `show-carousel-center-${index + 1}`)} label='Centered slides' />
     </Resumable>
   </CatalogSection>
 );
@@ -1011,7 +1004,6 @@ const TextareaSection: FC = () => (
   </CatalogSection>
 );
 
-/** Enough rows to overflow the viewport, which is the only way to see that it scrolls. */
 const SCROLL_ROWS = ["Alert", "Avatar", "Badge", "Button", "Card", "Dialog", "Field", "Form", "Icon", "Input", "Label", "Menu", "Meter"];
 
 const CheckboxGroupSection: FC = () => (
@@ -1127,7 +1119,7 @@ const ScrollAreaSection: FC = () => (
         </div>
       </ScrollArea.Viewport>
     </ScrollArea>
-    <ScrollArea orientation='horizontal' class='w-64 rounded-md border border-border'>
+    <ScrollArea class='w-64 rounded-md border border-border'>
       <ScrollArea.Viewport label='Horizontal sample rows' class='p-3'>
         <div class='flex w-max gap-2'>
           {SCROLL_ROWS.map((row) => (
@@ -1300,7 +1292,7 @@ const PopoverSection: FC = () => (
       <Popover>
         <Popover.Trigger for='show-popover-center'>align=center</Popover.Trigger>
         <Popover.Content id='show-popover-center' label='align=center' align='center' class='p-3 text-sm text-muted-foreground'>
-          Centred on the trigger along the bottom side.
+          Centered on the trigger along the bottom side.
         </Popover.Content>
       </Popover>
       <Popover>
@@ -1386,7 +1378,6 @@ const FormSection: FC = () => (
   </CatalogSection>
 );
 
-/** `Field` is the unlabelled-stack layout; `FormField` below is the descriptor-driven one. */
 const FieldStackSection: FC = () => (
   <CatalogSection id='field' title='Field'>
     <div class='w-full max-w-xs space-y-4'>
@@ -1756,7 +1747,7 @@ const FILTER_ITEMS = ["Alert", "Avatar", "Badge", "Button", "Card", "Input", "Sp
 const ResumableSection: FC = () => (
   <CatalogStack id='resumable' title='Resumable'>
     <CatalogNote>
-      Live-filtering list. State is serialised into data-state; the scope resumes on first interaction, never on page load, and the result count is
+      Live-filtering list. State is serialized into data-state; the scope resumes on first interaction, never on page load, and the result count is
       a createComputed() value with no server roundtrip.
     </CatalogNote>
     <Resumable name={SHOW_SCOPES.filter} state={{ query: "" }}>
@@ -1780,7 +1771,6 @@ const ResumableSection: FC = () => (
   </CatalogStack>
 );
 
-/** Each shape token beside a box drawn with the utility that reads it. */
 const SHAPE_TOKENS: { token: string; sample: string }[] = [
   { token: "--radius", sample: "size-12 rounded-lg border-field border-border bg-muted" },
   { token: "--radius-field", sample: "size-12 rounded-field border-field border-border bg-muted" },
@@ -1973,6 +1963,7 @@ export const ShowcaseContent: FC<{ data: ShowcaseData; page?: ShowcasePage | und
           placement='right'
           collapsible='always'
           collapsedAs='drawer'
+          toggleLabel='Contents'
           defaultOpen
           id='showcase-toc'
           aria-label='On this page'

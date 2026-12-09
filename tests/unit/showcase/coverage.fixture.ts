@@ -178,15 +178,12 @@ function boundControl(slot: string): CoverageAxis {
   return { axis: "bound", value: "field", marker: { kind: "pattern", source: `data-slot="${slot}"[^>]*data-field="` } };
 }
 
-// One default instance shows the binding exists; a second on its own field is what shows the binding
-// is per-field rather than per-component, and it is the only place a non-default state is rendered.
 function secondField(field: string): CoverageAxis {
   return { axis: "second", value: field, marker: { kind: "attr", name: "data-field", value: field } };
 }
 
-// A regex and not a slot token: `asChild` merges onto the caller's element, so the attribute order
-// of the composed `<a>` differs from the non-asChild render path.
 function asChildLink(slot: string): CoverageAxis {
+  // `asChild` merges onto the caller's `<a>`, so its attribute order differs from the plain render and needs a pattern.
   return { axis: "asChild", value: "link", marker: { kind: "pattern", source: `<a [^>]*data-slot="(?:[^"]* )?${slot}(?:[ "])` } };
 }
 
@@ -373,7 +370,7 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     axes: [
       { axis: "glyph", value: "hamburger", marker: { kind: "pattern", source: "#icon-hamburger" } },
       { axis: "glyph", value: "close", marker: { kind: "pattern", source: "#icon-close" } },
-      { axis: "labelled", value: "role-img", marker: { kind: "attr", name: "role", value: "img" } },
+      { axis: "labeled", value: "role-img", marker: { kind: "attr", name: "role", value: "img" } },
     ],
   },
   {
@@ -528,9 +525,28 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
       { axis: "align", value: "end", marker: { kind: "attr", name: "data-align", value: "end" } },
     ],
   },
-  { name: "Progress", barrel: "core", section: "progress", where: "ProgressSection", axes: [ORIENTATION_VERTICAL] },
+  {
+    name: "Progress",
+    barrel: "core",
+    section: "progress",
+    where: "ProgressSection",
+    axes: [{ axis: "orientation", value: "vertical", marker: { kind: "class", token: "[writing-mode:vertical-lr]" } }],
+  },
   { name: "RadioGroup", barrel: "core", section: "radio-group", where: "RadioGroupSection", axes: [ORIENTATION_HORIZONTAL, ORIENTATION_VERTICAL] },
-  { name: "ScrollArea", barrel: "core", section: "scroll-area", where: "ScrollAreaSection", axes: [ORIENTATION_VERTICAL, ORIENTATION_HORIZONTAL] },
+  {
+    name: "ScrollArea",
+    barrel: "core",
+    section: "scroll-area",
+    where: "ScrollAreaSection",
+    axes: [
+      { axis: "overflow", value: "vertical", marker: { kind: "pattern", source: 'data-slot="scroll-area"[^>]*class="[^"]*\\bh-40\\b' } },
+      {
+        axis: "overflow",
+        value: "horizontal",
+        marker: { kind: "pattern", source: 'data-slot="scroll-area-viewport"[^>]*><div class="flex w-max ' },
+      },
+    ],
+  },
   { name: "Select", barrel: "core", section: "select", where: "SelectSection", axes: [child("OptGroup", "select-optgroup")] },
   {
     name: "Separator",
@@ -600,7 +616,11 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     section: "steps",
     where: "StepsSection",
     axes: [
-      { axis: "orientation", value: "vertical", marker: { kind: "attr", name: "data-orientation", value: "vertical" } },
+      {
+        axis: "orientation",
+        value: "vertical",
+        marker: { kind: "pattern", source: 'data-slot="steps"[^>]*class="[^"]*\\bflex flex-col gap-4\\b' },
+      },
       { axis: "state", value: "complete", marker: { kind: "attr", name: "data-state", value: "complete" } },
       { axis: "state", value: "current", marker: { kind: "attr", name: "data-state", value: "current" } },
     ],
@@ -684,7 +704,7 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     where: "ToastCatalog",
     axes: [
       { axis: "position", value: "top-left", marker: { kind: "attr", name: "data-position", value: "top-left" } },
-      { axis: "duration", value: "serialised", marker: { kind: "pattern", source: 'data-island-state="\\{&quot;duration&quot;:\\d+\\}"' } },
+      { axis: "duration", value: "serialized", marker: { kind: "pattern", source: 'data-island-state="\\{&quot;duration&quot;:\\d+\\}"' } },
     ],
   },
   {

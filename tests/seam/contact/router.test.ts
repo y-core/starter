@@ -11,16 +11,14 @@ import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 
 const MINIMUM_ENV = { ...createMinimumEnv(), RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;
 
-/** Cloudflare's published origin for the Turnstile script, its siteverify call and its challenge frame. */
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
 const EMAIL_API_URL = "https://api.mailchannels.net/tx/v1/send";
 const TURNSTILE_URL = `${TURNSTILE_ORIGIN}/turnstile/v0/siteverify`;
 
 const SUCCESS_HTML =
-  '<div class="rounded-2xl border border-status-success-border bg-status-success-subtle px-4 py-3 text-sm text-status-success-subtle-foreground" data-success><p>Thanks. We&#39;ll review your note and get back to you soon.</p></div>';
+  '<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-success)] [--tone-fg:var(--color-success-foreground)] [--tone-text:var(--color-success-text)] [--tone-soft:var(--color-status-success-subtle)] [--tone-soft-fg:var(--color-status-success-subtle-foreground)] [--tone-soft-border:var(--color-status-success-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-success><p>Thanks. We&#39;ll review your note and get back to you soon.</p></div>';
 
-/** The signed part of a forge CSRF token, `kid|path|subject|issued-at ms|nonce`, as text. */
 function csrfPayload(token: string): string {
   return atob((token.split(".")[0] ?? "").replaceAll("-", "+").replaceAll("_", "/"));
 }
@@ -44,7 +42,6 @@ async function homeHtml(): Promise<string> {
   return (await app.request("/", {}, MINIMUM_ENV)).text();
 }
 
-/** Every `<a>` in `html`, whole, with its attributes and label. */
 function anchors(html: string): { markup: string; attrs: Record<string, string>; label: string }[] {
   return findElements(html, "a").map((markup) => ({ markup, attrs: readAttributes(markup), label: readInnerMarkup(markup) }));
 }
@@ -133,7 +130,7 @@ describe("the contact form's CSRF token, minted on GET / and verified on POST /a
 
     expect([res.status, res.headers.get("hx-retarget")]).toEqual([403, "#contact-result"]);
     expect(await res.text()).toBe(
-      '<div data-announce-failure="We could not accept this message. Please reload the page and try again."><div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="We could not accept this message. Please reload the page and try again."><p>We could not accept this message. Please reload the page and try again.</p></div></div>',
+      '<div data-announce-failure="We could not accept this message. Please reload the page and try again."><div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-destructive)] [--tone-fg:var(--color-destructive-foreground)] [--tone-text:var(--color-destructive-text)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft-border:var(--color-status-danger-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-announce-failure="We could not accept this message. Please reload the page and try again."><p>We could not accept this message. Please reload the page and try again.</p></div></div>',
     );
   });
 });

@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-/** The showcase pages as a visitor loads them, driven through the scopes `src/client/main.ts` bundles. */
-
 const CATALOG_PAGES = [
   "/showcase/ui",
   "/showcase/ui/interactive",
@@ -130,9 +128,9 @@ const ROVING_LABELS = ["Inbox", "Drafts", "Sent", "Archive", "Spam", "Trash"];
 const DRAWER = "[data-ref='nav-drawer-demo']";
 const DRAWER_SUMMARY = `${DRAWER} > summary`;
 
-// Both scopes are eager and resume in one pass, so the roving controller's first tab stop is the signal that the drawer is mounted too.
 async function openRuntime(page: Page) {
   await page.goto("/showcase/ui/runtime");
+  // Both scopes resume in one eager pass, so the roving tab stop also signals that the drawer is mounted.
   await expect(page.locator(`${ROVING_GROUP} [tabindex='0']`)).toHaveCount(1);
 }
 

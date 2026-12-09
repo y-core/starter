@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 
 import { assets, ICON_LINKS } from "@assets";
 import { listRoutePaths } from "@y-core/forge/router";
-import { EXPRESSION_MAX_CHARS, resolveSiteConfig } from "@y-core/forge/site";
-import type { ResolvedSiteConfig, SiteConfig, ZoneRule } from "@y-core/forge/site";
+import { buildAllowRule, buildRedirectRule, EXPRESSION_MAX_CHARS, resolveSiteConfig, SITE_FILES } from "@y-core/forge/site";
+import type { ResolvedZoneConfig, SiteConfig, ZoneRule } from "@y-core/forge/site";
 import { matchesAllowExpression } from "@y-core/forge/testing/zone";
 
 import * as authRouting from "../../src/auth/routes"; /* feature:auth */
@@ -13,15 +13,27 @@ import { routes } from "../../src/routes";
 import * as showcaseRouting from "../../src/showcase/routes"; /* feature:showcase */
 
 type RouteMap = Parameters<typeof listRoutePaths>[0];
-type PlanZoneRules = (config: ResolvedSiteConfig) => ReadonlyArray<{ name: string; desired: readonly ZoneRule[] }>;
 
 const SITE_CONFIG = new URL("../../config/site.config.ts", import.meta.url).href;
-const CF_TOOLING = "@y-core/forge/tooling/cf";
 const WEBMANIFEST = new URL("../../public/static/site.webmanifest", import.meta.url);
 
 const site = ((await import(SITE_CONFIG)) as { default: SiteConfig }).default;
-const { planZoneRules } = (await import(CF_TOOLING)) as { planZoneRules: PlanZoneRules };
-const [firewall, redirect] = planZoneRules(resolveSiteConfig(site));
+const zone = resolveSiteConfig(site).zone;
+if (zone === null) throw new Error("config/site.config.ts declares no zone block");
+
+function plannedAllowRules({ apex, allow }: ResolvedZoneConfig): ZoneRule[] {
+  if (allow === undefined) return [];
+  const surface = { apex, paths: allow.paths, prefixes: allow.prefixes ?? [], files: [...(allow.files ?? []), ...SITE_FILES] };
+  return [buildAllowRule(surface, { action: allow.action, ...(allow.description === undefined ? {} : { description: allow.description }) })];
+}
+
+function plannedRedirectRules({ apex, redirect }: ResolvedZoneConfig): ZoneRule[] {
+  if (redirect === undefined) return [];
+  return [buildRedirectRule({ from: redirect.from, apex, ...(redirect.statusCode === undefined ? {} : { statusCode: redirect.statusCode }) })];
+}
+
+const firewall = { desired: plannedAllowRules(zone) };
+const redirect = { desired: plannedRedirectRules(zone) };
 
 const HOSTNAME = "forge-starter.workers.dev";
 
@@ -53,18 +65,18 @@ function refusedOf(rule: ZoneRule, paths: readonly string[]): string[] {
 }
 
 function allowRule(): ZoneRule {
-  const rule = firewall?.desired[0];
+  const rule = firewall.desired[0];
   if (rule === undefined) throw new Error("the firewall phase holds no rule");
   return rule;
 }
 
 describe("config/site.config.ts zone rules", () => {
   it("emits one managed-challenge firewall rule scoped to the site origin's host and no redirect", () => {
-    expect(firewall?.desired).toHaveLength(1);
+    expect(firewall.desired).toHaveLength(1);
     expect(allowRule().action).toBe("managed_challenge");
     expect(allowRule().enabled).toBe(true);
     expect(allowRule().expression.startsWith(`(http.host eq "${HOSTNAME}" and not (`)).toBe(true);
-    expect(redirect?.desired).toEqual([]);
+    expect(redirect.desired).toEqual([]);
   });
 
   it("keeps the allow expression within Cloudflare's per-rule length limit", () => {

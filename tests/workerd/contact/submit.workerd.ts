@@ -1,4 +1,3 @@
-/** The deployed chain inside workerd, calling the real siteverify the seam suite stubs out. */
 import { expect, test } from "@playwright/test";
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/testing/form";
 import { serveWorker } from "@y-core/forge/testing/harness";
@@ -16,7 +15,7 @@ const BOT_GUARD_WARN = "Submission refused by a bot guard";
 // The email API is reached for real and refuses the placeholder key, so a submission that clears
 // every guard ends here rather than at the success fragment.
 const EXPECTED_DELIVERY_ERROR =
-  '<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="Something went wrong. Please try again or contact us directly."><p>Something went wrong. Please try again or contact us directly.</p></div>';
+  '<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-destructive)] [--tone-fg:var(--color-destructive-foreground)] [--tone-text:var(--color-destructive-text)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft-border:var(--color-status-danger-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-announce-failure="Something went wrong. Please try again or contact us directly."><p>Something went wrong. Please try again or contact us directly.</p></div>';
 
 let served: ServedWorker;
 
@@ -29,12 +28,10 @@ test.afterAll(async () => {
   await served?.harness.close();
 });
 
-/** How many log records the Worker has written so far, the mark `logsSince` reads from. */
 function logMark(): number {
   return served.harness.getLogs().length;
 }
 
-/** A CSRF token minted for `/api/contact`, read off the page that renders the form. */
 async function token(): Promise<string> {
   const html = await fetch(`${served.origin}/`).then((res) => res.text());
   const match = html.match(new RegExp(`name="${CSRF_FIELD_DEFAULT}" value="([^"]*)"`));
@@ -42,13 +39,10 @@ async function token(): Promise<string> {
   return match[1];
 }
 
-/** The field names the 422 fragment lists, which `abortEarly` holds to one. */
 function refusedFields(body: string): string[] {
   return [...body.matchAll(/<li>([^<]*)<\/li>/g)].map(([, field]) => field ?? "");
 }
 
-// One IP per case: `wrangler.jsonc` declares a 5-per-60s rate limit keyed by `CF-Connecting-IP`, so
-// cases sharing one would start failing with 429 as the suite grows.
 async function post(fields: Record<string, string>, ip: string): Promise<Response> {
   return fetch(`${served.origin}/api/contact`, {
     method: "POST",
@@ -56,6 +50,7 @@ async function post(fields: Record<string, string>, ip: string): Promise<Respons
       "content-type": "application/x-www-form-urlencoded",
       "HX-Request": "true",
       Origin: served.origin,
+      // `wrangler.jsonc` limits each `CF-Connecting-IP` to 5 posts per 60s, so every case posts as its own caller.
       "CF-Connecting-IP": ip,
       "X-CSRF-Token": await token(),
     },
@@ -63,7 +58,6 @@ async function post(fields: Record<string, string>, ip: string): Promise<Respons
   });
 }
 
-/** Everything the Worker logged since `mark`, once its log stream has had a turn to flush. */
 async function logsSince(mark: number): Promise<string> {
   await new Promise((resolve) => setTimeout(resolve, 250));
   return served.harness

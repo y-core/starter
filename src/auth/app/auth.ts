@@ -3,14 +3,14 @@ import type { AuthNotifier, AuthSecondFactorKind, TotpSecretPurgeOptions } from 
 import { importAuthKeyRing, purgeAuthEphemera, purgeStaleTotpSecrets } from "@y-core/forge/auth";
 import type {
   Approval,
-  AuthEnrolmentGuardOptions,
+  AuthEnrollmentGuardOptions,
   AuthGuardOptions,
   AuthSecondFactorOffers,
   AuthTurnstileOptions,
   AuthWebOptions,
   AuthWebPaths,
 } from "@y-core/forge/auth/web";
-import { listAuthEnrolmentPaths, createAuthRequestServices, defineApproval } from "@y-core/forge/auth/web";
+import { listAuthEnrollmentPaths, createAuthRequestServices, defineApproval } from "@y-core/forge/auth/web";
 import type { AppContext as ForgeAppContext, Middleware } from "@y-core/forge/context";
 import { createContextVar, getAppContext } from "@y-core/forge/context";
 import { importKeyRing } from "@y-core/forge/crypto/keyring";
@@ -27,7 +27,6 @@ import { database } from "../../db/mod";
 import { rateLimitPolicy } from "../../rate-limit/mod";
 import { SECOND_FACTOR_REQUIREMENTS } from "./config";
 
-/** How recently a step-up must have happened for a mutation on the account or admin pages to stand. */
 const STEP_UP_WINDOW_MS = 900_000;
 
 const TOTP_SECRET_IDLE_MS = 90 * 86_400_000;
@@ -38,6 +37,7 @@ const authSeamsCtx = createContextVar<AuthServiceSeams>("authServiceSeams");
 export interface AuthServiceSeams {
   readonly notifier: (env: AppEnv) => AuthNotifier;
   readonly emailConfirmPath: string;
+  readonly unlockPath: string;
 }
 
 /** Publishes the seams the calling entry chose to every request, where its auth services are built. */
@@ -48,12 +48,9 @@ export function authServicesGuard(seams: AuthServiceSeams): Middleware {
   };
 }
 
-/** The `APP_KEY` ring the session cookie is signed under; `createAnonymousSession` imports it once per env. */
 const resolveSessionRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(configStore.get(env).security.appKey);
-/** The `AUTH_KEY` ring every auth factor and flow signs and seals under; forge's auth services import it once per env. */
 const resolveAuthKeyRing: KeyRingResolver<AppEnv> = (env) => importAuthKeyRing(configStore.get(env).auth.keyRing);
 
-/** The challenge the anonymous auth forms and the approval prompt each render and verify. */
 const authTurnstileOptions: AuthTurnstileOptions<AppEnv> = {};
 
 /** What every forge auth loader, action and `register*` reads this deployment's seams off. */
@@ -96,13 +93,13 @@ export function createAuthIdentityOptions(paths: AuthWebPaths): AuthGuardOptions
   };
 }
 
-/** What the enrolment guards read, shared so this app's own account page demands what forge's does. */
-export function createAuthEnrolmentOptions(paths: AuthWebPaths, settledPath: string): AuthEnrolmentGuardOptions<AppEnv> {
+/** What the enrollment guards read, shared so this app's own account page demands what forge's does. */
+export function createAuthEnrollmentOptions(paths: AuthWebPaths, settledPath: string): AuthEnrollmentGuardOptions<AppEnv> {
   return {
     factors: async (c) => (await resolveAuthRequestServices(c)).factors,
     // Total over both enrollable kinds, so a session owing an authenticator app is never sent to
-    // the passkey page — which could not clear the enrolment and would loop against the guard.
-    enrolmentPaths: listAuthEnrolmentPaths(paths.auth),
+    // the passkey page — which could not clear the enrollment and would loop against the guard.
+    enrollmentPaths: listAuthEnrollmentPaths(paths.auth),
     stepUpPath: paths.auth.verify.show(),
     // This app's own page, never a forge one: a deployment with no second factor has no passkey
     // list to land on, and a settled path naming one would advertise the factor it switched off.
@@ -111,9 +108,8 @@ export function createAuthEnrolmentOptions(paths: AuthWebPaths, settledPath: str
   };
 }
 
-// `info`, as forge's own client logger floors at `warn`: the client writes every query at `debug`.
-/** The logger a scheduled purge and its D1 client write to. */
 function purgeLogger(logChannels: LogChannel[]): Logger {
+  // Forge's own client logger floors at `warn`, and its D1 client writes every query at `debug`.
   return createLogger("auth", { channels: logChannels, minLevel: "info" });
 }
 
@@ -142,7 +138,7 @@ function offeredSecondFactors(): TotpSecretPurgeOptions["factors"] {
 }
 
 // Skipped rather than called where `totp-app` is not mandatory: forge refuses the purge there by
-// throwing, because a dropped secret would leave its owner nothing asking them to re-enrol.
+// throwing, because a dropped secret would leave its owner nothing asking them to re-enroll.
 /** Drops authenticator-app secrets sealed under a retired key and long unverified, driven by the worker's scheduled handler. */
 export async function purgeStaleTotpStores(env: AppEnv, logChannels: LogChannel[]): Promise<void> {
   const factors = offeredSecondFactors();
@@ -160,8 +156,6 @@ export async function purgeStaleTotpStores(env: AppEnv, logChannels: LogChannel[
   }
 }
 
-// Every page, guard and ceremony forge serves derives from these offers, so a factor left out here
-// is invisible rather than merely unlinked.
 function secondFactorOffers(): AuthSecondFactorOffers<AppEnv> {
   const { "totp-app": totpApp, passkey } = SECOND_FACTOR_REQUIREMENTS;
   // Read per request off the validated config, so `createAuthRequestServices` checks the value config holds, not a copy.
@@ -188,5 +182,6 @@ export const resolveAuthRequestServices = createAuthRequestServices<AppEnv>({
   notifier: (c) => authSeamsCtx.get(c).notifier(c.env),
   defer: (c) => (work) => c.executionCtx.waitUntil(work),
   confirmUrl: (c, token) => `${configStore.get(c.env).site.url.origin}${authSeamsCtx.get(c).emailConfirmPath}?token=${encodeURIComponent(token)}`,
+  unlockUrl: (c, token) => `${configStore.get(c.env).site.url.origin}${authSeamsCtx.get(c).unlockPath}?token=${encodeURIComponent(token)}`,
   secondFactors: secondFactorOffers(),
 });

@@ -28,7 +28,6 @@ function readPages(pane: Element): WikiPages {
   }
 }
 
-/** Each wiki link in one unit's text: a chip naming its page where the server would link it, marked unresolved where it would not. */
 function wikiLinkSpans(text: string, pages: WikiPages): DialectSpan[] {
   const spans: DialectSpan[] = [];
   walkMarkdown(parseMarkdown(text, SHOWCASE_SYNTAX), (node, { base }) => {

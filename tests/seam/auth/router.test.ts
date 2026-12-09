@@ -38,7 +38,6 @@ import { anonymousSession, signedInSession } from "./session";
 
 type AuthApp = typeof app;
 
-/** The production app writing every record to a channel the case reads. */
 function capturedApp() {
   const capture = captureLogs();
   return { via: createWorker(securityHeaders, () => [capture.channel]), records: capture.records };
@@ -51,12 +50,12 @@ const NEW_EMAIL = "ada.lovelace@example.com";
 
 const SIGNIN_PATH = "/auth/signin";
 const SIGNUP_PATH = "/auth/signup";
-const ENROL_FINISH_PATH = "/auth/enrol/passkey/register/finish";
+const ENROLL_FINISH_PATH = "/auth/enroll/passkey/register/finish";
 const CONFIRM_PATH = "/auth/email-change/confirm";
 
 const NOT_SIGNED_IN = '{"error":"Not signed in."}';
 const CEREMONY_REFUSED = '{"error":"The passkey was not accepted."}';
-const NOTHING_OWED = '{"error":"This account owes no factor enrolment."}';
+const NOTHING_OWED = '{"error":"This account owes no factor enrollment."}';
 const STEP_UP_OWED = '{"error":"This account owes a step-up verification."}';
 
 const MOVED = "Your email address has been changed. Sign in again to continue.";
@@ -64,11 +63,10 @@ const FORWARDED = `Check ${NEW_EMAIL} for the last link, and open it to finish t
 const UNAVAILABLE = "Something went wrong on our side. Try the link again in a few minutes.";
 const STALE = "This link was replaced by a newer request — use the latest email.";
 const REFUSED = "That confirmation link is no longer valid. Request the change again from your account.";
-const UNRECOGNISED = "That did not match. Ask for a new code and try again.";
+const UNRECOGNIZED = "That did not match. Ask for a new code and try again.";
 
-/** Every lowercase discriminant of `AuthSigninReason`, `AuthEmailChangeReason` and `AuthStoreError` a body must never echo. */
 const REASON_WORDS = [
-  "unrecognised",
+  "unrecognized",
   "unavailable",
   "consumed",
   "expired",
@@ -80,7 +78,6 @@ const REASON_WORDS = [
   "invalid",
 ];
 
-/** The address every POST arrives from, unless a case is measuring the key or its absence. */
 const CALLER_IP = "203.0.113.1";
 
 // The auth group's rate limit covers its reads too, so even a GET of the sign-in page answers 503
@@ -95,30 +92,25 @@ const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverif
 
 const SITE_HOSTNAME = new URL(SITE_ORIGIN).hostname;
 
-/** The host `app.request` sends a bare path to, and so the one forge pins each Turnstile token to. */
 const REQUEST_HOSTNAME = "localhost";
 
 const TURNSTILE_FIELD = "cf-turnstile-response";
 
-/** The widget action each guarded form is bound to, so a token solved on one form is refused at another. */
 const CHALLENGE = { signin: "auth-signin", signup: "auth-signup", verify: "auth-verify", resend: "auth-resend", approval: "approval" } as const;
 
 const CHALLENGE_REFUSAL = "Verification failed. Please try again.";
 const APPROVAL_REFUSAL = "Approval failed. Please try again.";
 
-/** A token siteverify answers as a solve of the widget bound to `action`, rendered on `hostname`. */
 function solve(action: string, hostname = REQUEST_HOSTNAME): string {
   return `${action}@${hostname}`;
 }
 
-/** `fields` as a browser posts them once the widget has written `token`. */
 function challenged(fields: Record<string, string> | URLSearchParams, token: string): URLSearchParams {
   const body = new URLSearchParams(fields);
   body.set(TURNSTILE_FIELD, token);
   return body;
 }
 
-/** Cloudflare's answer to a token: the action and hostname of the solve `solve` encoded, or a refusal for any other token. */
 function siteverify(request: string): Response {
   const token = (JSON.parse(request) as { response: string }).response;
   const at = token.lastIndexOf("@");
@@ -140,19 +132,15 @@ afterAll(() => {
 
 interface AuthState {
   admin?: boolean;
-  /** The address the account is held under, so a case can measure how the page escapes it. */
   email?: string;
-  /** `null` is an account that never answered a link, which is what turns an email change into one stage rather than two. */
   emailVerifiedAt?: number | null;
-  /** The statement the database refuses, for the cases about what a page does when the store is down. */
   failOn?: (sql: string) => Error | null;
   createdAt?: number;
-  /** The second factors this account holds, confirmed. Absent is an account that enrolled none. */
   factors?: readonly AuthSecondFactorKind[];
 }
 
 // Every factor this app mandates, plus the one it merely offers: the state of an account that owes
-// nothing at all. Anything less owes an enrolment, which is the point of the mandatory requirement.
+// nothing at all. Anything less owes an enrollment, which is the point of the mandatory requirement.
 const SETTLED: readonly AuthSecondFactorKind[] = ["totp-app", "passkey"];
 
 function authEnv(state: AuthState = {}) {
@@ -179,14 +167,11 @@ function authEnv(state: AuthState = {}) {
   return { env, db };
 }
 
-// `claimFirstAdmin` puts its whole guard inside the writing statement — `WHERE id = ? AND <no admin
-// yet>` — which `createFakeAuthD1`, reporting nothing written, can only ever refuse.
-/** The env of a settled, non-admin account on a real SQLite database carrying this app's migration. */
 function claimEnv(verified = true) {
+  // `claimFirstAdmin` guards inside its write, which `createFakeAuthD1`, reporting nothing written, always refuses.
   return sqliteEnv(SETTLED, verified);
 }
 
-/** The env of a non-admin account holding `factors`, confirmed, on a real SQLite database carrying this app's migration. */
 async function sqliteEnv(factors: readonly AuthSecondFactorKind[], verified = true, email = USER_EMAIL) {
   const db = await openBunD1();
   const hex = USER_ID.replaceAll("-", "");
@@ -205,7 +190,6 @@ async function sqliteEnv(factors: readonly AuthSecondFactorKind[], verified = tr
   return { env: { ...env, DB: db.binding } as unknown as AppEnv, db };
 }
 
-/** Whether the account the claim runs against holds the administrator role, read off the database. */
 async function isAdmin(db: TestD1): Promise<boolean> {
   return (await db.rows<{ is_admin: number }>("SELECT is_admin FROM auth_users"))[0]?.is_admin === 1;
 }
@@ -218,7 +202,6 @@ function signedIn(env: AppEnv, steppedUp = false, signedInAt = Date.now()) {
   return signedInSession(env, USER_ID, steppedUp, signedInAt);
 }
 
-/** The session cookie a browser holds after `res`: the one it set, or `cookie` where it set none. */
 function sessionCookieAfter(res: Response, cookie: string): string {
   return (
     res.headers
@@ -228,12 +211,10 @@ function sessionCookieAfter(res: Response, cookie: string): string {
   );
 }
 
-/** The one refusal an auth form renders under `field`, whole. */
 function fieldRefusal(message: string, field = "email"): string {
   return `<p data-slot="field-error" class="text-sm font-normal text-destructive-text" id="field-${field}-error"><svg data-slot="icon" viewBox="0 0 24 24" class="me-2 inline-block size-4" aria-hidden="true"><use href="${assets.path("svg/sprite.svg")}#icon-alert"></use></svg>${message}</p>`;
 }
 
-/** The description of the alert the verify page raises above its forms, whole. */
 function alertDescriptionOf(html: string): string {
   return findElement(html, "div", 'data-slot="alert-description"');
 }
@@ -242,22 +223,16 @@ function headingOf(html: string): string {
   return findElement(html, "h1");
 }
 
-/** The whole `tag` element carrying `data-ref="<ref>"`, children included. */
 function refOf(html: string, tag: string, ref: string): string {
   return findElement(html, tag, `data-ref="${ref}"`);
 }
 
-/** The one paragraph the email-change confirmation page reports its outcome in. */
 function paragraphOf(html: string): string {
   return findElement(html, "p", 'class="text-muted-foreground"');
 }
 
-/** The navbar's own attributes, which every page rendered inside this app's chrome carries. */
 const PRIMARY_NAV = { "data-slot": "navbar", id: "primary-nav", "data-navbar-drawer": "", "data-side": "top" };
 
-// A browser submits every named control the form rendered, not the fields a test remembered to build
-// — so a field a view grows and the action does not accept fails here rather than in production.
-/** Every `name`/`value` pair of the first form in `html`, as the body a browser would post. */
 function formBody(html: string, typed: Record<string, string> = {}): URLSearchParams {
   const form = /<form[^>]*>[\s\S]*?<\/form>/.exec(html)?.[0] ?? "";
   const body = new URLSearchParams();
@@ -290,7 +265,6 @@ async function post(
   );
 }
 
-/** Mints a real email-change token against the same key ring and nonce store the mounted app reads. */
 async function emailChangeToken(db: Parameters<typeof createD1Client>[0]): Promise<string> {
   let issued = "";
   const deferred: Promise<unknown>[] = [];
@@ -314,26 +288,22 @@ async function emailChangeToken(db: Parameters<typeof createD1Client>[0]): Promi
   return issued;
 }
 
-/** Opens a confirmation link, as a browser behind Cloudflare would: the limiter's key rides on every request. */
 function openLink(env: AppEnv, token?: string, cookie?: string, via: AuthApp = app): Promise<Response> {
   const query = token === undefined ? "" : `?token=${encodeURIComponent(token)}`;
   return via.request(`${CONFIRM_PATH}${query}`, { headers: { ...CALLER, ...(cookie === undefined ? {} : { cookie }) } }, env);
 }
 
-/** Opens the link and submits the form it renders, as its owner's browser would, through `via`. */
 async function confirm(env: AppEnv, token: string, via: AuthApp = app): Promise<Response> {
   const { cookie } = await anonymous(env);
   const html = await (await openLink(env, token, cookie, via)).text();
   return post(CONFIRM_PATH, env, cookie, readAttribute(html, "value", 'data-slot="form-csrf"'), formBody(html), undefined, via);
 }
 
-/** Posts `body` to the confirmation path under a valid session-bound CSRF token, with no page opened first. */
 async function submitConfirm(env: AppEnv, body: Record<string, string>): Promise<Response> {
   const { cookie, id } = await anonymous(env);
   return post(CONFIRM_PATH, env, cookie, await issueTestCsrfToken(APP_KEY, CONFIRM_PATH, { subject: id }), new URLSearchParams(body));
 }
 
-/** Refuses every statement touching `table` once `armed()` — after the token is minted, so only the confirmation sees the outage. */
 function storeDown(table: string, armed: () => boolean): (sql: string) => Error | null {
   return (sql) => (armed() && sql.includes(table) ? new Error("D1 is unreachable") : null);
 }
@@ -427,12 +397,12 @@ describe("the absolute session lifetime and the session row", () => {
 // `SECOND_FACTOR_REQUIREMENTS` makes the authenticator app mandatory and the passkey optional here, so
 // flipping that switch is what every case below would change.
 describe("the second-factor configuration this app ships", () => {
-  it("sends a signed-in visitor owing the mandatory factor to the page that enrols it", async () => {
+  it("sends a signed-in visitor owing the mandatory factor to the page that enrolls it", async () => {
     const { env } = authEnv();
     const { cookie } = await signedIn(env);
     const res = await app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/auth/enrol/totp");
+    expect(res.headers.get("location")).toBe("/auth/enroll/totp?next=%2Faccount");
   });
 
   it("sends an anonymous visitor to sign in, carrying the page it was asked for", async () => {
@@ -449,62 +419,59 @@ describe("the second-factor configuration this app ships", () => {
     const { cookie } = await signedIn(env, true);
     const res = await app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/auth/enrol/totp");
+    expect(res.headers.get("location")).toBe("/auth/enroll/totp?next=%2Faccount");
   });
 
-  // The only case that pins `stepUpPath`: enrolled, so no enrolment is owed, but carrying no
+  // The only case that pins `stepUpPath`: enrolled, so no enrollment is owed, but carrying no
   // step-up stamp. Without it both copies of the setting can name a page that does not exist.
   it("sends an enrolled visitor carrying no step-up to the page that takes one", async () => {
     const { env } = authEnv({ factors: SETTLED });
     const { cookie } = await signedIn(env);
     const res = await app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/auth/verify");
+    expect(res.headers.get("location")).toBe("/auth/verify?next=%2Faccount");
   });
 
-  it("names the mandatory factor as the enrolment a settled visitor is bounced from", async () => {
+  it("names the mandatory factor as the enrollment a settled visitor is bounced from", async () => {
     const { env } = authEnv({ factors: SETTLED });
     const { cookie } = await signedIn(env, true);
-    const res = await app.request("/auth/enrol/totp", { headers: { ...CALLER, cookie } }, env);
+    const res = await app.request("/auth/enroll/totp", { headers: { ...CALLER, cookie } }, env);
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/account");
   });
 });
 
 describe("the authenticator-app factor", () => {
-  const ENROL_PATH = "/auth/enrol/totp";
-  const ENROL_BEGIN_PATH = "/auth/enrol/totp/begin";
+  const ENROLL_PATH = "/auth/enroll/totp";
+  const ENROLL_BEGIN_PATH = "/auth/enroll/totp/begin";
   const VERIFY_PATH = "/auth/verify";
   // `+` reaches the URI's label percent-encoded, and the label sits beside the `&` separators the page escapes.
   const TOTP_EMAIL = "ada+totp@example.com";
-  const ENROL_REFUSAL = "That code did not match. Enter the code your app shows now.";
-  const STEP_UP_REFUSAL = `<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty">${ENROL_REFUSAL}</div>`;
+  const ENROLL_REFUSAL = "That code did not match. Enter the code your app shows now.";
+  const STEP_UP_REFUSAL = `<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty">${ENROLL_REFUSAL}</div>`;
   const STEP_UP_THROTTLED =
     '<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty">Too many attempts. Wait a while, then try again.</div>';
 
-  /** An account that has confirmed no second factor, and so owes the mandatory one, signed in without a step-up. */
   async function owing() {
     const fixture = await sqliteEnv([], true, TOTP_EMAIL);
     return { ...fixture, ...(await signedIn(fixture.env)) };
   }
 
-  /** The text of escaped markup, as a browser shows it and an authenticator app reads it. */
   function unescaped(html: string): string {
     return html.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");
   }
 
-  /** The enrolment form `cookie` is served once its begin button is posted, and the `otpauth://` URI the page then shows beside it. */
-  async function enrolmentPage(env: AppEnv, cookie: string): Promise<{ form: string; uri: string }> {
-    const unstarted = await (await app.request(ENROL_PATH, { headers: { ...CALLER, cookie } }, env)).text();
-    const begin = findElement(unstarted, "form", `action="${ENROL_BEGIN_PATH}"`);
-    const begun = await post(ENROL_BEGIN_PATH, env, cookie, readAttribute(begin, "value", 'data-slot="form-csrf"'), formBody(begin, {}));
-    expect(begun.headers.get("location")).toBe(ENROL_PATH);
-    const html = await (await app.request(ENROL_PATH, { headers: { ...CALLER, cookie } }, env)).text();
-    return { form: findElement(html, "form", `action="${ENROL_PATH}"`), uri: unescaped(readInnerMarkup(refOf(html, "code", "totp-uri"))) };
+  async function enrollmentPage(env: AppEnv, cookie: string): Promise<{ form: string; uri: string }> {
+    const unstarted = await (await app.request(ENROLL_PATH, { headers: { ...CALLER, cookie } }, env)).text();
+    const begin = findElement(unstarted, "form", `action="${ENROLL_BEGIN_PATH}"`);
+    const begun = await post(ENROLL_BEGIN_PATH, env, cookie, readAttribute(begin, "value", 'data-slot="form-csrf"'), formBody(begin, {}));
+    expect(begun.headers.get("location")).toBe(ENROLL_PATH);
+    const html = await (await app.request(ENROLL_PATH, { headers: { ...CALLER, cookie } }, env)).text();
+    return { form: findElement(html, "form", `action="${ENROLL_PATH}"`), uri: unescaped(readInnerMarkup(refOf(html, "code", "totp-uri"))) };
   }
 
-  function enrol(env: AppEnv, cookie: string, form: string, code: string): Promise<Response> {
-    return post(ENROL_PATH, env, cookie, readAttribute(form, "value", 'data-slot="form-csrf"'), formBody(form, { code }));
+  function enroll(env: AppEnv, cookie: string, form: string, code: string): Promise<Response> {
+    return post(ENROLL_PATH, env, cookie, readAttribute(form, "value", 'data-slot="form-csrf"'), formBody(form, { code }));
   }
 
   async function stepUp(env: AppEnv, cookie: string, id: string, code: string): Promise<Response> {
@@ -512,12 +479,10 @@ describe("the authenticator-app factor", () => {
     return post(VERIFY_PATH, env, cookie, token, challenged({ code }, solve(CHALLENGE.verify)));
   }
 
-  /** `code` with its last digit moved on by one, so it is the right width and certainly not what the app shows. */
   function mistyped(code: string): string {
     return `${code.slice(0, -1)}${(Number(code.at(-1)) + 1) % 10}`;
   }
 
-  /** Whether each authenticator-app row the account holds is confirmed. */
   async function confirmations(db: TestD1): Promise<boolean[]> {
     return (await db.rows<{ confirmed_at: number | null }>("SELECT confirmed_at FROM auth_factors WHERE kind = 'totp-app'")).map(
       (row) => row.confirmed_at !== null,
@@ -528,28 +493,27 @@ describe("the authenticator-app factor", () => {
     return app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env);
   }
 
-  /** An account that enrolled its app with the code one step back, and has not yet stepped up with it. */
   async function enrolled() {
     const fixture = await owing();
-    const { form, uri } = await enrolmentPage(fixture.env, fixture.cookie);
+    const { form, uri } = await enrollmentPage(fixture.env, fixture.cookie);
     const codes = await deriveTotpCodes(uri, Date.now());
-    const res = await enrol(fixture.env, fixture.cookie, form, codes.previous);
+    const res = await enroll(fixture.env, fixture.cookie, form, codes.previous);
     expect(res.status).toBe(303);
     return { ...fixture, uri, codes };
   }
 
-  it("sends a signed-in visitor who has enrolled no app from the account page to the enrolment page", async () => {
+  it("sends a signed-in visitor who has enrolled no app from the account page to the enrollment page", async () => {
     const { env, cookie, db } = await owing();
     const res = await account(env, cookie);
     await db.dispose();
 
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe(ENROL_PATH);
+    expect(res.headers.get("location")).toBe(`${ENROLL_PATH}?next=%2Faccount`);
   });
 
   it("shows a setup link naming the account, which an authenticator app can read once the page's escaping is undone", async () => {
     const { env, cookie, db } = await owing();
-    const { uri } = await enrolmentPage(env, cookie);
+    const { uri } = await enrollmentPage(env, cookie);
     await db.dispose();
     const parsed = new URL(uri);
 
@@ -567,7 +531,7 @@ describe("the authenticator-app factor", () => {
       return { ...config, auth: { ...config.auth, rpName: "Renamed Studio" } };
     });
     try {
-      const { uri } = await enrolmentPage(env, cookie);
+      const { uri } = await enrollmentPage(env, cookie);
       expect(new URL(uri).searchParams.get("issuer")).toBe("Renamed Studio");
     } finally {
       renamed.mockRestore();
@@ -575,10 +539,10 @@ describe("the authenticator-app factor", () => {
     }
   });
 
-  it("confirms the enrolment for the code the app showed one step back, and sends the visitor on to step up", async () => {
+  it("confirms the enrollment for the code the app showed one step back, and sends the visitor on to step up", async () => {
     const { env, cookie, db } = await owing();
-    const { form, uri } = await enrolmentPage(env, cookie);
-    const res = await enrol(env, cookie, form, (await deriveTotpCodes(uri, Date.now())).previous);
+    const { form, uri } = await enrollmentPage(env, cookie);
+    const res = await enroll(env, cookie, form, (await deriveTotpCodes(uri, Date.now())).previous);
     const confirmed = await confirmations(db);
     await db.dispose();
 
@@ -587,29 +551,29 @@ describe("the authenticator-app factor", () => {
     expect(confirmed).toEqual([true]);
   });
 
-  it("refuses a mistyped enrolment code with 422 and the field error, leaving the enrolment unconfirmed", async () => {
+  it("refuses a mistyped enrollment code with 422 and the field error, leaving the enrollment unconfirmed", async () => {
     const { env, cookie, db } = await owing();
-    const { form, uri } = await enrolmentPage(env, cookie);
-    const res = await enrol(env, cookie, form, mistyped((await deriveTotpCodes(uri, Date.now())).current));
+    const { form, uri } = await enrollmentPage(env, cookie);
+    const res = await enroll(env, cookie, form, mistyped((await deriveTotpCodes(uri, Date.now())).current));
     const html = await res.text();
     const confirmed = await confirmations(db);
     await db.dispose();
 
     expect(res.status).toBe(422);
-    expect(findElement(html, "p", 'data-slot="field-error"')).toBe(fieldRefusal(ENROL_REFUSAL, "code"));
+    expect(findElement(html, "p", 'data-slot="field-error"')).toBe(fieldRefusal(ENROLL_REFUSAL, "code"));
     expect(confirmed).toEqual([false]);
   });
 
-  it("refuses an enrolment code three steps old with 422 and the field error, leaving the enrolment unconfirmed", async () => {
+  it("refuses an enrollment code three steps old with 422 and the field error, leaving the enrollment unconfirmed", async () => {
     const { env, cookie, db } = await owing();
-    const { form, uri } = await enrolmentPage(env, cookie);
-    const res = await enrol(env, cookie, form, (await deriveTotpCodes(uri, Date.now() - 90_000)).current);
+    const { form, uri } = await enrollmentPage(env, cookie);
+    const res = await enroll(env, cookie, form, (await deriveTotpCodes(uri, Date.now() - 90_000)).current);
     const html = await res.text();
     const confirmed = await confirmations(db);
     await db.dispose();
 
     expect(res.status).toBe(422);
-    expect(findElement(html, "p", 'data-slot="field-error"')).toBe(fieldRefusal(ENROL_REFUSAL, "code"));
+    expect(findElement(html, "p", 'data-slot="field-error"')).toBe(fieldRefusal(ENROLL_REFUSAL, "code"));
     expect(confirmed).toEqual([false]);
   });
 
@@ -622,14 +586,14 @@ describe("the authenticator-app factor", () => {
     await db.dispose();
 
     expect(before.status).toBe(303);
-    expect(before.headers.get("location")).toBe(VERIFY_PATH);
+    expect(before.headers.get("location")).toBe(`${VERIFY_PATH}?next=%2Faccount`);
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/account/recovery-codes");
     expect(after.status).toBe(200);
     expect(headingOf(html)).toBe('<h1 class="text-xl">Your account</h1>');
   });
 
-  it("refuses a step-up replaying the code the enrolment spent, with 422 and the redacted alert, and the account page stays shut", async () => {
+  it("refuses a step-up replaying the code the enrollment spent, with 422 and the redacted alert, and the account page stays shut", async () => {
     const { env, cookie, id, db, codes } = await enrolled();
     const res = await stepUp(env, cookie, id, codes.previous);
     const html = await res.text();
@@ -639,7 +603,7 @@ describe("the authenticator-app factor", () => {
     expect(res.status).toBe(422);
     expect(alertDescriptionOf(html)).toBe(STEP_UP_REFUSAL);
     expect(after.status).toBe(303);
-    expect(after.headers.get("location")).toBe(VERIFY_PATH);
+    expect(after.headers.get("location")).toBe(`${VERIFY_PATH}?next=%2Faccount`);
   });
 
   it("refuses a mistyped step-up code with 422 and the redacted alert, and the account page stays shut", async () => {
@@ -652,7 +616,7 @@ describe("the authenticator-app factor", () => {
     expect(res.status).toBe(422);
     expect(alertDescriptionOf(html)).toBe(STEP_UP_REFUSAL);
     expect(after.status).toBe(303);
-    expect(after.headers.get("location")).toBe(VERIFY_PATH);
+    expect(after.headers.get("location")).toBe(`${VERIFY_PATH}?next=%2Faccount`);
   });
 
   it("refuses a step-up past the factor's five-guess budget with 429, the throttle alert and Retry-After of its lockout, even for the right code", async () => {
@@ -669,7 +633,7 @@ describe("the authenticator-app factor", () => {
     expect(res.headers.get("retry-after")).toBe(String(AUTH_TOTP_LOCKOUT_MS / 1000));
     expect(alertDescriptionOf(html)).toBe(STEP_UP_THROTTLED);
     expect(after.status).toBe(303);
-    expect(after.headers.get("location")).toBe(VERIFY_PATH);
+    expect(after.headers.get("location")).toBe(`${VERIFY_PATH}?next=%2Faccount`);
   });
 
   it("refuses a step-up code three steps old with 422 and the redacted alert, and the account page stays shut", async () => {
@@ -682,36 +646,36 @@ describe("the authenticator-app factor", () => {
     expect(res.status).toBe(422);
     expect(alertDescriptionOf(html)).toBe(STEP_UP_REFUSAL);
     expect(after.status).toBe(303);
-    expect(after.headers.get("location")).toBe(VERIFY_PATH);
+    expect(after.headers.get("location")).toBe(`${VERIFY_PATH}?next=%2Faccount`);
   });
 });
 
-describe("the JSON enrolment ceremony group", () => {
+describe("the JSON enrollment ceremony group", () => {
   it("refuses an anonymous finish with JSON and never a redirect", async () => {
     const { env } = authEnv();
     const { cookie, id } = await anonymous(env);
-    const token = await issueTestCsrfToken(APP_KEY, ENROL_FINISH_PATH, { subject: id });
-    const res = await post(ENROL_FINISH_PATH, env, cookie, token, "{}", "application/json");
+    const token = await issueTestCsrfToken(APP_KEY, ENROLL_FINISH_PATH, { subject: id });
+    const res = await post(ENROLL_FINISH_PATH, env, cookie, token, "{}", "application/json");
     expect(res.status).toBe(401);
     expect(res.headers.get("location")).toBeNull();
     expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
     expect(await res.text()).toBe(NOT_SIGNED_IN);
   });
 
-  it("admits a signed-in visitor who genuinely owes an enrolment", async () => {
+  it("refuses a passkey finish from a visitor who owes only the authenticator app, with the ceremony's JSON 403", async () => {
     const { env } = authEnv();
     const { cookie, id } = await signedIn(env);
-    const token = await issueTestCsrfToken(APP_KEY, ENROL_FINISH_PATH, { subject: id });
-    const res = await post(ENROL_FINISH_PATH, env, cookie, token, "{}", "application/json");
-    expect(res.status).toBe(400);
+    const token = await issueTestCsrfToken(APP_KEY, ENROLL_FINISH_PATH, { subject: id });
+    const res = await post(ENROLL_FINISH_PATH, env, cookie, token, "{}", "application/json");
+    expect(res.status).toBe(403);
     expect(await res.text()).toBe(CEREMONY_REFUSED);
   });
 
-  it("refuses a visitor owing a step-up rather than letting them enrol around it", async () => {
+  it("refuses a visitor owing a step-up rather than letting them enroll around it", async () => {
     const { env } = authEnv({ factors: ["totp-app"] });
     const { cookie, id } = await signedIn(env);
-    const token = await issueTestCsrfToken(APP_KEY, ENROL_FINISH_PATH, { subject: id });
-    const res = await post(ENROL_FINISH_PATH, env, cookie, token, "{}", "application/json");
+    const token = await issueTestCsrfToken(APP_KEY, ENROLL_FINISH_PATH, { subject: id });
+    const res = await post(ENROLL_FINISH_PATH, env, cookie, token, "{}", "application/json");
     expect(res.status).toBe(403);
     expect(await res.text()).toBe(STEP_UP_OWED);
   });
@@ -719,8 +683,8 @@ describe("the JSON enrolment ceremony group", () => {
   it("refuses a settled visitor with JSON", async () => {
     const { env } = authEnv({ factors: SETTLED });
     const { cookie, id } = await signedIn(env, true);
-    const token = await issueTestCsrfToken(APP_KEY, ENROL_FINISH_PATH, { subject: id });
-    const res = await post(ENROL_FINISH_PATH, env, cookie, token, "{}", "application/json");
+    const token = await issueTestCsrfToken(APP_KEY, ENROLL_FINISH_PATH, { subject: id });
+    const res = await post(ENROLL_FINISH_PATH, env, cookie, token, "{}", "application/json");
     expect(res.status).toBe(403);
     expect(await res.text()).toBe(NOTHING_OWED);
   });
@@ -729,7 +693,7 @@ describe("the JSON enrolment ceremony group", () => {
     const { env } = authEnv();
     const { cookie } = await anonymous(env);
     const res = await app.request(
-      ENROL_FINISH_PATH,
+      ENROLL_FINISH_PATH,
       { method: "POST", headers: { ...BROWSER_POST, cookie, "content-type": "application/json" }, body: "{}" },
       env,
     );
@@ -810,7 +774,6 @@ describe("the administrator approval on the first-admin claim", () => {
     return post(`${APPROVAL_PATH}${query}`, env, cookie, token, challenged({ code }, challenge));
   }
 
-  /** The session cookie the approval rotated to, since presenting the code regenerates the session id. */
   function rotated(res: Response): string {
     return (res.headers.get("set-cookie") ?? "").split(";")[0] as string;
   }
@@ -1078,7 +1041,6 @@ describe("the auth csrf policy's refusal of a sign-out", () => {
     return app.request(path, { method: "POST", headers: { ...BROWSER_POST, ...headers } }, env);
   }
 
-  /** Whether `cookie` still opens the account page, read after a refused sign-out to show nothing was signed out. */
   async function stillSignedIn(env: AppEnv, cookie: string): Promise<boolean> {
     return (await app.request(authPageRouteMap.account.href(), { headers: { ...CALLER, cookie } }, env)).status === 200;
   }
@@ -1289,7 +1251,6 @@ describe("the auth group's origin and rate-limit policies", () => {
 });
 
 describe("the auth group's pipeline on a sign-in POST", () => {
-  /** A sign-in posted under a fresh anonymous session with a valid token, carrying `headers` in place of the caller's. */
   async function signin(env: AppEnv, body: URLSearchParams, headers: Record<string, string> = BROWSER_POST) {
     const { cookie, id } = await anonymous(env);
     const token = await issueTestCsrfToken(APP_KEY, SIGNIN_PATH, { subject: id });
@@ -1409,7 +1370,6 @@ describe("the Turnstile challenge on the anonymous auth forms and the approval p
   const APPROVAL_PATH = "/auth/approve";
   const VERIFY_HEADING = '<h1 class="text-xl">Confirm it&#39;s you</h1>';
 
-  /** `body` posted to `path` under a fresh pending sign-in, with a CSRF token minted for that path and session. */
   async function anonymousPost(env: AppEnv, path: string, body: URLSearchParams): Promise<Response> {
     const { cookie, id } = await anonymous(env);
     const token = await issueTestCsrfToken(APP_KEY, path, { subject: id });
@@ -1526,7 +1486,7 @@ describe("the Turnstile challenge on the anonymous auth forms and the approval p
     await db.dispose();
 
     expect(res.status).toBe(422);
-    expect(alertDescriptionOf(html)).toBe(`<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty">${UNRECOGNISED}</div>`);
+    expect(alertDescriptionOf(html)).toBe(`<div data-slot="alert-description" class="text-sm leading-relaxed text-pretty">${UNRECOGNIZED}</div>`);
   });
 
   it("refuses a resend whose token was solved for the code form with 422 and the challenge refusal, re-rendering the verify page and sending nowhere", async () => {
@@ -1578,7 +1538,7 @@ describe("refusal redaction", () => {
   it("echoes no domain refusal reason from any guarded refusal", async () => {
     const { env } = authEnv({ factors: SETTLED });
     const { cookie, id } = await signedIn(env, true);
-    const token = await issueTestCsrfToken(APP_KEY, ENROL_FINISH_PATH, { subject: id });
+    const token = await issueTestCsrfToken(APP_KEY, ENROLL_FINISH_PATH, { subject: id });
     let armed = false;
     const down = authEnv({ failOn: storeDown("auth_nonces", () => armed) });
     const linkToken = await emailChangeToken(down.db);
@@ -1586,7 +1546,7 @@ describe("refusal redaction", () => {
     const bodies = await Promise.all([
       app.request("/account/passkeys", { headers: CALLER }, env).then((res) => res.text()),
       app.request("/admin/users", { headers: { ...CALLER, cookie } }, env).then((res) => res.text()),
-      post(ENROL_FINISH_PATH, env, cookie, token, "{}", "application/json").then((res) => res.text()),
+      post(ENROLL_FINISH_PATH, env, cookie, token, "{}", "application/json").then((res) => res.text()),
       openLink(env, "not-a-token").then((res) => res.text()),
       submitConfirm(env, { token: "not-a-token" }).then((res) => res.text()),
       submitConfirm(down.env, { token: linkToken }).then((res) => res.text()),
@@ -1796,8 +1756,8 @@ describe("POST /auth/email-change/confirm", () => {
     expect(paragraphOf(await (await confirm(env, token)).text())).toBe(`<p class="text-muted-foreground">${FORWARDED}</p>`);
   });
 
-  // Two stores can fail under a valid token, and forge reports them differently: the nonce store as
-  // the reason `unavailable`, the user store as an `AuthStoreError`. Neither is the link's fault.
+  // Two stores can fail under a valid token, and forge reports both as the reason `unavailable`.
+  // Neither is the link's fault.
   it("answers 503 rather than a refusal when the nonce store is down", async () => {
     let armed = false;
     const { env, db } = authEnv({ failOn: storeDown("auth_nonces", () => armed) });
@@ -1938,7 +1898,7 @@ describe("the account page this app owns", () => {
     const { html, env, cookie } = await accountPage();
     const token = readAttribute(html, "value", 'name="_csrf"');
 
-    const res = await post(ENROL_FINISH_PATH, env, cookie, token, "{}", "application/json");
+    const res = await post(ENROLL_FINISH_PATH, env, cookie, token, "{}", "application/json");
     expect(res.status).toBe(403);
     expect(res.headers.get("content-type")).toBe("application/problem+json; charset=utf-8");
     expect(await res.text()).toBe('{"type":"about:blank","title":"Forbidden","status":403}');

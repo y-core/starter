@@ -1,20 +1,44 @@
-/** GENERATED — do not edit; run `forge cf gen env`. */
+// GENERATED — do not edit; run `forge cf gen env`.
 
-import { v } from "@y-core/forge/validation";
+import { createVouchedCheck, v } from "@y-core/forge/validation";
 
 /** The Worker's binding/var surface as a type — inferred from `EnvSchema`. */
 export type Env = v.InferOutput<typeof EnvSchema>;
 
 /** The Worker's binding/var surface as a runtime valibot schema. */
 export const EnvSchema = v.object({
-  LOGS_KV: v.custom<KVNamespace>((x) => typeof x === "object" && x !== null, "LOGS_KV must be a KV namespace binding"),
-  SHOWCASE_KV: v.custom<KVNamespace>((x) => typeof x === "object" && x !== null, "SHOWCASE_KV must be a KV namespace binding"),
-  BACKUPS: v.custom<R2Bucket>((x) => typeof x === "object" && x !== null, "BACKUPS must be an R2 bucket binding"),
-  SHOWCASE_BUCKET: v.custom<R2Bucket>((x) => typeof x === "object" && x !== null, "SHOWCASE_BUCKET must be an R2 bucket binding"),
-  DB: v.custom<D1Database>((x) => typeof x === "object" && x !== null, "DB must be a D1 database binding"),
-  RATE_LIMITER: v.custom<RateLimit>((x) => typeof x === "object" && x !== null, "RATE_LIMITER must be a rate-limit binding"),
-  SHOWCASE_RATE_LIMITER: v.custom<RateLimit>((x) => typeof x === "object" && x !== null, "SHOWCASE_RATE_LIMITER must be a rate-limit binding"),
-  ASSETS: v.custom<Fetcher>((x) => typeof x === "object" && x !== null, "ASSETS must be a Fetcher binding"),
+  LOGS_KV: v.pipe(
+    v.custom<KVNamespace>(() => true),
+    createVouchedCheck((x) => typeof x === "object" && x !== null, "must be a KV namespace binding"),
+  ),
+  SHOWCASE_KV: v.pipe(
+    v.custom<KVNamespace>(() => true),
+    createVouchedCheck((x) => typeof x === "object" && x !== null, "must be a KV namespace binding"),
+  ),
+  BACKUPS: v.pipe(
+    v.custom<R2Bucket>(() => true),
+    createVouchedCheck((x) => typeof x === "object" && x !== null, "must be an R2 bucket binding"),
+  ),
+  SHOWCASE_BUCKET: v.pipe(
+    v.custom<R2Bucket>(() => true),
+    createVouchedCheck((x) => typeof x === "object" && x !== null, "must be an R2 bucket binding"),
+  ),
+  DB: v.pipe(
+    v.custom<D1Database>(() => true),
+    createVouchedCheck((x) => typeof x === "object" && x !== null, "must be a D1 database binding"),
+  ),
+  RATE_LIMITER: v.pipe(
+    v.custom<RateLimit>(() => true),
+    createVouchedCheck((x) => typeof x === "object" && x !== null, "must be a rate-limit binding"),
+  ),
+  SHOWCASE_RATE_LIMITER: v.pipe(
+    v.custom<RateLimit>(() => true),
+    createVouchedCheck((x) => typeof x === "object" && x !== null, "must be a rate-limit binding"),
+  ),
+  ASSETS: v.pipe(
+    v.custom<Fetcher>(() => true),
+    createVouchedCheck((x) => typeof x === "object" && x !== null, "must be a Fetcher binding"),
+  ),
   APP_KEY_ACTIVE: v.string(),
   AUTH_KEY_ACTIVE: v.string(),
   EMAIL_FROM: v.string(),

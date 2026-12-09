@@ -2,14 +2,12 @@ import { describe, expect, it } from "bun:test";
 
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
-import { normalisedCsp } from "../headers";
+import { normalizedCsp } from "../headers";
 
-/** Cloudflare's published origin for the Turnstile script, its siteverify call and its challenge frame. */
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
-/** Each directive's sources, with the per-request nonce normalised. */
 async function directives(): Promise<Record<string, string[]>> {
-  const csp = normalisedCsp(await app.request("/", {}, createMinimumEnv())) ?? "";
+  const csp = normalizedCsp(await app.request("/", {}, createMinimumEnv())) ?? "";
   return Object.fromEntries(
     csp.split(";").map((directive) => {
       const [name = "", ...sources] = directive.trim().split(/\s+/);

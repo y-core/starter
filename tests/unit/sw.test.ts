@@ -13,7 +13,6 @@ const caches = createFakeCacheStorage({ baseUrl: ORIGIN, fetch: async (request) 
 
 const lifecycle = new Map<string, ((event: ExtendableEventLike) => void)[]>();
 
-/** Dispatches `type` to every listener the built worker added for it and awaits what they extended. */
 async function dispatchLifecycle(type: "install" | "activate"): Promise<void> {
   const waited: Promise<unknown>[] = [];
   for (const listener of lifecycle.get(type) ?? []) listener({ waitUntil: (promise) => waited.push(promise) });
@@ -21,7 +20,6 @@ async function dispatchLifecycle(type: "install" | "activate"): Promise<void> {
   await Promise.all(waited);
 }
 
-/** Imports the built worker against a scope at `ORIGIN` and runs its install handler to completion. */
 async function installBuiltWorker(): Promise<void> {
   const scope: ServiceWorkerScope = {
     caches,

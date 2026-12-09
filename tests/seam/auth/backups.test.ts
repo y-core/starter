@@ -12,8 +12,8 @@ const BACKUPS_PATH = "/admin/backups";
 const CALLER_IP = "203.0.113.1";
 const CALLER: Record<string, string> = { "CF-Connecting-IP": CALLER_IP };
 
-const COMPLETE_KEY = "d1-backups/db_local/2026-11-20T03:00:00.000Z-00000085-0000024c-00004c6d.sql";
-const INCOMPLETE_KEY = "d1-backups/db_local/2026-11-21T03:00:00.000Z-00000085-0000024c-00004c6d.sql";
+const COMPLETE_KEY = "d1-backups/db_local/2026-11-20T03:00:00.000Z-00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683.sql";
+const INCOMPLETE_KEY = "d1-backups/db_local/2026-11-21T03:00:00.000Z-00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683.sql";
 
 interface BackupsEnvState {
   admin?: boolean;

@@ -36,11 +36,9 @@ const answer = async (res: Response) => ({ status: res.status, body: await res.t
 
 const TOO_LARGE = "The submitted form is too large. Please reduce its size and try again.";
 
-/** Forge's danger banner, marked with the lead `announced` that its client runtime speaks. */
 const dangerBox = (announced: string, inner: string) =>
-  `<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="${announced}">${inner}</div>`;
+  `<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-destructive)] [--tone-fg:var(--color-destructive-foreground)] [--tone-text:var(--color-destructive-text)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft-border:var(--color-status-danger-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-announce-failure="${announced}">${inner}</div>`;
 
-/** The whole refusal body forge's pipeline renders for a declined submission: one `<li>` naming the failing field and nothing else. */
 const refusal = (field: string) =>
   dangerBox(
     "Please correct the following fields.",
@@ -71,9 +69,9 @@ describe("the markdown page", () => {
     );
   });
 
-  it("resolves the sample's wiki link to the theme customiser route", async () => {
+  it("resolves the sample's wiki link to the theme customizer route", async () => {
     expect(findElement(await pagePreview(), "a", 'href="/showcase/ui/theme"')).toBe(
-      '<a href="/showcase/ui/theme" class="wiki-link">Theme customiser</a>',
+      '<a href="/showcase/ui/theme" class="wiki-link">Theme customizer</a>',
     );
   });
 
@@ -81,7 +79,7 @@ describe("the markdown page", () => {
     const paragraph = (await pagePreview()).match(/<p>Wiki links[\s\S]*?<\/p>/)?.[0];
 
     expect(paragraph).toBe(
-      '<p>Wiki links resolve against the showcase: <a href="/showcase/ui/theme" class="wiki-link">Theme customiser</a>, <a href="/showcase/ui" class="wiki-link">the component catalog</a> and Nowhere.</p>',
+      '<p>Wiki links resolve against the showcase: <a href="/showcase/ui/theme" class="wiki-link">Theme customizer</a>, <a href="/showcase/ui" class="wiki-link">the component catalog</a> and Nowhere.</p>',
     );
   });
 
@@ -106,7 +104,7 @@ describe("the markdown preview action", () => {
   });
 
   it("answers a urlencoded wiki link resolved against this app's showcase routes", async () => {
-    const res = await post(new URLSearchParams({ source: "[[Theme customiser|the theme]]" }).toString(), URLENCODED);
+    const res = await post(new URLSearchParams({ source: "[[Theme customizer|the theme]]" }).toString(), URLENCODED);
 
     expect(await answer(res)).toEqual({ status: 200, body: '<p><a href="/showcase/ui/theme" class="wiki-link">the theme</a></p>' });
   });
@@ -138,7 +136,7 @@ describe("the markdown preview action", () => {
     });
   });
 
-  it("answers an svg fence as sanitised inline svg", async () => {
+  it("answers an svg fence as sanitized inline svg", async () => {
     const source = '```svg\n<svg viewBox="0 0 10 10" onload="alert(1)"><script>alert(1)</script><circle cx="5" cy="5" r="4"/></svg>\n```';
     const res = await post(new URLSearchParams({ source }).toString(), URLENCODED);
 

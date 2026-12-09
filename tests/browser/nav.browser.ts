@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-/** The chrome a visitor drives with the keyboard and the pointer: the drawer, and the theme switch. */
-
 const NARROW = { width: 390, height: 844 };
 
 test("opens the nav drawer from the toggle and closes it on Escape", async ({ page }) => {

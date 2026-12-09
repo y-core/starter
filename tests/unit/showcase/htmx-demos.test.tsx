@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { readAttribute, readAttributes, findElement, readInnerMarkup, render, findTag } from "@y-core/forge/testing";
+import { readAttribute, readAttributes, findElement, findElements, readInnerMarkup, render, findTag } from "@y-core/forge/testing";
 
 import { FEED_PAGE_SIZE, FEED_PAGES, showcaseFeedPage } from "../../../src/showcase/model/fragments";
 import {
@@ -53,9 +53,9 @@ describe("FeedFragment", () => {
 
   it("ends the last page with an end-of-list row and no sentinel", async () => {
     const out = await render(<FeedFragment data={showcaseFeedPage(FEED_PAGES)} />);
-    expect([findTag(out, SENTINEL), out.endsWith('<li class="py-2 text-center text-sm text-muted-foreground">End of list</li>')]).toEqual([
+    expect([findTag(out, SENTINEL), findElements(out, "li").at(-1)]).toEqual([
       "",
-      true,
+      '<li class="py-2 text-center text-sm text-muted-foreground">End of list</li>',
     ]);
   });
 

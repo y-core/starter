@@ -1,5 +1,3 @@
-/** The features a copy of this repository may leave out: each one's directories, and the files holding its marked lines. */
-
 import { defineFeatures } from "@y-core/forge/tooling/curate";
 
 export default defineFeatures({
@@ -13,11 +11,9 @@ export default defineFeatures({
         "src/client/main.ts",
         "config/assets.config.ts",
         "config/db.config.ts",
-        "config/db/schema.sql",
         "config/site.config.ts",
         "config/steps.config.ts",
         "wrangler.jsonc",
-        ".oxlintrc.json",
         "src/app/secrets.ts",
         "src/app/secrets.fixtures.ts",
         "tests/env.ts",

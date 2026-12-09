@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { readAttribute, readAttributes, findElements, render, findTag, findTags } from "@y-core/forge/testing";
+import { readAttribute, readAttributes, readAttributeValues, findElements, render, findTag, findTags } from "@y-core/forge/testing";
 import { deriveFieldId } from "@y-core/forge/ui/core";
 
 import type { ControlsDemoState } from "../../../src/showcase/model/types";
@@ -89,12 +89,13 @@ describe("ControlsDemos", () => {
     ]);
   });
 
-  it("binds each controls variant to its field by the pattern the coverage gate reads", () => {
+  it("binds each controls variant's slotted control to its field", () => {
     const unbound = DEMO_COVERAGE.filter((demo) => demo.barrel === "controls").flatMap((demo) =>
       demo.axes.flatMap(({ marker }) => {
         if (marker.kind !== "pattern") return [];
-        const found = new RegExp(`${marker.source}${BOUND_FIELD[demo.section]}"`).test(body(demo.section));
-        return found ? [] : [`${demo.section}: ${marker.source}`];
+        const slot = marker.source.split('"')[1] ?? "";
+        const fields = readAttributeValues(body(demo.section), "data-field", `data-slot="${slot}"`);
+        return fields.includes(BOUND_FIELD[demo.section] ?? "") ? [] : [`${demo.section}: ${slot}`];
       }),
     );
 
@@ -158,8 +159,8 @@ describe("ControlsDemos", () => {
   it("names the switch from the label wrapping it, with no separate one", () => {
     const switchBody = body("controls-switch");
     expect(findElements(switchBody, "label").map((label) => findTag(label))).toEqual([
-      '<label data-slot="switch" data-orientation="horizontal" data-label-position="after" data-size="md" class="group/switch state-busy inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid">',
-      '<label data-slot="switch" data-orientation="horizontal" data-label-position="before" data-size="md" class="group/switch state-busy inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid flex-row-reverse">',
+      '<label data-slot="switch" data-label-position="after" data-size="md" class="group/switch state-busy state-disabled inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid">',
+      '<label data-slot="switch" data-label-position="before" data-size="md" class="group/switch state-busy state-disabled inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid flex-row-reverse">',
     ]);
     expect(switchBody.indexOf('data-field="enabled"')).toBeGreaterThan(switchBody.indexOf("<label"));
     expect(switchBody.indexOf('data-field="enabled"')).toBeLessThan(switchBody.indexOf("</label>"));

@@ -6,7 +6,7 @@ import type { AppEnv } from "../../src/app/types";
 import { WIDGET_ORIGINS } from "../env";
 import { app } from "./app";
 import { createMinimumEnv } from "./bindings";
-import { normalisedCsp } from "./headers";
+import { normalizedCsp } from "./headers";
 
 const WORKER_SCRIPT = 'self.addEventListener("install", () => {});';
 
@@ -42,19 +42,19 @@ describe("GET /sw.js", () => {
 
   it("carries a CSP whose connect-src admits the worker's own origin", async () => {
     const res = await app.request("/sw.js", {}, envWith(workerAssets()));
-    expect(cspDirectives(normalisedCsp(res)).get("connect-src")).toEqual(["'self'", ...WIDGET_ORIGINS]);
+    expect(cspDirectives(normalizedCsp(res)).get("connect-src")).toEqual(["'self'", ...WIDGET_ORIGINS]);
   });
 });
 
 describe("GET / CSP for the worker registration", () => {
   it("admits same-origin scripts, the source a worker falls back to", async () => {
     const res = await app.request("/", {}, createMinimumEnv());
-    expect(cspDirectives(normalisedCsp(res)).get("script-src")).toEqual(["'self'", "'nonce-N'", ...WIDGET_ORIGINS]);
+    expect(cspDirectives(normalizedCsp(res)).get("script-src")).toEqual(["'self'", "'nonce-N'", ...WIDGET_ORIGINS]);
   });
 
   it("declares neither worker-src nor child-src, so script-src is what governs the worker", async () => {
     const res = await app.request("/", {}, createMinimumEnv());
-    const directives = cspDirectives(normalisedCsp(res));
+    const directives = cspDirectives(normalizedCsp(res));
     expect(directives.has("script-src")).toBe(true);
     expect(directives.has("worker-src")).toBe(false);
     expect(directives.has("child-src")).toBe(false);

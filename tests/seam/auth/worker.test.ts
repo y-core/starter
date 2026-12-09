@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:
 
 import { createChallengeStore, createFactorStore, createTotpAppFactor, importAuthKeyRing } from "@y-core/forge/auth";
 import { createD1Client } from "@y-core/forge/storage/db";
-import { captureLogs, createMockExecutionContext } from "@y-core/forge/testing";
+import { captureLogs, createFakeExecutionContext } from "@y-core/forge/testing";
 import { openBunD1 } from "@y-core/forge/testing/d1/bun";
 import type { TestD1 } from "@y-core/forge/testing/d1/bun";
 
@@ -45,7 +45,7 @@ describe("the auth slice on the worker module", () => {
     await createScheduled(quietChannels)(
       {} as ScheduledController,
       { ...MINIMUM_ENV, DB: db.binding } as unknown as AppEnv,
-      createMockExecutionContext(),
+      createFakeExecutionContext(),
     );
 
     expect((await db.rows<{ key: string }>("SELECT key FROM auth_challenges")).map((row) => row.key)).toEqual(["live"]);
@@ -62,7 +62,7 @@ describe("the auth slice on the worker module", () => {
     await createScheduled(quietChannels)(
       {} as ScheduledController,
       { ...MINIMUM_ENV, DB: db.binding } as unknown as AppEnv,
-      createMockExecutionContext(),
+      createFakeExecutionContext(),
     );
 
     expect((await db.rows("SELECT key FROM auth_challenges")).length).toBe(1);
@@ -70,13 +70,12 @@ describe("the auth slice on the worker module", () => {
     await db.dispose();
   });
 
-  /** The `auth.purge.incomplete` records one scheduled run over `db` logs. */
   async function purgeWarnings(db: TestD1) {
     const capture = captureLogs();
     await createScheduled(() => [capture.channel])(
       {} as ScheduledController,
       { ...MINIMUM_ENV, DB: db.binding } as unknown as AppEnv,
-      createMockExecutionContext(),
+      createFakeExecutionContext(),
     );
     return capture.records.filter((record) => record.message === "auth.purge.incomplete");
   }
@@ -123,16 +122,13 @@ describe("the authenticator-app secret purge on a scheduled run", () => {
   });
 
   interface SecretState {
-    /** The slot the secret was sealed under: `A`, retired by the flip, or `B`, the one it made active. */
     readonly sealedUnder: "retired" | "active";
     readonly idleDays: number;
-    /** Days since the owner last answered with the app, for a secret enrolled long before that. */
     readonly verifiedDaysAgo?: number;
     readonly passkey?: boolean;
     readonly recoveryCode?: "unused" | "used";
   }
 
-  /** A database holding one account with a confirmed authenticator app in `state`, sealed by forge's own enrolment. */
   async function ownerDatabase(state: SecretState) {
     const db = await openBunD1();
     const enrolledAt = NOW - state.idleDays * DAY_MS;
@@ -148,8 +144,9 @@ describe("the authenticator-app secret purge on a scheduled run", () => {
       issuer: "Forge Studio",
       account: () => "ada@example.com",
     });
-    const begun = await totp.beginEnrolment(OWNER_ID, enrolledAt);
-    if (!begun.ok) throw new Error(`fixture: the enrolment was refused (${begun.error})`);
+    // Forge binds a pending secret to the session that began it; no session row is read for it here.
+    const begun = await totp.beginEnrollment(OWNER_ID, enrolledAt, { binding: null, sessionTokenHash: new Uint8Array(32) });
+    if (!begun.ok) throw new Error(`fixture: the enrollment was refused (${begun.error})`);
     const verifiedAt = state.verifiedDaysAgo === undefined ? "NULL" : String(NOW - state.verifiedDaysAgo * DAY_MS);
     await db.binding.exec(`UPDATE auth_factors SET confirmed_at = ${enrolledAt}, last_verified_at = ${verifiedAt} WHERE kind = 'totp-app'`);
     if (state.passkey === true) {
@@ -167,15 +164,13 @@ describe("the authenticator-app secret purge on a scheduled run", () => {
     return db;
   }
 
-  /** The env of a deployment whose `AUTH_KEY` selector flipped to `B`, the retired `A` slot kept to open what it sealed. */
   function rotatedEnv(binding: TestD1["binding"]): AppEnv {
     return { ...MINIMUM_ENV, AUTH_KEY_ACTIVE: "B", DB: binding } as unknown as AppEnv;
   }
 
-  /** Runs the scheduled handler over `db`, answering the factor kinds left and every `auth.totp-purge` record it logged. */
   async function scheduledRun(db: TestD1) {
     const capture = captureLogs();
-    await createScheduled(() => [capture.channel])({} as ScheduledController, rotatedEnv(db.binding), createMockExecutionContext());
+    await createScheduled(() => [capture.channel])({} as ScheduledController, rotatedEnv(db.binding), createFakeExecutionContext());
     const kinds = (await db.rows<{ kind: string }>("SELECT kind FROM auth_factors ORDER BY kind")).map((row) => row.kind);
     await db.dispose();
     const records = capture.records.filter((record) => record.message === "auth.totp-purge");
@@ -244,7 +239,7 @@ describe("the authenticator-app secret purge on a scheduled run", () => {
     const db = await ownerDatabase({ sealedUnder: "retired", idleDays: 91, passkey: true });
     const refusing = { ...db.binding, batch: async () => Promise.reject(new Error("D1_ERROR: Network connection lost.")) };
 
-    const run = createScheduled(quietChannels)({} as ScheduledController, rotatedEnv(refusing), createMockExecutionContext());
+    const run = createScheduled(quietChannels)({} as ScheduledController, rotatedEnv(refusing), createFakeExecutionContext());
 
     await expect(run).rejects.toMatchObject({ code: "unavailable", operation: "factors.purgeStaleTotpSecrets" });
     await db.dispose();

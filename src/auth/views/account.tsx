@@ -6,7 +6,6 @@ import { AuthFactorsTrigger, AuthSignout, SecurityEventListView } from "@y-core/
 import type { FC } from "@y-core/forge/render/jsx";
 import { Badge, Button, Card, Separator } from "@y-core/forge/ui/core";
 
-/** What the signed-in landing page renders. */
 interface AccountViewProps {
   readonly email: string;
   readonly emailVerifiedAt: number | null;
@@ -22,7 +21,6 @@ interface AccountViewProps {
   readonly events: readonly AuthSecurityEvent[];
 }
 
-/** One stored millisecond as a UTC date, machine-readable in the attribute and readable in the text. */
 const AccountDate: FC<{ at: number }> = ({ at }) => {
   const moment = new Date(at).toISOString();
   return (

@@ -24,6 +24,7 @@ import { accountRouteMap, adminPageRouteMap, adminRouteMap, AUTH_APPROVAL_PATH, 
 export const authGuardedRoutes: AuthGuardedRoutes = {
   groups: { auth: authRouteMap, account: accountRouteMap, admin: { ...adminRouteMap, ...adminPageRouteMap } },
   paths: authWebPaths,
+  web: createAuthWebOptions(authWebPaths, authPageRouteMap.account.href()),
   approval: AUTH_APPROVAL_PATH,
   welcome: authPageRouteMap.welcome.href(),
   account: authPageRouteMap.account.href(),
@@ -32,7 +33,7 @@ export const authGuardedRoutes: AuthGuardedRoutes = {
 
 /** Mounts the auth slice's own pages, forge's auth, account and admin groups and the approval prompt. */
 export function registerAuth(app: Forge<AppEnv>, approval: Approval<AppEnv>): void {
-  const authWebOptions = createAuthWebOptions(authWebPaths, authGuardedRoutes.account);
+  const authWebOptions = authGuardedRoutes.web;
   app.map(
     authPageRouteMap,
     createController(authPageRouteMap, {

@@ -15,7 +15,6 @@ async function getHomeHtml(): Promise<string> {
   return (await app.request("/", {}, MINIMUM_ENV)).text();
 }
 
-/** The anchor pointing at `href`, as its slot, its role and the text it shows. */
 function linkAt(html: string, href: string): { slot: string; role: string; label: string } | null {
   const element = findElement(html, "a", `href="${href}"`);
   if (element === "") return null;
@@ -25,7 +24,6 @@ function linkAt(html: string, href: string): { slot: string; role: string; label
 const USER_ID = "01890a5d-ac96-774b-bcce-b302099a8057";
 const USER_EMAIL = "ada@example.com";
 
-/** The bar without the collapsed disclosure twins, innermost first, so each entry is read once in its desktop order. */
 function withoutDisclosures(nav: string): string {
   const innermost = /<details[^>]*data-slot="navbar-disclosure"[^>]*>(?:(?!<details)[\s\S])*?<\/details>/g;
   let rest = nav;
@@ -38,7 +36,6 @@ function navEnv(admin = false): AppEnv {
   return { ...createMinimumEnv(), DB: db } as unknown as AppEnv;
 }
 
-/** The home page as this visitor is served it, which is where the shared navbar renders. */
 async function homeFor(cookie?: string, admin = false): Promise<string> {
   const env = navEnv(admin);
   const session =
@@ -49,26 +46,21 @@ async function homeFor(cookie?: string, admin = false): Promise<string> {
   return res.text();
 }
 
-// `hidden` and not absence: forge stamps the attribute server-side for a flash-free first paint and
-// re-applies it from the same tokens on the client, so the item is in the markup either way.
-/** Whether the nav item pointing at `href` is hidden from this render's viewer. */
 function itemHidden(html: string, href: string): boolean {
+  // Forge stamps `hidden` server-side and re-applies it on the client, so a hidden item is still in the markup.
   const tag = findTag(html, `href="${href}"`);
   if (tag === "") throw new Error(`nav item for ${href} is not in the rendered page at all`);
   return "hidden" in readAttributes(tag);
 }
 
-/** The sign-out form's open tag, which an anonymous render must not carry at all. */
 function signoutForm(html: string): string {
   return findTag(html, 'action="/auth/signout"');
 }
 
-/** The sign-out form's hidden token field. */
 function csrfField(html: string): string {
   return findTag(html, 'name="_csrf"');
 }
 
-/** The signed part of a forge CSRF token, `kid|path|subject|issued-at ms|nonce`, as text. */
 function csrfPayload(token: string): string {
   return atob((token.split(".")[0] ?? "").replaceAll("-", "+").replaceAll("_", "/"));
 }

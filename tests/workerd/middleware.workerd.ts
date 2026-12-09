@@ -1,4 +1,3 @@
-/** Forge's form pipeline inside workerd, on a fixture route every copy of this repository keeps. */
 import { expect, test } from "@playwright/test";
 import { CSRF_FIELD_DEFAULT, CSRF_HEADER_DEFAULT, FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/testing/form";
 import { serveWorker } from "@y-core/forge/testing/harness";
@@ -17,7 +16,6 @@ test.afterAll(async () => {
   await served?.harness.close();
 });
 
-/** A token for the fixture path as the policy mints it for a page, and the session cookie it is bound to, where the app keeps one. */
 async function token(): Promise<{ token: string; cookie: Record<string, string> }> {
   const res = await fetch(`${served.origin}${PIPELINE_PATH}`);
   const session = res.headers
@@ -27,7 +25,6 @@ async function token(): Promise<{ token: string; cookie: Record<string, string> 
   return { token: await res.text(), cookie: session === undefined ? {} : { cookie: session } };
 }
 
-/** A token in the header the policy reads, beside the session cookie it is bound to. */
 async function headerToken(): Promise<Record<string, string>> {
   const minted = await token();
   return { [CSRF_HEADER_DEFAULT]: minted.token, ...minted.cookie };

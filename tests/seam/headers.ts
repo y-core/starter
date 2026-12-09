@@ -1,7 +1,7 @@
 import { WIDGET_ORIGINS } from "../env";
 
 /** The CSP header with its per-request nonce replaced by `'nonce-N'`, so the rest compares exactly. */
-export function normalisedCsp(res: Response): string | null {
+export function normalizedCsp(res: Response): string | null {
   return res.headers.get("content-security-policy")?.replace(/'nonce-[^']+'/g, "'nonce-N'") ?? null;
 }
 
@@ -11,7 +11,7 @@ export function cspNonce(res: Response): string | null {
   return nonces.length === 1 ? (nonces[0]?.[1] ?? null) : null;
 }
 
-/** The production policy every response carries, nonce normalised: forge's defaults, with script, connect and frame sources widened to the kept widgets. */
+/** The production policy every response carries, nonce normalized: forge's defaults, with script, connect and frame sources widened to the kept widgets. */
 export const PRODUCTION_CSP = [
   "default-src 'self'",
   ["script-src 'self' 'nonce-N'", ...WIDGET_ORIGINS].join(" "),

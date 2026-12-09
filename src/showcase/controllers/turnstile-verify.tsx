@@ -16,7 +16,6 @@ import { TurnstileVerdictFragment } from "../views/turnstile-demo";
 
 // The token is declared as well as dropped: a configured pipeline strips it before validation, and
 // an unconfigured one hands it to this schema, where a strict object would refuse the whole post.
-/** The playground form's fields, as a configured and an unconfigured action present them. */
 const TURNSTILE_VERIFY_SCHEMA = v.strictObject({ email: v.optional(v.string()), [TURNSTILE_FIELD_DEFAULT]: v.optional(v.string()) });
 
 async function renderTurnstileVerdict(verdict: TurnstileVerdict): Promise<Response> {

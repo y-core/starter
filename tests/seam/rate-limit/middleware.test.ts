@@ -12,7 +12,6 @@ import { createMinimumEnv } from "../bindings";
 
 const probeRouteMap = route({ probe: get("/fixture/rate-limit") });
 
-/** A fresh app carrying one fixture route behind the shared policy, so the limiter is judged apart from any slice that uses it. */
 function createProbeApp() {
   const probed = createWorker(securityHeaders, quietChannels);
   probed.map(

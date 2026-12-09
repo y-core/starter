@@ -64,7 +64,7 @@ export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
     <CatalogPanel
       id='markdown-preview'
       title='Live preview'
-      description='The server renders each edit through an allowlist, with callouts, wiki links to showcase pages and sanitised SVG fences. Enter continues a list, and Mod-B, Mod-I, Mod-E and Mod-K wrap the selection.'>
+      description='The server renders each edit through an allowlist, with callouts, wiki links to showcase pages and sanitized SVG fences. Enter continues a list, and Mod-B, Mod-I, Mod-E and Mod-K wrap the selection.'>
       <Resumable name={SHOW_SCOPES.markdown} class={SPLIT_CLASS}>
         <FormField class={`${PANE_CLASS} gap-0`}>
           <FormField.Label name='source' class={PANE_HEAD_CLASS}>

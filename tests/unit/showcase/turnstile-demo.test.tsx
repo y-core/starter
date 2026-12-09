@@ -31,7 +31,6 @@ const bodyOf = async (id: string, turnstile?: TurnstileDemoOptions) => sectionBo
 
 const widgetIn = (html: string) => findTag(findElement(html, "div", 'data-ref="turnstile"'));
 
-/** A verdict alert's tone, title and description — each string pinned to the slot carrying it. */
 const alertParts = (html: string) => [
   readAttribute(html, "data-tone", 'data-slot="alert"'),
   readInnerMarkup(findElement(html, "div", 'data-slot="alert-title"')),

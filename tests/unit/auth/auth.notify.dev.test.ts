@@ -12,6 +12,12 @@ const EMAIL_CHANGE: AuthMessage = {
   url: "https://example.com/auth/email/confirm?token=SECRET-TOKEN",
   expiresAt: 1_800_000_000_000,
 };
+const OTP_UNLOCK: AuthMessage = {
+  kind: "otp-unlock",
+  to: "ada@example.com",
+  url: "https://example.com/auth/unlock?token=UNLOCK-TOKEN",
+  expiresAt: 1_800_000_000_000,
+};
 
 const SECURITY_EVENT: AuthMessage = {
   kind: "security-event",
@@ -37,6 +43,13 @@ describe("createRevealingConsoleNotifier — the development entry's notifier", 
     const line = await written(EMAIL_CHANGE);
 
     expect(line).toContain("SECRET-TOKEN");
+  });
+
+  it("prints the emailed-code unlock URL and its address", async () => {
+    const line = await written(OTP_UNLOCK);
+
+    expect(line).toContain("UNLOCK-TOKEN");
+    expect(line).toContain("ada@example.com");
   });
 
   it("prints a security notice's type and its address", async () => {

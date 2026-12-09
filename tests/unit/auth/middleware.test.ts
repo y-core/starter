@@ -21,7 +21,6 @@ const ENV = { SITE_ORIGIN, ...CONFIG_ENV } as unknown as AppEnv;
 
 const ADMIN_PAGE = "the administrators-only page";
 
-/** Stands in for the slice's forbidden page, so a case can tell it from any other 403. */
 const renderAdminPage = () => new Response(ADMIN_PAGE, { status: 403 });
 
 function contribution() {
@@ -30,9 +29,6 @@ function contribution() {
   );
 }
 
-// Here rather than in the seam suite: the app's session guard runs first and mints a session for
-// every visitor, so no request through the app is refused for carrying none.
-/** What the auth contribution's group guarding `path` answers `refusal` with on a `method` request, `undefined` where it declines. */
 async function hookOn(path: string, refusal: Refusal, method = "POST"): Promise<Response | undefined> {
   const onRefuse = contribution().guards?.find((group) => group.paths.includes(path))?.onRefuse;
   if (!onRefuse) throw new Error(`no auth group refuses on ${path}`);
@@ -40,7 +36,6 @@ async function hookOn(path: string, refusal: Refusal, method = "POST"): Promise<
   return (await onRefuse(c as never, refusal)) ?? undefined;
 }
 
-/** What the group guarding `path` answers `refusal` with, failing where it declines. */
 async function refusedOn(path: string, refusal: Refusal, method = "POST"): Promise<Response> {
   const res = await hookOn(path, refusal, method);
   if (!res) throw new Error(`the auth group on ${path} declined ${refusal.guard}`);
@@ -93,7 +88,7 @@ describe("the auth contribution's refusal hook on its HTML groups", () => {
 });
 
 describe("the auth contribution's refusal hook on its JSON ceremony groups", () => {
-  for (const path of ["/auth/verify/passkey/begin", "/auth/enrol/passkey/register/begin", "/account/passkeys/register/begin"]) {
+  for (const path of ["/auth/verify/passkey/begin", "/auth/enroll/passkey/register/begin", "/account/passkeys/register/begin"]) {
     it(`answers a spent budget on ${path} as problem+json naming only the status`, async () => {
       const res = await refusedOn(path, { guard: "rate-limit", status: 429 });
 
@@ -129,7 +124,6 @@ describe("authGuardGroups' rate limits", () => {
     expect(emittedGroups().filter((group) => group.rateLimit === undefined)).toEqual([]);
   });
 
-  /** Every route map under `maps` holding a route of its own, by dotted path, with the patterns of those routes. */
   function routedMaps(maps: AuthRouteMaps): Map<string, string[]> {
     const found = new Map<string, string[]>();
     const walk = (map: object, path: string[]) => {
@@ -142,7 +136,6 @@ describe("authGuardGroups' rate limits", () => {
     return found;
   }
 
-  /** The dotted names of the routed groups among `names` whose emitted stack carries no rate limit, or is not emitted at all. */
   function unlimited(names: readonly string[]): string[] {
     const groups = emittedGroups();
     const routed = routedMaps(authGuardedRoutes.groups);
@@ -153,7 +146,6 @@ describe("authGuardGroups' rate limits", () => {
     });
   }
 
-  /** The emitted group guarding exactly the routes of the route map at dotted `name`. */
   function emittedGroup(name: string) {
     const paths = routedMaps(authGuardedRoutes.groups).get(name) ?? [];
     return emittedGroups().find((candidate) => candidate.paths.length === paths.length && paths.every((path) => candidate.paths.includes(path)));

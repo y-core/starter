@@ -1,5 +1,3 @@
-/** The committed test value of every secret `./secrets` declares — imported by tests and forge's tooling only, never by Worker code. */
-
 import type { SecretFixtures } from "@y-core/forge/config";
 
 import type secrets from "./secrets";

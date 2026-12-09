@@ -29,7 +29,6 @@ interface StoredNote {
 const nextId = createUuidv7({ now: () => 1_795_348_800_000 });
 const stored = (topic: string, body: string): StoredNote => ({ id: nextId(), topic, body, created_at: 1_795_348_800_000 });
 
-/** A `DB` holding `seed` in memory that answers the board's two reads and files an insert unless its topic already holds the body. */
 function notesDb(seed: StoredNote[] = [], failOn: (sql: string) => Error | null = () => null) {
   const rows = [...seed];
   const db = createFakeD1(
@@ -79,7 +78,6 @@ const boardOf = (html: string) => {
 };
 const emptyNoticeOf = (board: string) => readInnerMarkup(findElement(board, "p"));
 
-/** What an element holds beyond the children named, as an `extra` key a `toEqual` then reports — `{}` when it holds only them. */
 const extraOf = (element: string, ...children: string[]) => {
   const extra = readInnerMarkup(element).replace(children.join(""), "");
   return extra === "" ? {} : { extra };

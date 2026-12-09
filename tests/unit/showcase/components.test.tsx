@@ -30,13 +30,11 @@ const page = (which: ShowcasePage = "index") => render(<ShowcaseContent data={{ 
 
 const pageOf = (id: string): ShowcasePage => SECTIONS.find((section) => section.id === id)?.page ?? "index";
 
-/** One section's markup, rendered from whichever page the catalog declares it on. */
 const bodyOf = async (id: string) => sectionBodies(await page(pageOf(id))).get(id) ?? "";
 
 // Read off the manifest rather than spelled out, because the sprite path carries a content hash.
 const SPRITE = assets.path("svg/sprite.svg");
 
-/** Each rail's collapse toggle draws the panel pair ahead of its links. */
 const RAIL_TOGGLE_REFS = [`${SPRITE}#icon-panel-open`, `${SPRITE}#icon-panel-close`];
 
 const badgeChips = (html: string) =>
@@ -45,10 +43,8 @@ const badgeChips = (html: string) =>
 const axesOf = (html: string, slot: string) =>
   findTags(html, `data-slot="${slot}"`).map((tag) => [readAttribute(tag, "data-side"), readAttribute(tag, "data-align")]);
 
-/** The leading rail's markup: everything the page renders before its heading. */
 const pagesRail = (html: string) => html.slice(0, html.indexOf("<h1"));
 
-/** The trailing rail's markup, rendered after the page's content under its own scope name. */
 const tocRail = (html: string) => html.slice(html.indexOf('data-scope="show-toc"'));
 
 const PAGE_LABELS: Record<ShowcasePage, string> = {
@@ -317,7 +313,7 @@ describe("ShowcaseContent", () => {
     ]);
   });
 
-  it("demonstrates each tooltip side, centring the alignment unless it is the axis varied", async () => {
+  it("demonstrates each tooltip side, centering the alignment unless it is the axis varied", async () => {
     const body = await bodyOf("tooltip");
     expect(axesOf(body, "tooltip-content")).toEqual([
       ["top", "center"],
@@ -356,7 +352,7 @@ describe("ShowcaseContent", () => {
     expect(containers.map((tag) => readAttributes(tag)["data-scope"])).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
   });
 
-  it("serialises the cycling toast's duration into data-island-state as Flash ships it, leaving the dismiss-only toast an empty state", async () => {
+  it("serializes the cycling toast's duration into data-island-state as Flash ships it, leaving the dismiss-only toast an empty state", async () => {
     const body = await bodyOf("toast");
     const flash = await render(<Flash messages={[{ type: "success", text: "Saved" }]} />);
     const islandStates = (html: string) => [...html.matchAll(/data-island-state="[^"]*"/g)].map((match) => match[0]);
@@ -414,7 +410,7 @@ describe("ShowcaseContent", () => {
     ]);
   });
 
-  it("groups the select options under both labelled optgroups", async () => {
+  it("groups the select options under both labeled optgroups", async () => {
     const body = await bodyOf("select");
     expect([...body.matchAll(/<optgroup[^>]*>/g)].map((match) => match[0])).toEqual([
       '<optgroup data-slot="select-optgroup" label="Metric">',
@@ -526,17 +522,16 @@ describe("ShowcaseContent", () => {
   it("shows four horizontal progress bars and two vertical ones, each sized on its own axis", async () => {
     const body = await bodyOf("progress");
     const bars = findTags(body, 'data-slot="progress"');
-    expect(bars.map((tag) => readAttribute(tag, "data-orientation"))).toEqual([
-      "horizontal",
-      "horizontal",
-      "horizontal",
-      "horizontal",
-      "vertical",
-      "vertical",
-    ]);
-    expect(bars.filter((tag) => readAttribute(tag, "data-orientation") === "vertical").map((tag) => readAttribute(tag, "class"))).toEqual([
-      "h-full w-2 [direction:rtl] [writing-mode:vertical-lr] appearance-none rounded-selector bg-border",
-      "h-full w-2 [direction:rtl] [writing-mode:vertical-lr] appearance-none rounded-selector bg-border",
+    const horizontal = "h-2 w-full appearance-none rounded-selector bg-border";
+    const vertical = "h-full w-2 [direction:rtl] [writing-mode:vertical-lr] appearance-none rounded-selector bg-border";
+    expect(bars.map((tag) => readAttribute(tag, "class"))).toEqual([horizontal, horizontal, horizontal, horizontal, vertical, vertical]);
+    expect(bars.map((tag) => readAttribute(tag, "aria-label"))).toEqual([
+      "Horizontal, 0%",
+      "Horizontal, 33%",
+      "Horizontal, 66%",
+      "Horizontal, 100%",
+      "Vertical, 25%",
+      "Vertical, 75%",
     ]);
   });
 
@@ -549,10 +544,10 @@ describe("ShowcaseContent", () => {
 
   it("lays the horizontal scroll area's content out as one non-wrapping row", async () => {
     const body = await bodyOf("scroll-area");
-    const roots = findTags(body, 'data-slot="scroll-area"');
-    expect(roots.map((tag) => readAttribute(tag, "data-orientation"))).toEqual(["vertical", "horizontal"]);
+    const viewports = findTags(body, 'data-slot="scroll-area-viewport"');
+    expect(viewports.map((tag) => readAttribute(tag, "aria-label"))).toEqual(["Vertical sample rows", "Horizontal sample rows"]);
 
-    const horizontal = findElement(body, "div", 'data-orientation="horizontal"');
+    const horizontal = findElement(body, "section", 'aria-label="Horizontal sample rows"');
     expect([...horizontal.matchAll(/<div class="([^"]*)">/g)].map((match) => match[1])).toEqual(["flex w-max gap-2"]);
   });
 

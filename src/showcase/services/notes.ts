@@ -38,7 +38,7 @@ export async function addNote(
 ): Promise<Result<ShowcaseNote, "duplicate" | D1Failure>> {
   const filed: ShowcaseNote = { id: (deps.newId ?? generateUuidv7)(), topic: note.topic, body: note.body, createdAt: (deps.now ?? Date.now)() };
   const written = await db.batch([
-    // row-removal-authorised-by: the NOTES_KEPT retention cap on this public demo table, pruning a topic's oldest notes
+    // row-removal-authorized-by: the NOTES_KEPT retention cap on this public demo table, pruning a topic's oldest notes
     sql`DELETE FROM showcase_notes WHERE topic = ${filed.topic} AND id NOT IN (SELECT id FROM showcase_notes WHERE topic = ${filed.topic} ORDER BY id DESC LIMIT ${NOTES_KEPT - 1})`,
     sql`INSERT INTO showcase_notes (id, topic, body, created_at) SELECT ${filed.id}, ${filed.topic}, ${filed.body}, ${filed.createdAt} WHERE NOT EXISTS (SELECT 1 FROM showcase_notes WHERE topic = ${filed.topic} AND body = ${filed.body})`,
     requireRowsWritten(),

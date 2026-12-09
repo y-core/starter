@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-/** The theme customiser on its own route, resumed by the scopes `src/client/main.ts` bundles. */
+import { COPY_CONFIRM_MS, PRESET_FIELDS } from "../../../src/showcase/model/customize-contract";
 
 const ORIGIN = "https://127.0.0.1:8788";
 
@@ -9,21 +9,15 @@ const THEME_PATH = "/showcase/ui/theme";
 
 const SHARE_PATH = "/showcase/ui/theme?";
 
-const COPY_CONFIRM_MS = 2000;
-
-const PRESET_FIELDS = ["grayHue", "grayChroma"];
-
-/** Lets the customiser's rAF-coalesced scheme text and share URL land before the next read. */
 function settle(page: Page): Promise<void> {
   return page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 }
 
-async function openCustomiser(page: Page, search = ""): Promise<void> {
+async function openCustomizer(page: Page, search = ""): Promise<void> {
   await page.goto(`${THEME_PATH}${search}`);
   await settle(page);
 }
 
-/** What the Worker itself renders at `selector` for the same URL — its text, or one attribute's value. */
 async function ssr(page: Page, search: string, selector: string, attribute?: string): Promise<string> {
   const html = await (await page.request.get(`${THEME_PATH}${search}`)).text();
   return page.evaluate(
@@ -36,9 +30,8 @@ async function ssr(page: Page, search: string, selector: string, attribute?: str
   );
 }
 
-// Painted through a canvas because `light-dark()` resolves at used-value time and a non-legacy
-// color serializes in its own space, so a computed `oklch()` is comparable to nothing.
 function paintedHex(page: Page, value: string): Promise<string> {
+  // A computed `light-dark()` serializes in its own color space, so only a canvas paint compares as hex.
   return page.evaluate((color) => {
     const probe = document.createElement("div");
     probe.style.color = color;
@@ -58,13 +51,11 @@ function paintedToken(page: Page, property: string): Promise<string> {
   return paintedHex(page, `var(${property})`);
 }
 
-/** The `rgb()` a computed color serializes a `#rrggbb` as. */
 function rgbOf(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-/** Move one lever the way a drag does — set the value, then fire the delegated `input` event. */
 async function drag(page: Page, dials: readonly (readonly [field: string, value: string])[]): Promise<void> {
   await page.evaluate(
     (moves) => {
@@ -80,12 +71,10 @@ async function drag(page: Page, dials: readonly (readonly [field: string, value:
   await settle(page);
 }
 
-/** A custom property as the browser resolves it on `<html>`, trimmed of the whitespace CSSOM keeps. */
 function rootProperty(page: Page, property: string): Promise<string> {
   return page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), property);
 }
 
-/** Pick a scheme the way a reader does — set the value, then fire the delegated `change`. */
 async function choosePreset(page: Page, id: string): Promise<void> {
   await page.evaluate((value) => {
     const picker = document.querySelector("select[data-preset-picker]");
@@ -95,8 +84,6 @@ async function choosePreset(page: Page, id: string): Promise<void> {
   }, id);
 }
 
-// Read off the control, never off a signal: which preset the dials name is derived, so the picker's
-// own value is the only place it exists.
 function presetValue(page: Page): Promise<string | undefined> {
   return page.evaluate(() => {
     const picker = document.querySelector("select[data-preset-picker]");
@@ -111,7 +98,6 @@ function sliderValues(page: Page): Promise<Record<string, string | undefined>> {
   );
 }
 
-/** The gray sliders the Worker renders for `?p=<id>`, which is the preset resolved server-side. */
 async function presetSliders(page: Page, id: string): Promise<Record<string, string>> {
   const entries = await Promise.all(
     PRESET_FIELDS.map(async (field) => [field, await ssr(page, `?p=${id}`, `input[data-field="${field}"]`, "value")] as const),
@@ -121,7 +107,7 @@ async function presetSliders(page: Page, id: string): Promise<Record<string, str
 
 const GRAY_11_LIGHT = '[data-scale-row="gray-light"] [data-hex="10"]';
 
-test("the customiser resumes on its own route with no [resume] warning", async ({ page }) => {
+test("the customizer resumes on its own route with no [resume] warning", async ({ page }) => {
   const reports: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "warning" || message.type() === "error") reports.push(message.text());
@@ -135,16 +121,16 @@ test("the customiser resumes on its own route with no [resume] warning", async (
   expect(reports.filter((text) => text.includes("[resume]"))).toEqual([]);
 });
 
-test.describe("the customiser's levers", () => {
+test.describe("the customizer's levers", () => {
   test("paint the URL's scheme onto the document before anything is touched", async ({ page }) => {
-    await openCustomiser(page, "?gh=256&gc=45");
+    await openCustomizer(page, "?gh=256&gc=45");
 
     expect(await paintedToken(page, "--gray-11")).toBe(await ssr(page, "?gh=256&gc=45", GRAY_11_LIGHT));
     expect(await paintedToken(page, "--gray-1")).toBe(await ssr(page, "?gh=256&gc=45", '[data-scale-row="gray-light"] [data-hex="0"]'));
   });
 
   test("rewrite --gray-11 on the document when a lever moves", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     expect(await paintedToken(page, "--gray-11")).toBe("#646464");
 
@@ -159,7 +145,7 @@ test.describe("the customiser's levers", () => {
   // The painter writes one `light-dark()` per property and never watches `<html>`'s class list, so
   // the browser is what selects the branch — through the nested `var()` an `--accent-contrast` carries.
   test("follow the dark class without the painter noticing it changed", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
     expect(await paintedToken(page, "--gray-11")).toBe("#646464");
 
     await page.evaluate(() => document.documentElement.classList.add("dark"));
@@ -169,7 +155,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("apply a preset the moment it is chosen, with no submit and no navigation", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
     const url = page.url();
 
     await choosePreset(page, "slate");
@@ -179,7 +165,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("move the sliders a preset drives, which a one-way binding would leave behind", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     await choosePreset(page, "slate");
 
@@ -190,7 +176,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("fall back to custom once a lever leaves the preset it was on", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
     expect(await presetValue(page)).toBe("neutral");
 
     await choosePreset(page, "stone");
@@ -204,7 +190,7 @@ test.describe("the customiser's levers", () => {
   // The painter writing `custom` back to the signal is what makes this work: one still reading
   // `stone` would make the second pick an `Object.is` no-op, and nothing would move.
   test("re-apply the preset a lever just left", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     await choosePreset(page, "stone");
     await drag(page, [["grayHue", "120"]]);
@@ -218,7 +204,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("repaint a real composed surface, not only the swatches", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const descriptionColor = async () => {
       const declared = await page.evaluate(() => {
@@ -242,7 +228,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("drive --radius directly, since it is a token rather than a scale step", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
     expect(await rootProperty(page, "--radius")).toBe("10px");
 
     await drag(page, [["radius", "2"]]);
@@ -251,7 +237,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("keep each readout agreeing with its own slider", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     await drag(page, [["accentHue", "120"]]);
 
@@ -260,7 +246,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("paint every scale row at once, each with its own family and mode", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const step11 = (row: string) =>
       page.evaluate((id) => {
@@ -273,7 +259,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("align every swatch with the step number heading it", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const drift = await page.evaluate(() => {
       const heads = [...document.querySelectorAll<HTMLElement>("#preview thead tr:last-child th")];
@@ -294,7 +280,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("give each scale its own bordered box, painted in that scale's own mode", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const box = (id: string) =>
       page.evaluate((rowId) => {
@@ -319,7 +305,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("round the box's four outside corners and no interior one", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const radii = await page.evaluate(() => {
       const cell = (selector: string) => {
@@ -348,7 +334,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("rewrite the printed hex, not only the swatch it labels", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const printed = () => page.evaluate((selector) => document.querySelector(selector)?.textContent, GRAY_11_LIGHT);
     expect(await printed()).toBe("#646464");
@@ -369,7 +355,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("recompute the live WCAG cells as the dials move", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const cell = (key: string) => page.evaluate((k) => document.querySelector(`[data-ratio="${k}"]`)?.textContent, key);
     expect(await cell("--muted-foreground|--gray-3:light")).toBe("5.19:1 ✓");
@@ -387,7 +373,7 @@ test.describe("the customiser's levers", () => {
   });
 
   test("update the copyable scheme block as the dials move", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
     expect(await page.evaluate(() => document.querySelector("[data-scheme-output] code")?.textContent)).toContain(
       "--gray-11: light-dark(oklch(50.32% 0 0), oklch(76.99% 0 0));",
     );
@@ -406,9 +392,9 @@ test.describe("the customiser's levers", () => {
 
 // The writes below are deferred to one frame, so the pre-frame state is observable only from
 // inside the task that dispatched the event — hence the inlined dispatch rather than `drag()`.
-test.describe("the customiser's text output", () => {
+test.describe("the customizer's text output", () => {
   test("hold the scheme block and the share URL until the next frame", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const observed = await page.evaluate(() => {
       interface Printed {
@@ -439,7 +425,7 @@ test.describe("the customiser's text output", () => {
   });
 
   test("coalesce a multi-lever drag into exactly one frame callback, and print the last value", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
     const moves = [
       ["grayHue", "120"],
       ["grayChroma", "45"],
@@ -476,9 +462,9 @@ test.describe("the customiser's text output", () => {
   });
 });
 
-test.describe("the customiser's accent family", () => {
+test.describe("the customizer's accent family", () => {
   test("move a swatch, a hex and a ratio together, and no gray hex at all", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const read = () =>
       page.evaluate(() => ({
@@ -510,7 +496,7 @@ test.describe("the customiser's accent family", () => {
   // The default-dials case is covered by SSR; what only the browser proves is that the repaint
   // recomputes the number rather than reprinting the one the Worker rendered.
   test("recompute the accent pair live as the dials move, agreeing with SSR at both ends", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const darkCell = '[data-ratio="--primary-foreground|--accent-9:dark"]';
     const cell = (mode: string) =>
@@ -531,7 +517,7 @@ test.describe("the customiser's accent family", () => {
   });
 });
 
-test.describe("the customiser's copy controls", () => {
+test.describe("the customizer's copy controls", () => {
   const button = (id: string) => `button[data-copy-target="${id}"]`;
 
   // The outcome is spoken through the layout's announcer, which holds a message only while it lingers.
@@ -558,7 +544,7 @@ test.describe("the customiser's copy controls", () => {
 
   test("write exactly the CSS on the page, then confirm and restore the label", async ({ page, context, browserName }) => {
     await context.grantPermissions(CLIPBOARD_PERMISSIONS[browserName] ?? [], { origin: ORIGIN });
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const displayed = await page.evaluate(() => document.querySelector("[data-scheme-output] code")?.textContent);
     await page.click(button("css"));
@@ -572,7 +558,7 @@ test.describe("the customiser's copy controls", () => {
 
   test("copy the share URL the page is currently showing, not the one it loaded with", async ({ page, context, browserName }) => {
     await context.grantPermissions(CLIPBOARD_PERMISSIONS[browserName] ?? [], { origin: ORIGIN });
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     await drag(page, [["grayHue", "120"]]);
     const displayed = await page.evaluate(() => document.querySelector("[data-share-url]")?.textContent);
@@ -584,7 +570,7 @@ test.describe("the customiser's copy controls", () => {
 
   // The branch every plain-HTTP deploy takes. The label must not lie about what happened.
   test("say so and leave the label alone when the browser offers no clipboard", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined }));
 
     await page.click(button("css"));
@@ -594,9 +580,9 @@ test.describe("the customiser's copy controls", () => {
   });
 });
 
-test.describe("the customiser's compositions band", () => {
+test.describe("the customizer's compositions band", () => {
   test("sits between the WCAG table and the output, holding its three surfaces", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const placement = await page.evaluate(() => {
       const wcag = document.getElementById("wcag");
@@ -618,7 +604,7 @@ test.describe("the customiser's compositions band", () => {
   });
 
   test("renders the collection's four states as siblings a reader can tell apart", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     const cards = await page.evaluate(() =>
       [...document.querySelectorAll("#composition-collection [data-slot~='card']")].map((card) => ({
@@ -638,7 +624,7 @@ test.describe("the customiser's compositions band", () => {
   });
 
   test("puts the settings form's controls in the tab order in the order they are written", async ({ page }) => {
-    await openCustomiser(page);
+    await openCustomizer(page);
 
     await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("#composition-collection button")].pop()?.focus());
 

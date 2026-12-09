@@ -1,4 +1,3 @@
-/** The D1 queries page's notes service on wrangler's D1 engine: the read plans through the topic index, and the guarded write's rollback. */
 import { expect, test } from "@playwright/test";
 import { createD1Client } from "@y-core/forge/storage/db";
 import { explainPlan, openTestD1, hasTableScan, hasIndexLookup } from "@y-core/forge/testing/d1";
@@ -11,7 +10,6 @@ import { addNote, listNotes, noteIdsByTopic, notesByIds } from "../../../src/sho
 let d1: TestD1;
 let written = 0;
 
-/** Files `body` under `topic` through the service, with ids that sort in the order the notes were written. */
 function fileNote(topic: NoteTopic, body: string) {
   const id = `note-${String(written++).padStart(4, "0")}`;
   return addNote(createD1Client(d1.binding), { topic, body }, { newId: () => id, now: () => 0 });

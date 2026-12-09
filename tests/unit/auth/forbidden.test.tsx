@@ -10,8 +10,8 @@ import { AdminForbiddenView } from "../../../src/auth/views/forbidden";
 
 const CONTENT = { figure: "403", title: "Staff only", description: "Ask an administrator for access.", actionLabel: "Back to your account" };
 
-// Cast because the content type is the shipped copy itself, and this suite renders other copy.
 function view(content = CONTENT, accountPath = "/me") {
+  // The content type is the shipped copy itself, and this suite renders other copy.
   return render(<AdminForbiddenView content={content as unknown as AdminForbiddenContent} accountPath={accountPath} />);
 }
 

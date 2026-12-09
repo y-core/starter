@@ -28,7 +28,6 @@ const FORM = "application/x-www-form-urlencoded";
 
 const POST_PATH = "/probe-post";
 
-/** The logger a bare app's error handler writes to, which no case here reads. */
 const QUIET_APP_LOGGER = createLogger("app", { channels: [createQuietChannel()] });
 
 const KV_ONLY: AppLogChannels = (env) => (env.LOGS_KV ? [createKvLogChannel(env.LOGS_KV)] : []);
@@ -45,7 +44,6 @@ function mark(name: string): Middleware {
 
 const cookieSession = () => createAnonymousSession<AppEnv>({ storage: "cookie", ring: resolveCsrfRing });
 
-/** An app carrying only the chain `registerMiddleware` builds from these contributions and scopes, with probes answering the trail, the session and every POST it reaches. */
 function appWith(contributions: readonly MiddlewareContribution<AppEnv>[], scopes: readonly AppCsrfScope[] = []) {
   const app = createApp<AppEnv>({ config: configStore, logger: QUIET_APP_LOGGER });
   registerMiddleware(app, securityHeaders, KV_ONLY, contributions, scopes);
@@ -65,7 +63,6 @@ async function trailOf(contributions: readonly MiddlewareContribution<AppEnv>[],
   return res.json();
 }
 
-/** The session cookie `app` issues a first visit, and the id a token is bound to under it. */
 async function sessionOf(app: ProbeApp): Promise<{ cookie: string; id: string }> {
   const res = await app.request("/session", {}, ENV);
   const cookie = res.headers.getSetCookie()[0]?.split(";")[0];
@@ -81,7 +78,6 @@ async function answerOf(res: Response): Promise<{ status: number; body: string }
   return { status: res.status, body: await res.text() };
 }
 
-/** Marks the trail with whether a session was on the request by the time it ran. */
 const sessionSeen: Middleware = (context, next) => mark(sessionCtx.getOptional(context) === undefined ? "no session" : "session")(context, next);
 
 describe("registerMiddleware — the session", () => {
@@ -223,10 +219,8 @@ describe("registerMiddleware — CORS on /api", () => {
   });
 });
 
-/** A hook answering the refusal it was handed as JSON, so a case reads which guard refused and why. */
 const echoRefusal: RefuseHook<AppEnv> = (_c, refusal) => Response.json(refusal, { status: refusal.status });
 
-/** A limiter recording every key it is asked about, answering each with `success`. */
 function recordingLimiter(success: boolean) {
   const keys: string[] = [];
   return {
@@ -335,7 +329,6 @@ describe("registerMiddleware — what a group's refusal hook is handed", () => {
 
 type StoredRecord = { level: string; message: string; data: Record<string, unknown> };
 
-/** Every record the KV sink stored for one request through `app`. */
 async function recordsOf(app: ProbeApp, env: AppEnv, headers: Record<string, string>): Promise<StoredRecord[]> {
   const kv = createFakeKV();
   await postTo(app, POST_PATH, headers, { ...env, LOGS_KV: kv } as unknown as AppEnv);
@@ -343,7 +336,6 @@ async function recordsOf(app: ProbeApp, env: AppEnv, headers: Record<string, str
   return Promise.all(keys.map(async (key) => JSON.parse((await kv.get(key.name, { type: "text" })) ?? "null") as StoredRecord));
 }
 
-/** The level, message and refusal fields of every `security.*` record among `records`. */
 function refusalLines(records: StoredRecord[]) {
   return records
     .filter((record) => record.message.startsWith("security."))

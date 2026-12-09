@@ -1,4 +1,3 @@
-/** The auth group's form pipeline inside workerd, on a sign-in POST whose answer reads no account. */
 import { expect, test } from "@playwright/test";
 import { CSRF_FIELD_DEFAULT, FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/testing/form";
 import { serveWorker } from "@y-core/forge/testing/harness";
@@ -10,8 +9,8 @@ const TURNSTILE_FIELD = "cf-turnstile-response";
 
 let served: ServedWorker;
 
-/** A distinct caller per case, because the auth group's limit counts the minting GET as well as the POST. */
 function caller(n: number): string {
+  // The auth group's limit counts the minting GET as well as the POST, so cases never share a caller.
   return `10.0.0.${n}`;
 }
 
@@ -24,7 +23,6 @@ test.afterAll(async () => {
   await served?.harness.close();
 });
 
-/** The session cookie and the `_csrf` token `GET /auth/signin` issues to `ip`. */
 async function mint(ip: string): Promise<{ cookie: string; token: string }> {
   const res = await fetch(`${served.origin}${SIGNIN_PATH}`, { headers: { "CF-Connecting-IP": ip } });
   const html = await res.text();

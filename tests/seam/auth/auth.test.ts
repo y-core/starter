@@ -21,7 +21,6 @@ const USER_EMAIL = "ada@example.com";
 // route middleware runs, leaves them to be built here, inside the D1 session the route opens.
 const lookupRouteMap = route({ lookups: get("/api/fixture/auth-lookups") });
 
-/** The capture the request in flight logs to, replaced by each `lookups` call. */
 let capture: CapturedLogs = captureLogs();
 
 const lookupApp = createWorker(securityHeaders, () => [capture.channel]);
@@ -47,7 +46,6 @@ lookupApp.map(
   }),
 );
 
-/** A database holding one account, whose D1 sessions report every statement prepared through them. */
 async function lookupDatabase() {
   const db = await openBunD1();
   const hex = USER_ID.replaceAll("-", "");
@@ -70,7 +68,6 @@ async function lookupDatabase() {
   return { db: database, dispose: db.dispose, throughSession };
 }
 
-/** Drives `count` user lookups through one request, answering the response and every log record the request wrote. */
 async function lookups(count: number) {
   const { db, dispose, throughSession } = await lookupDatabase();
   const env = { ...createMinimumEnv(), DB: db, RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;

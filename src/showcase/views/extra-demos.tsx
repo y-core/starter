@@ -45,7 +45,6 @@ import {
 } from "../model/transition-contract";
 import { CatalogGroup, CatalogNote, CatalogPurpose, CatalogSection } from "./catalog";
 
-/** One message of each severity, so the section shows every variant `Flash` can emit. */
 const FLASH_SAMPLE: FlashMessage[] = [
   { type: "success", title: "Saved", text: "Your changes are live." },
   { type: "info", text: "A build is running." },
@@ -119,7 +118,6 @@ export const LazySection: FC = () => (
   </CatalogSection>
 );
 
-/** The attributes that put one roving item in the ring state its `kind` names. */
 function rovingItemState(kind: RovingItem["kind"]): Record<string, string | boolean> {
   if (kind === "initial") return { [ACTIVE_COMPOSITE_ITEM]: true };
   if (kind === "disabled") return { disabled: true };

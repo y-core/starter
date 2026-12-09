@@ -1,4 +1,3 @@
-/** The Turnstile verify action as this app mounts it: unconfigured, behind its request-shape, cross-origin, rate-limit and CSRF guards. */
 import { describe, expect, it } from "bun:test";
 
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";

@@ -20,12 +20,10 @@ describe("purgeStaleTotpStores", () => {
     Object.assign(SECOND_FACTOR_REQUIREMENTS, shipped);
   });
 
-  /** A database refusing every statement as an unreachable D1 would. */
   function unreachableDb() {
     return createFakeD1(undefined, { failOn: () => new Error("D1_ERROR: Network connection lost.") });
   }
 
-  /** The `auth.totp-purge` records one purge over `db` logs. */
   async function purgeRecords(db: unknown) {
     const capture = captureLogs();
     await purgeStaleTotpStores({ ...ENV, DB: db } as unknown as AppEnv, [capture.channel]);

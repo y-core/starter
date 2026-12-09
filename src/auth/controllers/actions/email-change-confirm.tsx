@@ -1,8 +1,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { renderShell } from "@y-core/forge/app";
-import { AuthStoreError } from "@y-core/forge/auth";
-import type { AuthEmailChangeInspect } from "@y-core/forge/auth";
+import type { AuthEmailChangeInspect, AuthEmailChangeReason } from "@y-core/forge/auth";
 import { EmailChangeConfirmView } from "@y-core/forge/auth/web";
 import type { AppContext } from "@y-core/forge/context";
 import { issueCsrfToken } from "@y-core/forge/form";
@@ -15,7 +14,6 @@ import type { AppEnv } from "../../../app/types";
 import { resolveAuthRequestServices } from "../../app/auth";
 import { authPageRouteMap } from "../../routes";
 
-/** Forge's outcome by stage, with a store being down and a link a newer one replaced told apart from any other refusal. */
 type EmailChangeOutcome =
   | { outcome: "moved" }
   | { outcome: "forwarded"; sentTo: string }
@@ -71,15 +69,13 @@ function renderEmailChange(c: AppContext<AppEnv>, data: EmailChangeLinkData): Pr
   );
 }
 
-/** Splits forge's failure into a store outage and a refusal of the link, logging forge's code and never the address. */
-function refusal(c: AppContext<AppEnv>, error: string | AuthStoreError): EmailChangeOutcome {
-  const code = error instanceof AuthStoreError ? error.code : error;
-  if (code === "unavailable" || error instanceof AuthStoreError) {
-    requestLog.get(c).error("Email change confirmation could not reach the store", { reason: code });
+function refusal(c: AppContext<AppEnv>, reason: AuthEmailChangeReason): EmailChangeOutcome {
+  if (reason === "unavailable") {
+    requestLog.get(c).error("Email change confirmation could not reach the store", { reason });
     return { outcome: "unavailable" };
   }
-  requestLog.get(c).warn("Email change confirmation refused", { reason: code });
-  return code === "stale" ? { outcome: "stale" } : { outcome: "refused" };
+  requestLog.get(c).warn("Email change confirmation refused", { reason });
+  return reason === "stale" ? { outcome: "stale" } : { outcome: "refused" };
 }
 
 // The GET only reads the link: a mail client's scanner opens it before its owner does, so the move

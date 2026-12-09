@@ -23,24 +23,10 @@ import type { SignalRecord } from "@y-core/forge/ui/client";
 import { NAVBAR_FILTERS_EVENT, NAVBAR_SCOPE } from "@y-core/forge/ui/contracts";
 import {
   buildTheme,
-  COPY_ACTION,
-  COPY_CONFIRM_MS,
-  COPY_LABEL_ATTR,
-  COPY_SCOPE,
-  COPY_TARGET_ATTR,
-  COPY_TARGETS,
-  CUSTOMISE_SCOPE,
   DIALS,
   formatDialQuery,
-  HEX_ATTR,
   listLiveRatios,
-  matchPreset,
-  PRESET_ACTION,
-  PRESET_CUSTOM,
-  PRESET_FIELDS,
   RADIUS_PROPERTY,
-  SCALE_ROW_ATTR,
-  SCALE_ROWS,
   SCHEME_PRESETS,
   listScaleVars,
   formatSchemeCss,
@@ -49,6 +35,22 @@ import {
 import type { DialValues } from "@y-core/forge/ui/contracts/theme";
 
 import { CONTROLS_DEMO_SCOPE, controlsReadout } from "../model/controls-demo-contract";
+import {
+  COPY_ACTION,
+  COPY_CONFIRM_MS,
+  COPY_LABEL_ATTR,
+  COPY_SCOPE,
+  COPY_TARGET_ATTR,
+  COPY_TARGETS,
+  CUSTOMIZE_SCOPE,
+  HEX_ATTR,
+  matchPreset,
+  PRESET_ACTION,
+  PRESET_CUSTOM,
+  PRESET_FIELDS,
+  SCALE_ROW_ATTR,
+  SCALE_ROWS,
+} from "../model/customize-contract";
 import {
   NAV_DRAWER_CLOSE,
   NAV_DRAWER_PANEL,
@@ -79,7 +81,6 @@ import {
   TRANSITION_TOGGLE,
 } from "../model/transition-contract";
 
-/** A `<select>` reduced to the one member this page reads and writes. */
 type ValueControl = Element & { value?: string | undefined };
 
 // Eager: `contextmenu` is not a delegated `SCOPE_EVENT`, so there is no `data-on-*` in the markup
@@ -127,7 +128,7 @@ registerScope(SHOW_SCOPES.markdownViewport, {
 
 registerScope(SHOW_SCOPES.toc, { eager: true, setup: ({ root }) => mountScrollSpy({ root }) });
 
-// Eager, and a demo device rather than a `Toast` behaviour — `model/toast-contract.ts` says why.
+// Eager, and a demo device rather than a `Toast` behavior — `model/toast-contract.ts` says why.
 registerScope(TOAST_CYCLE_SCOPE, {
   eager: true,
   setup: ({ root }) => {
@@ -205,7 +206,7 @@ registerScope(SHOW_SCOPES.navDrawer, {
 
 // Every property is written through CSSOM rather than a `style` attribute: forge ships
 // `style-src 'self'` with no style nonce, and `render-to-string.ts` drops `style` attributes.
-registerScope(CUSTOMISE_SCOPE, {
+registerScope(CUSTOMIZE_SCOPE, {
   eager: true,
   setup: ({ root, state }) => {
     const doc = readOwnerDocument(root);
@@ -232,7 +233,6 @@ registerScope(CUSTOMISE_SCOPE, {
 
     const unbind = bindControls(root, state as SignalRecord<Record<string, unknown>>);
 
-    /** Write and remember, so the disposer can name exactly what it added. */
     const set = (el: HTMLElement, property: string, value: string) => {
       el.style.setProperty(property, value);
       if (el === html) written.add(property);

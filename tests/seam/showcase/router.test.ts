@@ -1,4 +1,3 @@
-/** The showcase slice as mounted on this app: its reachability, this app's headers on it, and its nav entry. */
 import { describe, expect, it } from "bun:test";
 
 import { createHref, listRoutePaths } from "@y-core/forge/router";
@@ -51,7 +50,6 @@ describe("the showcase mount", () => {
   });
 });
 
-/** The bar without the collapsed disclosure twins, innermost first, so each entry is read once in its desktop order. */
 function withoutDisclosures(nav: string): string {
   const innermost = /<details[^>]*data-slot="navbar-disclosure"[^>]*>(?:(?!<details)[\s\S])*?<\/details>/g;
   let rest = nav;
@@ -64,7 +62,6 @@ function barLabels(html: string): string[] {
   return [...nav.matchAll(/data-slot="(?:menu-trigger|navbar-link)"[^>]*>\s*(?:<span>)?([^<]*)/g)].map(([, label = ""]) => label);
 }
 
-/** The `<div>` whose open tag carries `selector`, through its matching close rather than the first nested one. */
 function divOf(html: string, selector: string): string {
   const start = html.indexOf(findTag(html, selector));
   const tags = /<div[\s>]|<\/div>/g;
@@ -82,7 +79,6 @@ type MenuEntry = { label: string; href: string } | { label: string; items: MenuE
 const MENU_ENTRY =
   /<button[^>]*data-slot="menu-submenu-trigger"[^>]*>[\s\S]*?<\/button>|<a [^>]*data-slot="menu-link-item"[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g;
 
-/** The popup `id` names as an ordered tree, each submenu read from its own popup and skipped in its parent's. */
 function menuTree(html: string, id: string): MenuEntry[] {
   const popup = divOf(html, `id="${id}"`);
   const entries: MenuEntry[] = [];
@@ -123,7 +119,7 @@ describe("the showcase nav entry", () => {
           { label: "HTMX", href: "/showcase/ui/htmx" },
           { label: "Chrome", href: "/showcase/ui/chrome" },
           { label: "Turnstile", href: "/showcase/ui/turnstile" },
-          { label: "Theme customiser", href: "/showcase/ui/theme" },
+          { label: "Theme customizer", href: "/showcase/ui/theme" },
         ],
       },
       {

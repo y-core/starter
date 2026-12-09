@@ -20,7 +20,7 @@ const CATALOG_PAGES = [
   {
     path: "/showcase/ui",
     label: "Catalog",
-    needs: "Nothing beyond the stylesheet — every section here is server-rendered markup and native behaviour, and works with JavaScript disabled.",
+    needs: "Nothing beyond the stylesheet — every section here is server-rendered markup and native behavior, and works with JavaScript disabled.",
   },
   {
     path: "/showcase/ui/interactive",

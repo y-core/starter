@@ -8,15 +8,15 @@ import { SHOWCASE_PATHS } from "../model/paths";
 import type { CatalogAlternative, ShowcasePage } from "./types";
 
 /** The bands the table of contents reads in — a catalog entry names one, and nothing else groups. */
-export type ShowcaseGroup = "Primitives" | "Forms & Controls" | "Bound Controls" | "Interaction & Overlay" | "Feedback" | "Chrome" | "Behaviour";
+export type ShowcaseGroup = "Primitives" | "Forms & Controls" | "Bound Controls" | "Interaction & Overlay" | "Feedback" | "Chrome" | "Behavior";
 
 /** Every catalog entry, keyed by the kebab-cased name of the component it shows. */
 export const SECTIONS: { id: string; label: string; group: ShowcaseGroup; page: ShowcasePage }[] = [
-  { id: "accordion", label: "Accordion", group: "Behaviour", page: "index" },
+  { id: "accordion", label: "Accordion", group: "Behavior", page: "index" },
   { id: "alert", label: "Alert", group: "Feedback", page: "interactive" },
   { id: "avatar", label: "Avatar", group: "Primitives", page: "index" },
   { id: "badge", label: "Badge", group: "Primitives", page: "index" },
-  { id: "breadcrumbs", label: "Breadcrumbs", group: "Behaviour", page: "index" },
+  { id: "breadcrumbs", label: "Breadcrumbs", group: "Behavior", page: "index" },
   { id: "drawer", label: "Drawer", group: "Interaction & Overlay", page: "interactive" },
   { id: "empty-state", label: "EmptyState", group: "Feedback", page: "index" },
   { id: "file-input", label: "FileInput", group: "Forms & Controls", page: "index" },
@@ -25,12 +25,12 @@ export const SECTIONS: { id: string; label: string; group: ShowcaseGroup; page: 
   { id: "join", label: "Join", group: "Forms & Controls", page: "index" },
   { id: "kbd", label: "Kbd", group: "Primitives", page: "index" },
   { id: "link", label: "Link", group: "Primitives", page: "index" },
-  { id: "pagination", label: "Pagination", group: "Behaviour", page: "index" },
+  { id: "pagination", label: "Pagination", group: "Behavior", page: "index" },
   { id: "stat", label: "Stat", group: "Primitives", page: "index" },
   { id: "status", label: "Status", group: "Primitives", page: "index" },
-  { id: "steps", label: "Steps", group: "Behaviour", page: "index" },
-  { id: "timeline", label: "Timeline", group: "Behaviour", page: "index" },
-  { id: "carousel", label: "Carousel", group: "Behaviour", page: "interactive" },
+  { id: "steps", label: "Steps", group: "Behavior", page: "index" },
+  { id: "timeline", label: "Timeline", group: "Behavior", page: "index" },
+  { id: "carousel", label: "Carousel", group: "Behavior", page: "interactive" },
   { id: "table", label: "Table", group: "Primitives", page: "index" },
   { id: "button", label: "Button", group: "Primitives", page: "index" },
   { id: "card", label: "Card", group: "Primitives", page: "index" },
@@ -56,24 +56,24 @@ export const SECTIONS: { id: string; label: string; group: ShowcaseGroup; page: 
   { id: "toggle-group", label: "ToggleGroup", group: "Forms & Controls", page: "interactive" },
   { id: "toolbar", label: "Toolbar", group: "Chrome", page: "interactive" },
   { id: "menu", label: "Menu", group: "Interaction & Overlay", page: "interactive" },
-  { id: "tabs", label: "Tabs", group: "Behaviour", page: "interactive" },
-  { id: "collapsible", label: "Collapsible", group: "Behaviour", page: "index" },
+  { id: "tabs", label: "Tabs", group: "Behavior", page: "interactive" },
+  { id: "collapsible", label: "Collapsible", group: "Behavior", page: "index" },
   { id: "tooltip", label: "Tooltip", group: "Interaction & Overlay", page: "interactive" },
   { id: "checkbox-group", label: "CheckboxGroup", group: "Forms & Controls", page: "index" },
   { id: "radio-group", label: "RadioGroup", group: "Forms & Controls", page: "index" },
   { id: "meter", label: "Meter", group: "Primitives", page: "index" },
   { id: "number-field", label: "NumberField", group: "Forms & Controls", page: "interactive" },
   { id: "otp-input", label: "OtpInput", group: "Forms & Controls", page: "index" },
-  { id: "scroll-area", label: "ScrollArea", group: "Behaviour", page: "index" },
+  { id: "scroll-area", label: "ScrollArea", group: "Behavior", page: "index" },
   { id: "turnstile-widget", label: "Turnstile playground", group: "Forms & Controls", page: "turnstile" },
   { id: "turnstile-variants", label: "Turnstile sizes and modes", group: "Forms & Controls", page: "turnstile" },
   { id: "turnstile-resilience", label: "Turnstile resilience", group: "Forms & Controls", page: "turnstile" },
   { id: "turnstile-verify", label: "Turnstile verification", group: "Forms & Controls", page: "turnstile" },
   { id: "turnstile-keys", label: "Turnstile test keys", group: "Forms & Controls", page: "turnstile" },
-  { id: "htmx-demos", label: "HTMX Demos", group: "Behaviour", page: "htmx" },
+  { id: "htmx-demos", label: "HTMX Demos", group: "Behavior", page: "htmx" },
   { id: "theme", label: "Theme", group: "Chrome", page: "chrome" },
   { id: "tokens", label: "Shape tokens", group: "Chrome", page: "chrome" },
-  { id: "resumable", label: "Resumable", group: "Behaviour", page: "runtime" },
+  { id: "resumable", label: "Resumable", group: "Behavior", page: "runtime" },
   { id: "native-and-reactive", label: "Native vs Bound", group: "Bound Controls", page: "runtime" },
   { id: "controls-input", label: "Bound Input", group: "Bound Controls", page: "runtime" },
   { id: "controls-select", label: "Bound Select", group: "Bound Controls", page: "runtime" },
@@ -91,10 +91,10 @@ export const SECTIONS: { id: string; label: string; group: ShowcaseGroup; page: 
   { id: "chrome-navbar", label: "Chrome Navbar", group: "Chrome", page: "chrome" },
   { id: "chrome-toolbar", label: "Chrome Toolbar", group: "Chrome", page: "chrome" },
   { id: "flash", label: "Flash", group: "Feedback", page: "htmx" },
-  { id: "lazy", label: "Lazy", group: "Behaviour", page: "runtime" },
-  { id: "roving-focus", label: "Roving focus", group: "Behaviour", page: "runtime" },
-  { id: "nav-drawer", label: "Nav drawer", group: "Behaviour", page: "runtime" },
-  { id: "after-transitions", label: "registerAfterTransitions", group: "Behaviour", page: "runtime" },
+  { id: "lazy", label: "Lazy", group: "Behavior", page: "runtime" },
+  { id: "roving-focus", label: "Roving focus", group: "Behavior", page: "runtime" },
+  { id: "nav-drawer", label: "Nav drawer", group: "Behavior", page: "runtime" },
+  { id: "after-transitions", label: "registerAfterTransitions", group: "Behavior", page: "runtime" },
   { id: "tone-surface", label: "resolveToneSurfaceClasses", group: "Primitives", page: "index" },
 ];
 
@@ -104,8 +104,6 @@ interface CatalogSectionProps {
   children: unknown;
 }
 
-// One heading treatment for every band on every page, so a reader scanning down the page reads the
-// same rule in the same place each time.
 const CatalogHeading: FC<{ children: unknown }> = ({ children }) => (
   <h2 class='border-b border-border pb-2 text-base font-semibold text-foreground'>{children}</h2>
 );
@@ -145,7 +143,6 @@ export const CatalogGroup: FC<{ title: string; children: unknown }> = ({ title, 
 // Varied so a band with three alternatives does not read as a list of identical clauses.
 const ALTERNATIVE_VERDICT = ["is likely more useful", "is the better choice", "is the better fit"] as const;
 
-/** A catalog band's own anchor, reached across pages when the section is not on this one. */
 function sectionHref(id: string): string {
   const section = SECTIONS.find((entry) => entry.id === id);
   return section === undefined ? `#${id}` : `${SHOWCASE_PATHS[section.page]}#${id}`;
@@ -153,7 +150,7 @@ function sectionHref(id: string): string {
 
 const sectionLabel = (id: string): string => SECTIONS.find((entry) => entry.id === id)?.label ?? id;
 
-/** What a band's component is best at, and which neighbour answers the jobs it does not. @internal */
+/** What a band's component is best at, and which neighbor answers the jobs it does not. @internal */
 export const CatalogPurpose: FC<{ id: string; best: string; instead: readonly CatalogAlternative[] }> = ({ id, best, instead }) => (
   // `tone='secondary'` keeps every link on the same muted step as the sentence around it: the line is
   // a note, and the underline is enough of an affordance without a second color in it.

@@ -45,6 +45,8 @@ export interface AuthFactorsRow {
   confirmed_at: number | null;
   created_at: number;
   updated_at: number;
+  failed_total: number;
+  locked_at: number | null;
 }
 
 export interface AuthIdentityLinksRow {
@@ -66,6 +68,8 @@ export interface AuthOtpBudgetRow {
   last_issued_at: number;
   attempts: number;
   window_started_at: number | null;
+  failed_total: number;
+  locked_at: number | null;
 }
 
 export interface AuthOtpStateRow {
@@ -96,15 +100,21 @@ export interface AuthSecurityEventsRow {
 }
 
 export interface AuthSessionsRow {
+  id: number[];
   token_hash: number[];
   user_id: number[];
+  device: string | null;
   signed_in_at: number;
+  last_seen_at: number;
   expires_at: number;
   step_up_at: number | null;
-  id: number[];
   step_up_kind: string | null;
-  last_seen_at: number;
-  device: string | null;
+}
+
+export interface AuthUserTombstonesRow {
+  seq: number;
+  user_id: number[];
+  deleted_at: number;
 }
 
 export interface AuthUsersRow {
@@ -139,6 +149,7 @@ export interface Tables {
   auth_recovery_codes: AuthRecoveryCodesRow;
   auth_security_events: AuthSecurityEventsRow;
   auth_sessions: AuthSessionsRow;
+  auth_user_tombstones: AuthUserTombstonesRow;
   auth_users: AuthUsersRow;
   showcase_notes: ShowcaseNotesRow;
 }

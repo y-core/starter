@@ -95,7 +95,7 @@ async function runWebhook(keys: ShowcaseWebhooks, input: { messageId: string; re
   };
 }
 
-/** Seals, signs, pseudonymises and webhook-signs fixed samples, answering each primitive's success beside its refusals. */
+/** Seals, signs, pseudonymizes and webhook-signs fixed samples, answering each primitive's success beside its refusals. */
 export async function runSigningDemo(
   keys: { ring: KeyRing } & ShowcaseWebhooks,
   input: { messageId: string; receiverUrl: string },

@@ -15,7 +15,7 @@ import type {
 } from "@y-core/forge/render/pdf";
 import type { WebhookRefusal, WebhookSignatureHeaders } from "@y-core/forge/security";
 import type { D1FailureKind } from "@y-core/forge/storage/db";
-import type { DialValues } from "@y-core/forge/ui/contracts/theme";
+import type { Dial, DialValues, Mode, ScaleFamily } from "@y-core/forge/ui/contracts/theme";
 import type { FlashMessage } from "@y-core/forge/ui/server";
 import type { v } from "@y-core/forge/validation";
 
@@ -54,9 +54,48 @@ export interface ShowcaseData {
   csrfToken?: string | undefined;
 }
 
-/** What the theme customiser renders from — the URL's dials, and nothing else. @public */
-export interface CustomiseData {
+/** What the theme customizer renders from — the URL's dials, and nothing else. @public */
+export interface CustomizeData {
   dials: DialValues;
+}
+
+/** One copy control on the theme customizer: the element it reads, and what it can say. @public */
+export interface CopyTarget {
+  readonly id: string;
+  /** The element whose `textContent` is copied — what is displayed is what is copied. */
+  readonly source: string;
+  readonly label: string;
+  readonly copied: string;
+  /** What the copy controller passes to `announce()` on success, never the button's accessible name. */
+  readonly announce: string;
+  readonly failed: string;
+}
+
+/** What one theme customizer dial is called on the page. @public */
+export interface DialCopy {
+  /** The dial's full name; contains {@link short}, ignoring case. */
+  readonly label: string;
+  /** The family this dial belongs to, printed once per row, or `null` to stand alone. */
+  readonly group: string | null;
+  /** The part of {@link label} drawn beside the control, once the family has been printed. */
+  readonly short: string;
+}
+
+/** A forge dial with the copy the theme customizer renders it under. @public */
+export type CustomizeDial = Dial & DialCopy;
+
+/** One row of the theme customizer's scale preview: a generated scale on the surface it belongs to. @public */
+export interface ScaleRow {
+  readonly id: string;
+  readonly family: ScaleFamily;
+  readonly mode: Mode;
+  readonly label: string;
+}
+
+/** One band of a scale's steps in the theme customizer's preview, `span` steps wide. @public */
+export interface StepSegment {
+  readonly label: string;
+  readonly span: number;
 }
 
 /** @public */

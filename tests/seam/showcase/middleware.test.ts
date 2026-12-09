@@ -58,7 +58,6 @@ describe("showcaseOriginGuard on every showcase POST", () => {
   });
 });
 
-/** A `SHOWCASE_RATE_LIMITER` recording every key it is asked about, answering each with `success`. */
 function recordingLimiter(success: boolean) {
   const keys: string[] = [];
   const env = createShowcaseEnv({
@@ -75,7 +74,6 @@ function recordingLimiter(success: boolean) {
 
 const SAME_ORIGIN: Record<string, string> = { Origin: SITE_ORIGIN, "Sec-Fetch-Site": "same-origin", "CF-Connecting-IP": "203.0.113.1" };
 
-/** A token-less form post to every showcase POST under `env`, answered per route with its status, body and Retry-After. */
 async function tokenlessAnswers(env: AppEnv, headers: Record<string, string> = SAME_ORIGIN) {
   const answers = await Promise.all(
     Object.entries(POSTS).map(async ([name, path]) => {
@@ -130,7 +128,7 @@ describe("the showcase POSTs' guard order: origin, then rate limit, then CSRF", 
     const forbidden = { status: 403, body: "Forbidden", retryAfter: null };
     const sourceMissing = {
       status: 422,
-      body: '<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="Please correct the following fields."><p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5"><li>source</li></ul></div>',
+      body: '<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-destructive)] [--tone-fg:var(--color-destructive-foreground)] [--tone-text:var(--color-destructive-text)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft-border:var(--color-status-danger-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-announce-failure="Please correct the following fields."><p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5"><li>source</li></ul></div>',
       retryAfter: null,
     };
 

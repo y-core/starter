@@ -12,7 +12,6 @@ const LOG_REDACTION = defineLogRedaction({
   also: ["name", "phone", "message", "code", "sentto", "recipient", "ipaddress", "clientip", "connectingip", "forwardedfor"],
 });
 
-/** The app's own binding: the optional sink `logging` writes to. */
 const LOGS_CONTRIBUTION: MiddlewareContribution<AppEnv> = {
   bindings: [{ name: "LOGS_KV", methods: ["get", "put", "list"], label: "a KV namespace binding", optional: true }],
 };

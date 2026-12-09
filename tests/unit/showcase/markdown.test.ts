@@ -11,7 +11,7 @@ import {
   tickShowcaseTasks,
 } from "../../../src/showcase/model/markdown";
 
-const render = (source: string) => String(renderShowcaseMarkdown(source, { "theme customiser": "/t" }));
+const render = (source: string) => String(renderShowcaseMarkdown(source, { "theme customizer": "/t" }));
 
 describe("renderShowcaseMarkdown callouts", () => {
   it("renders a titled NOTE as an aside whose title is not repeated in the body", () => {
@@ -35,13 +35,13 @@ describe("renderShowcaseMarkdown callouts", () => {
 
 describe("renderShowcaseMarkdown wiki links", () => {
   it("links a known page under its alias and unwraps an unknown one to plain text", () => {
-    expect(render("See [[Theme customiser|the theme]] and [[Nowhere]].")).toBe(
+    expect(render("See [[Theme customizer|the theme]] and [[Nowhere]].")).toBe(
       '<p>See <a href="/t" class="wiki-link">the theme</a> and Nowhere.</p>',
     );
   });
 
   it("resolves a target regardless of case and surrounding space, keeping the target as written for the label", () => {
-    expect(render("[[ THEME customiser ]]")).toBe('<p><a href="/t" class="wiki-link"> THEME customiser </a></p>');
+    expect(render("[[ THEME customizer ]]")).toBe('<p><a href="/t" class="wiki-link"> THEME customizer </a></p>');
   });
 
   it("leaves an embed as text", () => {
@@ -70,7 +70,7 @@ describe("renderShowcaseMarkdown hostile input", () => {
 });
 
 describe("renderShowcaseMarkdown svg fences", () => {
-  it("renders a well-formed svg fence as sanitised inline svg, stripping script and handlers and prefixing ids", () => {
+  it("renders a well-formed svg fence as sanitized inline svg, stripping script and handlers and prefixing ids", () => {
     const fence =
       '```svg\n<svg viewBox="0 0 10 10" onload="alert(1)"><script>alert(1)</script><circle id="dot" cx="5" cy="5" r="4" onerror="alert(1)"/><use href="#dot"/></svg>\n```';
 
@@ -112,7 +112,7 @@ describe("renderShowcaseMarkdown render options", () => {
   });
 
   it("writes no rel on a wiki link, which is internal", () => {
-    expect(render("[[Theme customiser]]")).toBe('<p><a href="/t" class="wiki-link">Theme customiser</a></p>');
+    expect(render("[[Theme customizer]]")).toBe('<p><a href="/t" class="wiki-link">Theme customizer</a></p>');
   });
 
   it("renders a level-one heading as h2, since the page owns the h1", () => {
@@ -195,7 +195,7 @@ describe("MarkdownPreviewSchema", () => {
     expect(v.safeParse(MarkdownPreviewSchema, { source: "a".repeat(10001) }).success).toBe(false);
   });
 
-  it("trims the source and normalises CRLF to LF", () => {
+  it("trims the source and normalizes CRLF to LF", () => {
     const result = v.safeParse(MarkdownPreviewSchema, { source: "  a\r\nb  " });
     expect(result.success ? result.output : null).toEqual({ source: "a\nb" });
   });

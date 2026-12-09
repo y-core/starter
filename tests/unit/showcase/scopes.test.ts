@@ -1,14 +1,14 @@
 import { describe, expect, it } from "bun:test";
 
 import { resumeScope } from "@y-core/forge/ui/client";
-import { ISLAND_STATE_KEY } from "@y-core/forge/ui/contracts";
+import { islandStateKey } from "@y-core/forge/ui/contracts";
 
 import { SHOW_SCOPES } from "../../../src/showcase/model/scope-contract";
 import "../../../src/showcase/client/scopes";
 
 function fakeScopeRoot(state: string): HTMLElement {
   return {
-    dataset: { scope: SHOW_SCOPES.filter, [ISLAND_STATE_KEY]: state },
+    dataset: { scope: SHOW_SCOPES.filter, [islandStateKey]: state },
     querySelectorAll: () => [] as unknown as NodeListOf<HTMLElement>,
     querySelector: () => null,
   } as unknown as HTMLElement;

@@ -1,4 +1,3 @@
-/** A fixture route carrying forge's form pipeline on the production app, under its chain's CSRF policy, so its coverage survives every profile. */
 import { issueCsrfToken } from "@y-core/forge/form";
 import { createController, createMiddleware, get, post, route } from "@y-core/forge/router";
 import { createOriginProtection, requireFormContentType } from "@y-core/forge/security";

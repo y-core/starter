@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 
-import { COVERAGE_COMPONENTS } from "@y-core/forge/testing/coverage";
+import { coverageComponents } from "@y-core/forge/testing/coverage";
 
 import { showcaseRouteMap } from "../../../src/showcase/routes";
 import { SECTIONS } from "../../../src/showcase/views/catalog";
@@ -35,9 +35,9 @@ describe("the showcase demonstrates every published component", () => {
   it("declares every barrel export in DEMO_COVERAGE", () => {
     const known = new Set(coverageKeys(DEMO_COVERAGE));
     expect(
-      COVERAGE_COMPONENTS.filter((entry) => !known.has(entry.key)).map(
-        (entry) => `${entry.barrel} exports ${entry.component}, which DEMO_COVERAGE never declares`,
-      ),
+      coverageComponents
+        .filter((entry) => !known.has(entry.key))
+        .map((entry) => `${entry.barrel} exports ${entry.component}, which DEMO_COVERAGE never declares`),
     ).toEqual([]);
   });
 

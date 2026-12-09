@@ -71,7 +71,7 @@ test("the CodeMirror editor draws a resolved wiki link as a chip and leaves an u
   await page.goto("/showcase/markdown");
   await page.locator("#markdown-editor").scrollIntoViewIfNeeded();
 
-  await expect(page.locator("#markdown-editor .cm-md-link-chip")).toHaveText(["Theme customiser", "the component catalog"]);
+  await expect(page.locator("#markdown-editor .cm-md-link-chip")).toHaveText(["Theme customizer", "the component catalog"]);
   await expect(page.locator("#markdown-editor .cm-md-unresolved")).toHaveText("Nowhere");
 });
 

@@ -11,7 +11,6 @@ import { createMinimumEnv } from "../bindings";
 
 const MINIMUM_ENV = createMinimumEnv();
 
-/** Each `<dt>`'s inner markup beside the `<dd>` at the same position — an unpaired one shows as `undefined`. */
 const termsOf = (html: string) => {
   const terms = findElements(html, "dt").map(readInnerMarkup);
   const values = findElements(html, "dd").map(readInnerMarkup);

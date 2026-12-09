@@ -34,7 +34,7 @@ export const accountController = definePage(authPageRouteMap.account, {
       factorsPath: authWebPaths.account.factors(),
       emailChangePath: authWebPaths.account.emailChange(),
       sessionsPath: authWebPaths.account.sessions(),
-      // Only a mandatory kind is certain to be held here, since `requireEnrolment` ran ahead of this
+      // Only a mandatory kind is certain to be held here, since `requireEnrollment` ran ahead of this
       // route; an optional one would cost the factor read the trigger below defers.
       totpReplacePath: services.factors.mandatory.includes("totp-app") ? authWebPaths.account.totpReplace() : null,
       signoutPath,

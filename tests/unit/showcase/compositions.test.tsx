@@ -16,7 +16,6 @@ const SKELETON_ROW = [
   '<div data-slot="skeleton" aria-hidden="true" class="rounded-field bg-muted motion-safe:animate-pulse h-4 w-1/2">',
 ];
 
-/** Each element's closing text run — a label's or a button's name after any icon or control it wraps. */
 const textsOf = (html: string, tag: string) => findElements(html, tag).map((element) => readInnerMarkup(element).replace(/^[^]*>/, ""));
 
 const cardOf = (html: string, title: string) =>
@@ -93,7 +92,7 @@ describe("SettingsSurface", () => {
   it("names the unvalidated settings row from the control itself", async () => {
     const out = await render(<SettingsSurface />);
     expect(findTags(out, 'data-slot="switch"')).toEqual([
-      '<label data-slot="switch" data-orientation="horizontal" data-label-position="after" data-size="md" class="group/switch state-busy inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid">',
+      '<label data-slot="switch" data-label-position="after" data-size="md" class="group/switch state-busy state-disabled inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid">',
     ]);
     expect(textsOf(out, "label")).toEqual(["Rows per page", "Row height", "Show subpath"]);
   });

@@ -2,49 +2,49 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 
 // forge ships `style-src 'self'` with no style nonce and `render-to-string.ts` drops inline-style
-// attributes, so the swatches are painted through CSSOM by the eager `customise` scope.
+// attributes, so the swatches are painted through CSSOM by the eager `customize` scope.
 
 import { CoreIcon } from "@assets";
 import type { FC, JSXNode } from "@y-core/forge/render/jsx";
 import {
   buildTheme,
+  CRITERION,
+  formatDialQuery,
+  listLiveRatios,
+  SCHEME_PRESETS,
+  listScalePairs,
+  formatSchemeCss,
+} from "@y-core/forge/ui/contracts/theme";
+import type { DialValues, GeneratedTheme, LiveRatio, Mode, Scale, ScalePair } from "@y-core/forge/ui/contracts/theme";
+import { Slider } from "@y-core/forge/ui/controls";
+import { Button, cn, deriveFieldId, Label, Select } from "@y-core/forge/ui/core";
+import { Resumable } from "@y-core/forge/ui/server";
+
+import {
   COPY_ACTION,
   COPY_LABEL_ATTR,
   COPY_SCOPE,
   COPY_TARGET_ATTR,
   COPY_TARGETS,
-  CRITERION,
-  CUSTOMISE_SCOPE,
-  formatDialQuery,
+  CUSTOMIZE_SCOPE,
+  deriveRatioKey,
   HEX_ATTR,
   listLeverRows,
-  listLiveRatios,
   matchPreset,
   PRESET_ACTION,
   PRESET_CUSTOM,
   PRESET_PARAM,
-  deriveRatioKey,
   SCALE_ROW_ATTR,
   SCALE_ROWS,
-  SCHEME_PRESETS,
   STEP_SEGMENTS,
-  listScalePairs,
-  formatSchemeCss,
-} from "@y-core/forge/ui/contracts/theme";
-import type { CopyTarget, Dial, DialValues, GeneratedTheme, LiveRatio, Mode, Scale, ScalePair } from "@y-core/forge/ui/contracts/theme";
-import { Slider } from "@y-core/forge/ui/controls";
-import { Button, cn, deriveFieldId, Label, Select } from "@y-core/forge/ui/core";
-import { Resumable } from "@y-core/forge/ui/server";
-
+} from "../model/customize-contract";
 import { SHOWCASE_PATHS } from "../model/paths";
-import type { CustomiseData } from "../model/types";
+import type { CopyTarget, CustomizeData, CustomizeDial } from "../model/types";
 import { CompositionsSection } from "./compositions";
 
-/** The row template: family, then a (label, slider) pair per dial. */
 const LEVER_GRID = "grid items-center gap-x-3 gap-y-2 md:grid-cols-[4.5rem_7rem_minmax(0,1fr)_7rem_minmax(0,1fr)]";
 
-/** One dial's two cells: its label-with-value, and its slider. */
-const LeverCells: FC<{ dial: Dial; value: number; labelSpan?: string | undefined; controlSpan?: string | undefined }> = ({
+const LeverCells: FC<{ dial: CustomizeDial; value: number; labelSpan?: string | undefined; controlSpan?: string | undefined }> = ({
   dial,
   value,
   labelSpan,
@@ -64,7 +64,7 @@ const LeverCells: FC<{ dial: Dial; value: number; labelSpan?: string | undefined
   </>
 );
 
-const LeverRow: FC<{ dials: readonly Dial[]; values: DialValues }> = ({ dials, values }) => {
+const LeverRow: FC<{ dials: readonly CustomizeDial[]; values: DialValues }> = ({ dials, values }) => {
   const solo = dials.length === 1;
   return (
     <div class={LEVER_GRID}>
@@ -80,9 +80,6 @@ const LeverRow: FC<{ dials: readonly Dial[]; values: DialValues }> = ({ dials, v
   );
 };
 
-// The `custom` option is always rendered: the client selects it the moment a slider moves off a
-// preset, and an option that is not there cannot be selected.
-/** The shipped schemes, as a starting point to pick from — applied the moment one is chosen. */
 const PresetPicker: FC<{ dials: DialValues }> = ({ dials }) => {
   const current = matchPreset(dials);
   return (
@@ -90,6 +87,7 @@ const PresetPicker: FC<{ dials: DialValues }> = ({ dials }) => {
       <Label for={deriveFieldId(PRESET_PARAM)}>Theme preset</Label>
       {/* Not a bound control: a signal here would be written from the repaint effect, which the reactive rule forbids. */}
       <Select data-on-change={PRESET_ACTION} data-preset-picker='' field={{ name: PRESET_PARAM }} icon={CoreIcon}>
+        {/* Always rendered: the client selects it the moment a slider moves off a preset. */}
         <Select.Option value={PRESET_CUSTOM} disabled {...(current === undefined ? { selected: true } : {})}>
           custom
         </Select.Option>
@@ -103,7 +101,6 @@ const PresetPicker: FC<{ dials: DialValues }> = ({ dials }) => {
   );
 };
 
-/** The band every customiser section opens with: its scroll anchor, its rule and its heading. */
 const Band: FC<{ id: string; title: string; children?: JSXNode | undefined }> = ({ id, title, children }) => (
   <section id={id} class='scroll-mt-24 space-y-4'>
     <h2 class='border-b border-border pb-2 text-base font-semibold text-foreground'>{title}</h2>
@@ -114,7 +111,7 @@ const Band: FC<{ id: string; title: string; children?: JSXNode | undefined }> = 
 const LeversSection: FC<{ dials: DialValues }> = ({ dials }) => (
   <Band id='levers' title='Levers'>
     <p class='text-sm text-muted-foreground'>Hue and chroma over a fixed lightness ramp ensuring contrast ratios remain WCAG compliant.</p>
-    <Resumable name={CUSTOMISE_SCOPE} state={dials} class='space-y-4'>
+    <Resumable name={CUSTOMIZE_SCOPE} state={dials} class='space-y-4'>
       <PresetPicker dials={dials} />
       <p class='text-sm text-muted-foreground'>
         Each preset sets the gray dials to the values that reproduce a scheme forge ships, and the page repaints as you pick one.{" "}
@@ -130,13 +127,10 @@ const LeversSection: FC<{ dials: DialValues }> = ({ dials }) => (
   </Band>
 );
 
-/** The step numbers, printed once for the whole table rather than once per swatch. */
 const STEPS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 
-/** The box's outline, assembled from the cells on its edge. */
-// A `<tbody>` cannot carry the frame: `border-radius` does not apply to table elements in the
-// collapsing model, and a row group may not carry a border at all in the separated one.
 function boxEdge(step: number, edge: "top" | "bottom"): string {
+  // The cells draw the frame because a `<tbody>` can carry neither `border-radius` nor, when separated, a border.
   const parts = [edge === "top" ? "border-t" : "border-b"];
   if (step === 0) parts.push("border-s", edge === "top" ? "rounded-ss-md" : "rounded-es-md");
   if (step === STEPS.length - 1) parts.push("border-e", edge === "top" ? "rounded-se-md" : "rounded-ee-md");
@@ -164,7 +158,6 @@ const ScaleRow: FC<{ id: string; scale: Scale<string> }> = ({ id, scale }) => (
   </tbody>
 );
 
-/** Each band with the 1-based step range it covers. */
 const BANDS = STEP_SEGMENTS.map((segment, i) => {
   const from = STEP_SEGMENTS.slice(0, i).reduce((steps, earlier) => steps + earlier.span, 1);
   return { ...segment, from, to: from + segment.span - 1 };
@@ -216,7 +209,6 @@ const ScalePreviewSection: FC<{ theme: GeneratedTheme }> = ({ theme }) => (
   </Band>
 );
 
-/** One pair's row: its token and criterion, then a ratio cell per mode. */
 const WcagRow: FC<{ pair: ScalePair; ratios: ReadonlyMap<string, LiveRatio> }> = ({ pair, ratios }) => {
   const cell = (mode: Mode) => {
     const key = deriveRatioKey(pair.token, pair.background.token, mode);
@@ -277,11 +269,9 @@ const WcagSection: FC<{ theme: GeneratedTheme }> = ({ theme }) => {
   );
 };
 
-// No `aria-label`: the visible label swaps to "Copied", and a static name still reading "Copy CSS"
-// would breach WCAG 2.5.3. The announcement goes through `announce()`, which is not the name.
-/** One target's control: a `size='sm'` Button — the floor of the scale. */
 const CopyButton: FC<{ target: CopyTarget }> = ({ target }) => (
   <Button tone='neutral' appearance='outline' size='sm' data-on-click={COPY_ACTION} {...{ [COPY_TARGET_ATTR]: target.id }}>
+    {/* No `aria-label`: a static name left reading "Copy CSS" after the label swaps to "Copied" breaches WCAG 2.5.3. */}
     <span {...{ [COPY_LABEL_ATTR]: "" }}>{target.label}</span>
   </Button>
 );
@@ -319,13 +309,13 @@ const OutputSection: FC<{ theme: GeneratedTheme; dials: DialValues }> = ({ theme
   );
 };
 
-/** The customiser page. @public */
-export const CustomiseContent: FC<{ data: CustomiseData }> = ({ data }) => {
+/** The theme customizer page. @public */
+export const CustomizeContent: FC<{ data: CustomizeData }> = ({ data }) => {
   const theme = buildTheme(data.dials);
   return (
     <div class='mx-auto max-w-4xl min-w-0 flex-1 space-y-6 px-6 py-10 lg:px-10'>
       <div>
-        <h1 class='text-3xl font-bold text-balance text-foreground'>Theme customiser</h1>
+        <h1 class='text-3xl font-bold text-balance text-foreground'>Theme customizer</h1>
       </div>
 
       <LeversSection dials={data.dials} />

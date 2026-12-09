@@ -4,41 +4,34 @@
 import { describe, expect, it } from "bun:test";
 
 import { readAttribute, readAttributeValues, findElement, findElements, readInnerMarkup, render, findTag } from "@y-core/forge/testing";
+import { buildTheme, DIALS, SCHEME_PRESETS, listScalePairs, formatSchemeCss } from "@y-core/forge/ui/contracts/theme";
+import { resolveButtonClasses, deriveFieldId } from "@y-core/forge/ui/core";
+
 import {
-  buildTheme,
   COPY_ACTION,
   COPY_LABEL_ATTR,
   COPY_SCOPE,
   COPY_TARGET_ATTR,
   COPY_TARGETS,
-  CUSTOMISE_SCOPE,
-  DIALS,
+  CUSTOMIZE_SCOPE,
+  deriveRatioKey,
   listLeverRows,
   PRESET_ACTION,
   PRESET_PARAM,
-  deriveRatioKey,
   SCALE_ROW_ATTR,
   SCALE_ROWS,
-  SCHEME_PRESETS,
   STEP_SEGMENTS,
-  listScalePairs,
-  formatSchemeCss,
-} from "@y-core/forge/ui/contracts/theme";
-import { resolveButtonClasses, deriveFieldId } from "@y-core/forge/ui/core";
-
+} from "../../../src/showcase/model/customize-contract";
 import { readDials } from "../../../src/showcase/model/dials";
-import { CustomiseContent } from "../../../src/showcase/views/customise";
+import { CustomizeContent } from "../../../src/showcase/views/customize";
 
-const page = (search = "") => render(<CustomiseContent data={{ dials: readDials(new URLSearchParams(search)) }} />);
+const page = (search = "") => render(<CustomizeContent data={{ dials: readDials(new URLSearchParams(search)) }} />);
 
-/** Every `<option>` of the `<select>` carrying that id, exactly as rendered. */
 const optionsOf = (html: string, id: string) => findElements(findElement(html, "select", `id="${id}"`), "option");
 
-/** Each live ratio cell's text, in the order the WCAG table draws them. */
 const ratioTexts = (html: string) =>
   readAttributeValues(html, "data-ratio").map((key) => readInnerMarkup(findElement(html, "td", `data-ratio="${key}"`)));
 
-/** The picker's exact option list when `selectedId` is the preset the dials sit on — `""` for custom. */
 const presetOptions = (selectedId: string) => [
   `<option data-slot="select-option" value="" disabled${selectedId === "" ? " selected" : ""}>custom</option>`,
   ...SCHEME_PRESETS.map(
@@ -47,12 +40,12 @@ const presetOptions = (selectedId: string) => [
   ),
 ];
 
-describe("CustomiseContent", () => {
+describe("CustomizeContent", () => {
   it("renders the page shell and all four regions", async () => {
     const out = await page();
     expect(out.match(/<main[\s>]/g)).toBeNull();
     expect(findElements(out, "h1", 'class="text-3xl font-bold text-balance text-foreground"')).toEqual([
-      '<h1 class="text-3xl font-bold text-balance text-foreground">Theme customiser</h1>',
+      '<h1 class="text-3xl font-bold text-balance text-foreground">Theme customizer</h1>',
     ]);
     expect(["levers", "preview", "wcag", "compositions", "output"].map((id) => findTag(out, `id="${id}"`))).toEqual([
       '<section id="levers" class="scroll-mt-24 space-y-4">',
@@ -132,7 +125,7 @@ describe("CustomiseContent", () => {
 
   it("puts the picker inside the scope, which is what lets its change reach the painter", async () => {
     const out = await page();
-    const scope = out.indexOf(`data-scope="${CUSTOMISE_SCOPE}"`);
+    const scope = out.indexOf(`data-scope="${CUSTOMIZE_SCOPE}"`);
     expect(scope).toBeGreaterThan(-1);
     expect(out.indexOf("data-preset-picker")).toBeGreaterThan(scope);
   });
@@ -147,6 +140,11 @@ describe("CustomiseContent", () => {
     expect(optionsOf(await page(`?gh=${slate?.grayHue}&gc=${slate?.grayChroma}`), deriveFieldId(PRESET_PARAM))).toEqual(presetOptions("slate"));
     expect(optionsOf(await page(), deriveFieldId(PRESET_PARAM))).toEqual(presetOptions("neutral"));
     expect(optionsOf(await page("?gh=120&gc=77"), deriveFieldId(PRESET_PARAM))).toEqual(presetOptions(""));
+  });
+
+  it("selects neutral at any gray hue once the gray chroma is neutral's", async () => {
+    const neutral = SCHEME_PRESETS.find((preset) => preset.id === "neutral");
+    expect(optionsOf(await page(`?gh=200&gc=${neutral?.grayChroma}`), deriveFieldId(PRESET_PARAM))).toEqual(presetOptions("neutral"));
   });
 
   it("draws one row per generated scale against a single shared header of step numbers", async () => {

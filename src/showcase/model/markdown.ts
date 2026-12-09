@@ -161,7 +161,7 @@ Every element passes through an allowlist writer, so **nothing outside it can re
 > [!WARNING] Raw HTML stays text
 > <script>alert(1)</script> is shown, never run.
 
-Wiki links resolve against the showcase: [[Theme customiser]], [[Components|the component catalog]] and [[Nowhere]].
+Wiki links resolve against the showcase: [[Theme customizer]], [[Components|the component catalog]] and [[Nowhere]].
 
 \`\`\`svg
 <svg viewBox="0 0 120 40" role="img" aria-label="Two shapes"><script>alert(1)</script><rect width="120" height="40" rx="8" fill="currentColor" opacity="0.15" onclick="alert(1)"/><circle cx="20" cy="20" r="10" fill="currentColor"/></svg>

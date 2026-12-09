@@ -1,4 +1,3 @@
-/** What a `forge cf dev` build adds to the app, served armed inside workerd: the CSP hash, the log viewer, its bar link and the revealing notifier. */
 import { expect, test } from "@playwright/test";
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/testing/form"; // feature:auth
 import { serveWorker } from "@y-core/forge/testing/harness";
@@ -24,12 +23,10 @@ test.afterAll(async () => {
   await served?.harness.close();
 });
 
-/** `path` fetched from the armed Worker as `ip`, a distinct caller per case so no case spends another's rate-limit budget. */
 function get(path: string, ip: string, headers: Record<string, string> = {}): Promise<Response> {
   return fetch(`${served.origin}${path}`, { headers: { "CF-Connecting-IP": ip, ...headers } });
 }
 
-/** The sources one CSP directive lists. */
 function directive(csp: string, name: string): string[] {
   const found = csp.split(";").find((part) => part.trim().startsWith(`${name} `));
   return found === undefined ? [] : found.trim().split(/\s+/).slice(1);
@@ -97,7 +94,6 @@ const SIGNIN_PATH = "/auth/signin";
 
 const ACCOUNT_EMAIL = "ada@example.com";
 
-/** The console channel's line parsed back into its record, or nothing for a line it did not write. */
 function loggedRecord(line: string): Record<string, unknown> | undefined {
   try {
     return JSON.parse(line) as Record<string, unknown>;
@@ -106,7 +102,6 @@ function loggedRecord(line: string): Record<string, unknown> | undefined {
   }
 }
 
-/** The notifier's lines logged since `mark`, waited for because it runs in the work the sign-in hands to `waitUntil`. */
 async function notifierLinesSince(mark: number): Promise<string[]> {
   const deadline = Date.now() + 5_000;
   for (;;) {

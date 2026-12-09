@@ -828,7 +828,7 @@ test.describe("the showcase's dialog band", () => {
     expect(placement).toEqual({ position: "static", margin: "0px", containedVertically: true });
   });
 
-  test("still gives a modal dialog the 1rem viewport gutter it centres in", async ({ page }) => {
+  test("still gives a modal dialog the 1rem viewport gutter it centers in", async ({ page }) => {
     await page.goto("/showcase/ui/interactive");
 
     await page.locator(`${MAIN} [data-slot~='dialog-trigger'][commandfor='show-dialog']`).click();

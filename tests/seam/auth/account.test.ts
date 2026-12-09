@@ -18,7 +18,6 @@ function envOver(db: unknown): AppEnv {
   return { ...createMinimumEnv(), DB: db, RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;
 }
 
-/** A settled account on a real SQLite database, so the session fixture's sign-in and step-up record real events. */
 async function settledAccount() {
   const db = await openBunD1();
   const hex = USER_ID.replaceAll("-", "");

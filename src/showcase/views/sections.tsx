@@ -2,7 +2,12 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 
 import { CoreIcon } from "@assets";
-import { createDependentSelectAttrs, inlineValidation, createLiveSearchAttrs, createPaginatedTableLinkAttrs } from "@y-core/forge/render/htmx";
+import {
+  createDependentSelectAttrs,
+  createInlineValidationAttrs,
+  createLiveSearchAttrs,
+  createPaginatedTableLinkAttrs,
+} from "@y-core/forge/render/htmx";
 import type { FC } from "@y-core/forge/render/jsx";
 import { APPEARANCES, TONES } from "@y-core/forge/ui/contracts";
 import { Button, FormField, Input, Select } from "@y-core/forge/ui/core";
@@ -43,7 +48,7 @@ export const ValidateFragment: FC<{ data: ValidateData }> = ({ data }) => {
         placeholder='you@example.com'
         value={data.email}
         field={{ name: "email", error: showError ? "Please enter a valid email address." : "", description: isValid }}
-        {...inlineValidation({ get: SHOWCASE_PATHS.api.validate, target: `#${SHOW_VALIDATE_ID}`, trigger: "change delay:200ms, blur" })}
+        {...createInlineValidationAttrs({ get: SHOWCASE_PATHS.api.validate, target: `#${SHOW_VALIDATE_ID}`, trigger: "change delay:200ms, blur" })}
       />
       {showError ? (
         <FormField.Error name='email'>
@@ -197,7 +202,7 @@ export const ValidateSection: FC = () => (
       <ValidateFragment data={{ email: "", valid: false }} />
     </div>
     <CatalogNote>
-      Uses <code>inlineValidation()</code> from <code>@y-core/forge/render/htmx</code>.
+      Uses <code>createInlineValidationAttrs()</code> from <code>@y-core/forge/render/htmx</code>.
     </CatalogNote>
   </CatalogPanel>
 );

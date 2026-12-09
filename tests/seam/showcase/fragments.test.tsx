@@ -62,9 +62,8 @@ async function bodyOf(path: string): Promise<string> {
   return (await get(path)).text();
 }
 
-// The icon's metrics belong to the generated sprite, so a fragment is matched with each icon cut
-// out, and the icons are matched by the sprite symbol they reference.
 function withoutIcons(html: string): { markup: string; icons: string[] } {
+  // An icon's metrics belong to the generated sprite, so an icon is matched by the symbol it references.
   const icons = [...html.matchAll(/<use href="([^"]*)"><\/use>/g)].map((match) => match[1] as string);
   return { markup: html.replace(/<svg\b[^>]*>[^]*?<\/svg>/g, ""), icons };
 }
@@ -159,7 +158,7 @@ describe("search fragment", () => {
     expect(await bodyOf("/showcase/ui/api/search?q=button")).toBe(SEARCH_BUTTON);
   });
 
-  it("shows the no-match message for an unrecognised term", async () => {
+  it("shows the no-match message for an unrecognized term", async () => {
     expect(await bodyOf("/showcase/ui/api/search?q=zzznomatch")).toBe(SEARCH_NONE);
   });
 
@@ -255,9 +254,9 @@ const oobBody = (item: string) =>
   `<div hx-swap-oob="beforeend:#show-oob-log"><li>Added ${item}</li></div><span id="show-oob-badge" class="text-sm text-muted-foreground" hx-swap-oob="outerHTML:#show-oob-badge">Last added: ${item}</span>`;
 
 const validationErrors = (items: readonly string[]) =>
-  `<div class="rounded-2xl border border-status-danger-border bg-status-danger-subtle px-4 py-3 text-sm text-status-danger-subtle-foreground" data-announce-failure="Please correct the following fields."><p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5">${items.map((item) => `<li>${item}</li>`).join("")}</ul></div>`;
+  `<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-destructive)] [--tone-fg:var(--color-destructive-foreground)] [--tone-text:var(--color-destructive-text)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft-border:var(--color-status-danger-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-announce-failure="Please correct the following fields."><p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5">${items.map((item) => `<li>${item}</li>`).join("")}</ul></div>`;
 const VALIDATE_FORM_PASSED =
-  '<div class="rounded-2xl border border-status-success-border bg-status-success-subtle px-4 py-3 text-sm text-status-success-subtle-foreground" data-success><p>Looks good — nothing was saved.</p></div>';
+  '<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-success)] [--tone-fg:var(--color-success-foreground)] [--tone-text:var(--color-success-text)] [--tone-soft:var(--color-status-success-subtle)] [--tone-soft-fg:var(--color-status-success-subtle-foreground)] [--tone-soft-border:var(--color-status-success-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-success><p>Looks good — nothing was saved.</p></div>';
 
 const headersBody = (rows: readonly [string, string][]) =>
   `<dl id="show-headers-result" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">${rows

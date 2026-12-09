@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-/** The reference loopback-https shape: the page over https, then its assets. */
-
 const ORIGIN = "https://127.0.0.1:8788";
 
 test("home renders over loopback https", async ({ page }) => {

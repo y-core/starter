@@ -12,10 +12,9 @@ import { sectionBodies } from "./coverage.fixture";
 
 const page = (which: ShowcasePage) => render(<ShowcaseContent data={{ turnstile: TURNSTILE_DEMO_DEFAULTS }} page={which} />);
 
-// Cut at the close tag: `sectionBodies` slices to the next section, so the last section on a page
-// would otherwise swallow the shared FlashContainer that follows the body.
 const bodyOf = async (which: ShowcasePage, id: string) => {
   const body = sectionBodies(await page(which)).get(id) ?? "";
+  // `sectionBodies` slices to the next section, so the page's last one would swallow the shared FlashContainer.
   const end = body.indexOf("</section>");
   return end === -1 ? body : body.slice(0, end);
 };
@@ -56,7 +55,7 @@ describe("FlashSection", () => {
 
   it("renders the out-of-band wrapper hidden, since it is an instruction and not page content", async () => {
     const body = await bodyOf("htmx", "flash");
-    expect(/<div hidden><div hx-swap-oob="beforeend:#flash-container">/.test(body)).toBe(true);
+    expect(findTag(readInnerMarkup(findElement(body, "div", "hidden")))).toBe('<div hx-swap-oob="beforeend:#flash-container">');
   });
 });
 

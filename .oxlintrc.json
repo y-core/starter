@@ -1,11 +1,5 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "extends": ["./node_modules/@y-core/forge/src/tooling/config/oxlint.base.json"],
-  "ignorePatterns": [".forge/**", ".types/**"],
-  "overrides": [
-    // feature:showcase:begin
-    // The showcase demonstrates `ui/core`, so a raw control there would demonstrate what the catalog forbids.
-    { "files": ["src/showcase/**"], "rules": { "forge/catalog-wrong-raw-input": "error" } }
-    // feature:showcase:end
-  ]
+  "ignorePatterns": [".forge/**", ".types/**"]
 }
