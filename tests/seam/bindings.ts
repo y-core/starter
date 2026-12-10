@@ -3,6 +3,7 @@ import { createFakeD1, createFakeR2 } from "@y-core/forge/testing"; // feature:d
 
 import type { AppEnv } from "../../src/app/types";
 import { CONFIG_ENV } from "../env";
+import { createFakeIssuer } from "./auth/issuer"; /* feature:auth */
 
 // feature:db:begin
 
@@ -34,6 +35,7 @@ export function createTestBindings(): Record<string, unknown> {
   const bindings: Record<string, unknown> = {};
   bindings.DB = createFakeD1(); // feature:db
   bindings.BACKUPS = createFakeR2(backupObjects(new Date().toISOString())); // feature:db
+  bindings.AUTH = createFakeIssuer().binding; // feature:auth
   return bindings;
 }
 

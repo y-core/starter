@@ -1,4 +1,3 @@
-import { APPROVAL_TTL_MS, AUTH_OTP_TTL_MS } from "@y-core/forge/auth"; /* feature:auth */
 import { defineSecrets } from "@y-core/forge/config";
 import { CSRF_MAX_AGE_MS_DEFAULT } from "@y-core/forge/form";
 import { WebhookSecretSchema } from "@y-core/forge/security"; /* feature:showcase */
@@ -20,7 +19,6 @@ const secrets = defineSecrets({
         ttlMs: [
           CSRF_MAX_AGE_MS_DEFAULT,
           ANONYMOUS_SESSION_MAX_AGE_SECONDS_DEFAULT * 1000, // feature:auth
-          APPROVAL_TTL_MS, // feature:auth
           FLASH_MAX_AGE_SECONDS_DEFAULT * 1000, // feature:showcase
           MAX_SIGNED_URL_LIFETIME * 1000, // feature:showcase
         ],
@@ -29,11 +27,10 @@ const secrets = defineSecrets({
     ],
   },
   // feature:auth:begin
-  AUTH_KEY: { kind: "root", domain: "auth", guards: [{ kind: "ttl", ttlMs: [AUTH_OTP_TTL_MS] }, { kind: "at-rest" }] },
-  ADMIN_APPROVAL_CODE: {
+  AUTH_CLIENT_SECRET: {
     kind: "provided",
-    source: `the code an account presents to claim the first administrator role — ${OPENSSL_HEX}`,
-    schema: v.pipe(v.string(), v.minLength(32)),
+    source: "set on this app by `forge auth client add`, run from the auth host with `--app` pointing here",
+    schema: v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{43}$/)),
   },
   // feature:auth:end
   // feature:email:begin

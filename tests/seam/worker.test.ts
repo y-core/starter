@@ -15,7 +15,7 @@ import {
 import { securityHeaders } from "../../src/app/config";
 import type { AppEnv } from "../../src/app/types";
 import { routes } from "../../src/routes";
-import { createWorker } from "../../src/worker";
+import { createWorker, createWorkerModule } from "../../src/worker";
 import { app, worker } from "./app";
 import { SITE_ORIGIN, createMinimumEnv } from "./bindings";
 import { PRODUCTION_CSP, normalizedCsp } from "./headers";
@@ -33,6 +33,16 @@ describe("the worker module", () => {
   it("serves a request through the named app", async () => {
     const res = await worker.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), MINIMUM_ENV, createFakeExecutionContext());
     expect(res.status).toBe(200);
+  });
+
+  it("builds the app once per isolate, from the first request's env", async () => {
+    const built: AppEnv[] = [];
+    const module = createWorkerModule((env) => (built.push(env), app));
+    const first = createMinimumEnv();
+    await module.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), first, createFakeExecutionContext());
+    await module.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), createMinimumEnv(), createFakeExecutionContext());
+
+    expect(built).toEqual([first]);
   });
 });
 
@@ -104,8 +114,6 @@ describe("GET /* (404 catch-all)", () => {
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
-  // Each path into the one `notFound` hook is exercised separately, because `assets` picks the code
-  // path and must never pick the answer.
   it("renders the same page when the ASSETS binding is absent", async () => {
     const res = await app.request("/unknown-page", {}, { ...MINIMUM_ENV, ASSETS: undefined } as unknown as AppEnv);
     expect(res.status).toBe(404);
@@ -122,9 +130,7 @@ describe("GET /* (404 catch-all)", () => {
     expect(await res.text()).not.toContain("unknown-page-echo-probe");
   });
 
-  // This app declines `methodMismatch: "advertise"`, so the property under test is that the two
-  // answers are indistinguishable — a prober learns no URL from the difference.
-  it("answers a wrong method on a registered URL exactly as it answers an unregistered URL", async () => {
+  it("answers a wrong method on a registered URL exactly as it answers an unregistered URL, so a prober learns no URL", async () => {
     const mismatch = await app.request(routes.health.href(), { method: "DELETE" }, MINIMUM_ENV);
     const unregistered = await app.request("/no-such-url", { method: "DELETE" }, MINIMUM_ENV);
 
@@ -142,7 +148,7 @@ describe("GET /* (404 catch-all)", () => {
 describe("an unhandled error", () => {
   const throwingRouteMap = route({ boom: get("/fixture/boom") });
   const capture = captureLogs();
-  const throwingApp = createWorker(securityHeaders, () => [capture.channel]);
+  const throwingApp = createWorker(securityHeaders, createMinimumEnv(), () => [capture.channel]);
   throwingApp.map(
     throwingRouteMap,
     createController(throwingRouteMap, {
@@ -165,8 +171,6 @@ describe("an unhandled error", () => {
     expect(findElement(body, "p", 'class="mt-4 text-sm"')).toBe(`<p class="mt-4 text-sm">Reference: ${requestId}</p>`);
   });
 
-  // The boundary writes `Unhandled error` before any `onError` runs, so the page `createErrorPage`
-  // renders still leaves one record, which the capture channel receiving shows took the app's channels.
   it("logs one Unhandled error, carrying the request id, through the app's channels", async () => {
     const mark = capture.records.length;
     const res = await throwingApp.request(throwingRouteMap.boom.href(), {}, MINIMUM_ENV);

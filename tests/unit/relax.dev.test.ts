@@ -1,8 +1,4 @@
 import { afterEach, describe, expect, it } from "bun:test";
-// feature:auth:begin
-
-import { captureLogs } from "@y-core/forge/testing";
-// feature:auth:end
 
 import { createDevWiring, devWiring } from "../../src/app/relax.dev";
 import { devWiring as strictDevWiring } from "../../src/app/relax.strict";
@@ -35,16 +31,6 @@ describe("the wiring a `forge cf dev` build arms", () => {
     expect(wiring.mount).toBe(mountLogViewer);
     expect(wiring.nav).toBe(logsNav);
   });
-  // feature:auth:begin
-
-  it("hands the auth group a notifier that writes the address and the code", async () => {
-    const capture = captureLogs();
-    const notifier = createDevWiring().notifier?.([capture.channel]);
-    await notifier?.send({ kind: "otp", to: "ada@example.com", code: "482913", expiresAt: 0 }, new AbortController().signal);
-
-    expect(capture.records).toMatchObject([{ message: "auth.notify", data: { kind: "otp", expiresAt: 0, to: "ada@example.com", code: "482913" } }]);
-  });
-  // feature:auth:end
 });
 
 describe("the wiring every other build resolves to", () => {

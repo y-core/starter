@@ -1,48 +1,17 @@
 {
   "version": 6,
   "desired": {
-    "@y-core/forge/auth/schema.sql": "9a563765b3e6f6b5962e33386bc797fa5a472fc05c9b90e468bf2c0d3c8963a8",
+    "@y-core/forge/auth/relying/schema.sql": "4302c5bde00562d90643f42c9ac06b93f132ebdc564efff8107ce018559d6be4",
     "src/showcase/schema.sql": "3b042878a8cfe910a49554f0681e81d10c474742c403500e4c1fd29d7e1eff5b"
   },
   "declared": {
-    "@y-core/forge/auth/schema.sql": [
-      "auth_access_tokens",
-      "auth_access_tokens_lapsed",
-      "auth_access_tokens_token_hash",
-      "auth_access_tokens_user_id",
-      "auth_challenges",
-      "auth_challenges_expires_at",
-      "auth_credentials",
-      "auth_credentials_credential_id",
-      "auth_credentials_user_id",
-      "auth_factors",
-      "auth_factors_user_kind",
-      "auth_identity_links",
-      "auth_identity_links_provider_subject",
-      "auth_identity_links_user_id",
-      "auth_nonces",
-      "auth_nonces_expires_at",
-      "auth_otp_budget",
-      "auth_otp_state",
-      "auth_recovery_codes",
-      "auth_recovery_codes_user_hash",
-      "auth_security_events",
-      "auth_security_events_user_id",
-      "auth_sessions",
-      "auth_sessions_expires_at",
-      "auth_sessions_user_id",
-      "auth_user_tombstones",
-      "auth_users",
-      "auth_users_active_admin",
-      "auth_users_email_key",
-      "auth_users_tombstone",
-      "auth_users_unverified_created_at",
-      "auth_users_webauthn_id"
+    "@y-core/forge/auth/relying/schema.sql": [
+      "auth_deletion_cursor"
     ],
     "src/showcase/schema.sql": [
       "showcase_notes",
       "showcase_notes_topic_id"
     ]
   },
-  "migrationsDigest": "7027ffb324d974b6d4916ccc173f44ed5bac5dcb15afce1d5b8ff873cdaae160"
+  "migrationsDigest": "c6435969275888e418b2139573a66f274026f43728deda26d484cf02c75eb5ee"
 }

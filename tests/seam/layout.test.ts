@@ -6,6 +6,8 @@ import { readAttribute, readAttributes, readClasses, findElement, findTag } from
 import { app } from "./app";
 import { createMinimumEnv } from "./bindings";
 
+const BRAND = 'aria-label="Forge Studio — Home"';
+
 const MINIMUM_ENV = createMinimumEnv();
 
 const NOINDEX = '<meta name="robots" content="noindex">';
@@ -162,8 +164,6 @@ describe("Layout — brand link identity vs navigation", () => {
 });
 
 describe("Layout — the brand link on every page the shell renders", () => {
-  const BRAND = 'aria-label="Forge Studio — Home"';
-
   it("points the home page's brand link at /", async () => {
     expect(readAttribute(await getHomeHtml(), "href", BRAND)).toBe("/");
   });
@@ -179,15 +179,17 @@ describe("Layout — the brand link on every page the shell renders", () => {
     expect(res.status).toBe(404);
     expect(readAttribute(await res.text(), "href", BRAND)).toBe("/");
   });
-  // feature:showcase:begin
+});
+// feature:showcase:begin
 
+describe("Layout — the brand link on every page the shell renders — slice pages", () => {
   it("points a slice page's brand link at /", async () => {
     const res = await app.request("/showcase/ui", {}, MINIMUM_ENV);
     expect(res.status).toBe(200);
     expect(readAttribute(await res.text(), "href", BRAND)).toBe("/");
   });
-  // feature:showcase:end
 });
+// feature:showcase:end
 
 describe("Layout — ThemeToggle single instance", () => {
   it('renders data-scope="theme" exactly once', async () => {
@@ -215,7 +217,6 @@ describe("Layout — skip link", () => {
 });
 
 describe("Layout — hamburger/close sprite pair", () => {
-  // Read off the manifest rather than spelled out, because the sprite path carries a content hash.
   it("renders both the hamburger and close icon refs in the toggle summary, and neither panel glyph", async () => {
     const sprite = assets.path("svg/sprite.svg");
     const toggle = findElement(await getHomeHtml(), "summary", 'data-slot="navbar-toggle"');

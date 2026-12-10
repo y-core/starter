@@ -1,106 +1,68 @@
 import { expect, test } from "@playwright/test";
-import { CSRF_FIELD_DEFAULT, FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/testing/form";
 import { serveWorker } from "@y-core/forge/testing/harness";
 import type { ServedWorker } from "@y-core/forge/testing/harness";
 
-const SIGNIN_PATH = "/auth/signin";
+import { COMPANIONS } from "../companions";
 
-const TURNSTILE_FIELD = "cf-turnstile-response";
+const ISSUER = "https://auth.example.test";
+const CLIENT_ID = "01920000-0000-7000-8000-0000000000c1";
 
 let served: ServedWorker;
 
-function caller(n: number): string {
-  // The auth group's limit counts the minting GET as well as the POST, so cases never share a caller.
-  return `10.0.0.${n}`;
-}
-
 test.beforeAll(async () => {
   test.setTimeout(200_000);
-  served = await serveWorker({ config: "./wrangler.jsonc", dev: true });
+  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, vars: { AUTH_ISSUER: ISSUER, AUTH_CLIENT_ID: CLIENT_ID }, with: COMPANIONS });
 });
 
 test.afterAll(async () => {
   await served?.harness.close();
 });
 
-async function mint(ip: string): Promise<{ cookie: string; token: string }> {
-  const res = await fetch(`${served.origin}${SIGNIN_PATH}`, { headers: { "CF-Connecting-IP": ip } });
-  const html = await res.text();
-  const cookie = (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
-  const token = new RegExp(`name="${CSRF_FIELD_DEFAULT}" value="([^"]*)"`).exec(html)?.[1];
-  if (!cookie.startsWith("__Host-session=") || token === undefined) throw new Error("auth fixture: the sign-in page issued no session or no token");
-  return { cookie, token };
+function visit(path: string, ip: string, cookie?: string): Promise<Response> {
+  const headers: Record<string, string> = { "CF-Connecting-IP": ip, ...(cookie === undefined ? {} : { cookie }) };
+  return fetch(`${served.origin}${path}`, { redirect: "manual", headers });
 }
 
-async function signin(ip: string, cookie: string, body: URLSearchParams): Promise<Response> {
-  return fetch(`${served.origin}${SIGNIN_PATH}`, {
-    method: "POST",
-    redirect: "manual",
-    headers: {
-      "content-type": "application/x-www-form-urlencoded",
-      Origin: served.origin,
-      "Sec-Fetch-Site": "same-origin",
-      "CF-Connecting-IP": ip,
-      cookie,
-    },
-    body: body.toString(),
-  });
+function cookiesOf(res: Response): string {
+  return res.headers
+    .getSetCookie()
+    .map((line) => line.split(";")[0] ?? "")
+    .filter((pair) => !pair.endsWith("="))
+    .join("; ");
 }
 
-test.describe("POST /auth/signin under workerd", () => {
-  test("accepts a CSRF token sent only in the body field, answering 303 to /auth/verify", async () => {
-    const { cookie, token } = await mint(caller(1));
+test.describe("the relying routes under workerd, over the AUTH service binding", () => {
+  test("sends an anonymous visitor on /admin/backups to sign in, returning to the page", async () => {
+    const res = await visit("/admin/backups", "10.0.1.1");
 
-    const res = await signin(
-      caller(1),
-      cookie,
-      new URLSearchParams({ email: "ada@example.com", [CSRF_FIELD_DEFAULT]: token, [TURNSTILE_FIELD]: "any-string" }),
-    );
-
-    expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/auth/verify");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/auth/signin?next=%2Fadmin%2Fbackups");
   });
 
-  test("admits a sign-in whose Turnstile token the always-pass testing secret verifies, answering 303 to /auth/verify", async () => {
-    const { cookie, token } = await mint(caller(4));
+  test("sends a sign-in to the auth host's /authorize with this client, its callback and an S256 challenge", async () => {
+    const res = await visit("/auth/signin", "10.0.1.2");
+    const target = new URL(res.headers.get("location") ?? "");
 
-    const res = await signin(
-      caller(4),
-      cookie,
-      new URLSearchParams({ email: "ada@example.com", [CSRF_FIELD_DEFAULT]: token, [TURNSTILE_FIELD]: "a-solved-widget" }),
-    );
-
-    expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/auth/verify");
+    expect(res.status).toBe(302);
+    expect(`${target.origin}${target.pathname}`).toBe(`${ISSUER}/authorize`);
+    expect(target.searchParams.get("client_id")).toBe(CLIENT_ID);
+    expect(target.searchParams.get("redirect_uri")).toBe(`${served.origin}/auth/callback`);
+    expect(target.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(target.searchParams.get("code_challenge")).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
-  test("refuses a sign-in carrying no Turnstile token with 422 and the challenge refusal", async () => {
-    const { cookie, token } = await mint(caller(5));
+  test("signs an administrator in through the callback, whose session the binding then resolves on /admin/backups", async () => {
+    const ip = "10.0.1.3";
+    const started = await visit("/auth/signin?next=%2Fadmin%2Fbackups", ip);
+    const state = new URL(started.headers.get("location") ?? "").searchParams.get("state") ?? "";
+    const callback = await visit(`/auth/callback?${new URLSearchParams({ code: "c0de", state, iss: ISSUER })}`, ip, cookiesOf(started));
 
-    const res = await signin(caller(5), cookie, new URLSearchParams({ email: "ada@example.com", [CSRF_FIELD_DEFAULT]: token }));
+    expect(callback.status).toBe(303);
+    expect(callback.headers.get("location")).toBe("/admin/backups");
 
-    expect(res.status).toBe(422);
-    expect(/<p data-slot="field-error"[^>]*>(?:<svg[\s\S]*?<\/svg>)?([^<]*)<\/p>/.exec(await res.text())?.[1]).toBe(
-      "Verification failed. Please try again.",
-    );
-  });
+    const page = await visit("/admin/backups", ip, cookiesOf(callback));
 
-  test("refuses a sign-in carrying no token anywhere with 403", async () => {
-    const { cookie } = await mint(caller(2));
-
-    const res = await signin(caller(2), cookie, new URLSearchParams({ email: "ada@example.com" }));
-
-    expect(res.status).toBe(403);
-    expect(await res.text()).toBe("Forbidden");
-  });
-
-  test("refuses a body over the form cap with 413, token and all", async () => {
-    const { cookie, token } = await mint(caller(3));
-    const body = new URLSearchParams({ email: "ada@example.com", [CSRF_FIELD_DEFAULT]: token, pad: "x".repeat(FORM_MAX_BYTES_DEFAULT) });
-
-    const res = await signin(caller(3), cookie, body);
-
-    expect(res.status).toBe(413);
-    expect(await res.text()).toBe("Payload Too Large");
+    expect(page.status).toBe(200);
+    expect(/<title>([^<]*)<\/title>/.exec(await page.text())?.[1]).toBe("Backups — Forge Studio");
   });
 });

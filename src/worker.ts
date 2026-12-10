@@ -16,11 +16,9 @@ import {
   adminForbiddenController,
   authAccountNav,
   authGuardedRoutes,
-  createAuthApproval,
   createAuthMiddleware,
-  createConsoleNotifier,
-  purgeAuthStores,
-  purgeStaleTotpStores,
+  createAuthRelying,
+  pullAuthDeletions,
   registerAuth,
 } from "./auth/mod";
 // feature:auth:end
@@ -37,8 +35,9 @@ import { createShowcaseMiddleware, registerShowcase, showcaseCsrf, showcaseNav }
 const productionChannels: AppLogChannels = (env) =>
   env.LOGS_KV ? [createConsoleChannel(), createKvLogChannel(env.LOGS_KV)] : [createConsoleChannel()];
 
+// `env` is the first request's: a slice whose wiring reads a var at registration is built once per isolate from it.
 /** Builds the Forge app against the given CSP, widened by whatever `#app/relax` resolves to, logging to `logChannels`. */
-export function createWorker(security: SecurityHeadersOptions, logChannels: AppLogChannels = productionChannels) {
+export function createWorker(security: SecurityHeadersOptions, env: AppEnv, logChannels: AppLogChannels = productionChannels) {
   const wiring = devWiring();
   const primaryNav: AppPrimaryNav = createPrimaryNav([
     showcaseNav, // feature:showcase
@@ -65,17 +64,13 @@ export function createWorker(security: SecurityHeadersOptions, logChannels: AppL
     notFound: notFoundController,
     onError: createErrorPage<AppEnv>({ stylesheetHref: assets.path("css/main.css"), homeHref: routes.home.href() }),
   });
-  const approval = createAuthApproval(authGuardedRoutes.approval); /* feature:auth */
+  const auth = createAuthRelying(env); /* feature:auth */
   const middleware: MiddlewareContribution<AppEnv>[] = [];
   middleware.push(createDatabaseMiddleware()); /* feature:db */
   middleware.push(createRateLimitMiddleware()); /* feature:rate-limit */
   middleware.push(createShowcaseMiddleware()); /* feature:showcase */
   middleware.push(createContactMiddleware()); /* feature:contact */
-  // feature:auth:begin
-  const notifierFor = wiring.notifier ?? createConsoleNotifier;
-  middleware.push(createAuthMiddleware(approval, adminForbiddenController, authGuardedRoutes, (env) => notifierFor(logChannels(env))));
-  middleware.push(approval.contribution);
-  // feature:auth:end
+  middleware.push(createAuthMiddleware(auth.services, adminForbiddenController, authGuardedRoutes)); /* feature:auth */
   const csrfScopes: AppCsrfScope[] = [
     showcaseCsrf, // feature:showcase
     contactCsrf, // feature:contact
@@ -84,36 +79,32 @@ export function createWorker(security: SecurityHeadersOptions, logChannels: AppL
   registerRoutes(app, slots, health);
   registerShowcase(app); /* feature:showcase */
   registerContact(app); /* feature:contact */
-  registerAuth(app, approval); /* feature:auth */
+  registerAuth(app, auth); /* feature:auth */
   wiring.mount?.(app);
   applyAssets(app);
   return app;
 }
 
-/** The production app, exported by name so tests can reach `app.request` without the module wrapper. */
-export const app = createWorker(securityHeaders);
-
-/** Wraps an app as the module a Wrangler entry point exports. */
-export function createWorkerModule(forge: ReturnType<typeof createWorker>) {
+/** Wraps an app builder as the module a Wrangler entry point exports, building the app once per isolate from the first request's env. */
+export function createWorkerModule(build: (env: AppEnv) => ReturnType<typeof createWorker>) {
+  let forge: ReturnType<typeof createWorker> | undefined;
   return {
-    // A module object rather than the app itself: `fetch` is a method on the Forge instance, so it is
-    // bound here.
-    fetch: (request: Request, env: AppEnv, ctx: ExecutionContext) => forge.fetch(request, env, ctx),
+    fetch: (request: Request, env: AppEnv, ctx: ExecutionContext) => {
+      forge ??= build(env);
+      return forge.fetch(request, env, ctx);
+    },
   };
 }
 // feature:auth:begin
 
-/** The worker module's `scheduled` handler, purging the auth stores and logging to `logChannels`. */
+/** The worker module's `scheduled` handler, pulling the auth host's account deletions and logging to `logChannels`. */
 export function createScheduled(logChannels: AppLogChannels = productionChannels) {
   // The cron is a second entry point, not a route, so `scheduled` has nowhere else to live.
-  return async (_event: ScheduledController, env: AppEnv, _ctx: ExecutionContext) => {
-    await purgeAuthStores(env, logChannels(env));
-    await purgeStaleTotpStores(env, logChannels(env));
-  };
+  return (_event: ScheduledController, env: AppEnv, _ctx: ExecutionContext) => pullAuthDeletions(env, logChannels(env));
 }
 // feature:auth:end
 
-const workerModule: ExportedHandler<AppEnv> = createWorkerModule(app);
+const workerModule: ExportedHandler<AppEnv> = createWorkerModule((env) => createWorker(securityHeaders, env));
 workerModule.scheduled = createScheduled(); // feature:auth
 
 export default workerModule;

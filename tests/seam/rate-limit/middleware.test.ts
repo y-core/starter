@@ -13,7 +13,7 @@ import { createMinimumEnv } from "../bindings";
 const probeRouteMap = route({ probe: get("/fixture/rate-limit") });
 
 function createProbeApp() {
-  const probed = createWorker(securityHeaders, quietChannels);
+  const probed = createWorker(securityHeaders, createMinimumEnv(), quietChannels);
   probed.map(
     probeRouteMap,
     createController(probeRouteMap, {

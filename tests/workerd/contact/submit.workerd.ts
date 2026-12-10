@@ -3,6 +3,8 @@ import { CSRF_FIELD_DEFAULT } from "@y-core/forge/testing/form";
 import { serveWorker } from "@y-core/forge/testing/harness";
 import type { ServedWorker } from "@y-core/forge/testing/harness";
 
+import { COMPANIONS } from "../companions";
+
 const VALID = {
   name: "Jane Example",
   email: "jane@example.com",
@@ -21,7 +23,7 @@ let served: ServedWorker;
 
 test.beforeAll(async () => {
   test.setTimeout(200_000);
-  served = await serveWorker({ config: "./wrangler.jsonc", dev: true });
+  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, with: COMPANIONS });
 });
 
 test.afterAll(async () => {
@@ -85,8 +87,6 @@ test.describe("POST /api/contact under workerd", () => {
     expect(refusedFields(await res.text())).toEqual(["email"]);
   });
 
-  // A tripped guard answers a 422 naming the schema's first field, indistinguishable on the response
-  // alone from a wrong `name` — the warn line is the only thing telling the two apart.
   test("refuses a submission carrying no Turnstile token, and says so in the log", async () => {
     const mark = logMark();
 

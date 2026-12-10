@@ -74,7 +74,10 @@ describe("renderShowcaseMarkdown svg fences", () => {
     const fence =
       '```svg\n<svg viewBox="0 0 10 10" onload="alert(1)"><script>alert(1)</script><circle id="dot" cx="5" cy="5" r="4" onerror="alert(1)"/><use href="#dot"/></svg>\n```';
 
-    expect(render(fence)).toBe('<svg viewBox="0 0 10 10"><circle id="gv-dot" cx="5" cy="5" r="4"></circle><use href="#gv-dot"></use></svg>');
+    const html = render(fence);
+    const id = /<circle id="(gv-[0-9a-z]+-dot)"/.exec(html)?.[1];
+
+    expect(html).toBe(`<svg viewBox="0 0 10 10"><circle id="${id}" cx="5" cy="5" r="4"></circle><use href="#${id}"></use></svg>`);
   });
 
   it("falls back to an escaped code block when the svg does not parse", () => {

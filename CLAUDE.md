@@ -9,10 +9,10 @@ and forge's consumer docs in the installed package's `docs/`. Cite the canon by 
 adds no governing document and keeps no `docs/`**: a ruling that binds only this app is a budgeted comment at the code it governs, and one that
 would bind every forge app is filed against forge.
 
-Agents are `cc-plan` → `cc-dev` → `cc-test`, with `cc-doc`, `cc-tester` and `cc-reviewer`. A task moved to review ends with the `handoff` skill,
-which records its scope, `uncommitted` or `HEAD~<n>..HEAD`, and dispatches `cc-reviewer` to review it in place. On a clean verdict `cc-tester`
-runs the full gate, and the task is committed on `main` once the user approves the commit; the user pushes (`AGENT_WORKFLOW.md` §5b). A release
-the user asked for goes through the `release` skill, which commits and tags the release on `main` (`AGENT_WORKFLOW.md` §4b). A code review
+Agents are `cc-plan` → `cc-dev` → `cc-test`, with `cc-doc`, `cc-tester`, `cc-prereview` and `cc-reviewer`. A task moved to review ends with the
+`handoff` skill, which records its scope, `uncommitted` or `HEAD~<n>..HEAD`, and dispatches `cc-reviewer` to review it in place. On a clean verdict
+`cc-tester` runs the full gate, and the task is committed on `main` once the user approves the commit; the user pushes (`AGENT_WORKFLOW.md` §5b). A
+release the user asked for goes through the `release` skill, which commits and tags the release on `main` (`AGENT_WORKFLOW.md` §4b). A code review
 starts with the `warden-review` skill.
 
 Sessions and agents work in `/src/starter`, the repository's own checkout, on `main`, one handoff at a time. No agent commits without the user's
@@ -50,8 +50,9 @@ the container cannot follow.
 
 ## Architecture
 
-**One composition root.** `src/worker.ts` exports `createWorker(security: SecurityHeadersOptions)`, which calls `createApp`, `registerMiddleware`,
-`registerRoutes` and `applyAssets` in that order (`APP_ARCHITECTURE.md` §1b), and exports the app by name so a test reaches `app.request`. What
+**One composition root.** `src/worker.ts` exports `createWorker(security, env)`, which calls `createApp`, `registerMiddleware`, `registerRoutes`
+and `applyAssets` in that order (`APP_ARCHITECTURE.md` §1b); the worker module builds it per isolate from the first request's `env`, and a
+test builds its own against the env it drives and reaches `app.request`. What
 development adds is a module the build selects: `createWorker` reads `#app/relax`, whose `forge-dev` target `src/app/relax.dev.ts` layers the
 live-reload hash onto the CSP and whose `default`, `src/app/relax.strict.ts`, adds nothing. **A `*.dev.ts` module is what only that target mounts**,
 such as the `/logs` viewer, and `validate-dev-boundary` and `validate-dev-bundle` keep every one out of a
@@ -80,8 +81,9 @@ deploy. An enumerable fact is read off the file that owns it: routes in `src/rou
 <!-- feature:contact:end -->
 <!-- feature:email:begin -->
 
-- **`src/email/`**: the MailChannels service and the `EMAIL_*` configuration; it joins its config
-  entries into `src/app/config.ts` by an `Object.assign` statement, the slice's one crossing.
+- **`src/email/`**: the mailer, forge's MailChannels transport signed with this deployment's sender
+  name, and the `EMAIL_*` configuration; it joins its config entries into `src/app/config.ts` by an
+  `Object.assign` statement, the slice's one crossing.
 
 <!-- feature:email:end -->
 <!-- feature:turnstile:begin -->
@@ -93,14 +95,14 @@ deploy. An enumerable fact is read off the file that owns it: routes in `src/rou
 <!-- feature:turnstile:end -->
 <!-- feature:auth:begin -->
 
-- **`src/auth/`**: sign-in, the account and admin pages, and forge's auth groups; it joins its config
-  entries into `src/app/config.ts` by an `Object.assign` statement. `src/worker.ts` hands
-  `createAuthMiddleware` its guarded routes, its 403 renderer and its notifier — the revealing one in
-  `auth.notify.dev.ts` comes through `#app/relax` — so the middleware imports none of them. The
-  first-admin claim sits behind one administrator approval, built once per worker by
-  `createAuthApproval` and handed to both its guard groups and the prompt `registerAuth` mounts; its
-  code is the `ADMIN_APPROVAL_CODE` secret. Its store and stale-TOTP purges run on the worker module's
-  `scheduled` member — a second entry point, which has nowhere else to live.
+- **`src/auth/`**: the relying half of central auth over `@y-core/forge/auth/relying` — accounts, sign-in,
+  passkeys and the first administrator live on the auth host `AUTH_ISSUER` names, reached over the `AUTH`
+  service binding. It joins its config entries into `src/app/config.ts` by an `Object.assign` statement,
+  mounts forge's sign-in, callback, step-up and sign-out routes under `/auth`, and gates `/admin/backups`
+  on the client's `admin` role. `src/worker.ts` builds its relying services from the first `env` and
+  hands `createAuthMiddleware` them, its guarded routes and its 403 renderer, so the middleware imports
+  none of them. Its deletion pull runs on the worker module's `scheduled` member — a second entry point,
+  which has nowhere else to live.
 
 <!-- feature:auth:end -->
 <!-- feature:db:begin -->
@@ -122,7 +124,7 @@ Put code in the layer its concern belongs to — concern first, then latency, th
 before adding one, and never duplicate a capability forge provides (`FORGE_CONSUMPTION.md` §1a). **Tests live in `tests/`, one directory per
 question:** `tests/unit/` a module alone, `tests/seam/` through the composition root, `tests/workerd/` under wrangler's harness, `tests/browser/`
 in a real browser; a spec's filename matches the source it covers. A dotted compound names a variant of a module (`home.content.ts`,
-`auth.notify.ts`); anything else multi-word is kebab-case.
+`secrets.fixtures.ts`); anything else multi-word is kebab-case.
 
 | Adding… | Goes to | Recipe |
 | --- | --- | --- |

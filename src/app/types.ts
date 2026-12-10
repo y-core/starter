@@ -1,5 +1,5 @@
 import type { Forge, MiddlewareCsrfPolicy } from "@y-core/forge/app";
-import type { AuthNotifier } from "@y-core/forge/auth"; /* feature:auth */
+import type { AuthBackChannelBinding } from "@y-core/forge/auth/relying"; /* feature:auth */
 import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
 import type { LogChannel } from "@y-core/forge/logging";
 import type { SecurityHeadersOptions } from "@y-core/forge/security";
@@ -29,8 +29,13 @@ export interface RenderContext {
 /** What one slice adds to the app's CSRF policy: targets whose tokens bind no session, and paths it neither mints nor verifies on. @public */
 export type AppCsrfScope = Pick<MiddlewareCsrfPolicy, "unboundPaths" | "exclude">;
 
+/** The bindings `forge cf gen env` types as a bare `Fetcher`, retyped as the RPC methods they expose. @public */
+export interface AppRpcBindings {
+  AUTH: AuthBackChannelBinding; // feature:auth
+}
+
 /** This Worker's bindings, as declared in `wrangler.jsonc`. @public */
-export type AppEnv = Env;
+export type AppEnv = Omit<Env, keyof AppRpcBindings> & AppRpcBindings;
 
 /** The channels every logger this app builds writes to, chosen per env. @public */
 export type AppLogChannels = (env: AppEnv) => LogChannel[];
@@ -45,5 +50,4 @@ export interface DevWiring {
   mount?: ((app: Forge<AppEnv>) => void) | undefined;
   /** The bar links to the routes `mount` registers. */
   nav?: AppNavContribution<string> | undefined;
-  notifier?: ((channels: LogChannel[]) => AuthNotifier) | undefined; // feature:auth
 }

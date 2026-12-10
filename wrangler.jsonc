@@ -17,7 +17,12 @@
   "vars": {
     // Each key root's active slot, `A` or `B`, flipped by `forge cf secret rotate`, never by hand.
     "APP_KEY_ACTIVE": "A",
-    "AUTH_KEY_ACTIVE": "A", // feature:auth
+    // feature:auth:begin
+    // The auth host this app signs its visitors in at, and the client id it registered this app under;
+    // `forge auth client add` prints the id and writes `AUTH_CLIENT_SECRET` beside it.
+    "AUTH_ISSUER": "https://auth.yourdomain.com",
+    "AUTH_CLIENT_ID": "00000000-0000-4000-8000-000000000000",
+    // feature:auth:end
     // feature:email:begin
     // Plain-text vars, not secrets: the envelope sender and the one address a submission is delivered
     // to. `EMAIL_FROM`'s domain is what MailChannels checks for Domain Lockdown, so it must stay a
@@ -42,9 +47,7 @@
     "required": [
       "APP_KEY_A",
       "APP_KEY_B",
-      "AUTH_KEY_A", // feature:auth
-      "AUTH_KEY_B", // feature:auth
-      "ADMIN_APPROVAL_CODE", // feature:auth
+      "AUTH_CLIENT_SECRET", // feature:auth
       "EMAIL_API_KEY", // feature:email
       "TURNSTILE_SECRET_KEY", // feature:turnstile
       "TURNSTILE_SITE_KEY", // feature:turnstile
@@ -75,9 +78,9 @@
   ],
   // feature:db:end
   // feature:auth:begin
-  // Hourly, because the purge is housekeeping: every read already holds a row against the clock, so
-  // an expired challenge or nonce is inert long before this reclaims its space.
+  // Hourly: the auth host keeps a deletion's tombstone for 90 days, so the pull has ample slack.
   "triggers": { "crons": ["0 * * * *"] },
+  "services": [{ "binding": "AUTH", "service": "auth-forge", "entrypoint": "AuthBackChannel" }],
   // feature:auth:end
   "ratelimits": [
     { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }, // feature:rate-limit
@@ -101,7 +104,8 @@
       "routes": [],
       "vars": {
         "APP_KEY_ACTIVE": "A",
-        "AUTH_KEY_ACTIVE": "A", // feature:auth
+        "AUTH_ISSUER": "https://auth-forge.devbox.test:8443", // feature:auth
+        "AUTH_CLIENT_ID": "01a26007-d2dd-72e1-9a98-64169ed55cc2", // feature:auth
         "EMAIL_FROM": "hello@yourdomain.com", // feature:email
         "EMAIL_TO": "hello@yourdomain.com", // feature:email
         "D1_DATABASE_ID": "db_local", // feature:db
@@ -110,9 +114,7 @@
         "required": [
           "APP_KEY_A",
           "APP_KEY_B",
-          "AUTH_KEY_A", // feature:auth
-          "AUTH_KEY_B", // feature:auth
-          "ADMIN_APPROVAL_CODE", // feature:auth
+          "AUTH_CLIENT_SECRET", // feature:auth
           "EMAIL_API_KEY", // feature:email
           "TURNSTILE_SECRET_KEY", // feature:turnstile
           "TURNSTILE_SITE_KEY", // feature:turnstile
@@ -131,6 +133,7 @@
         },
       ],
       // feature:db:end
+      "services": [{ "binding": "AUTH", "service": "auth-forge-dev", "entrypoint": "AuthBackChannel" }], // feature:auth
       "ratelimits": [
         { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }, // feature:rate-limit
         { "name": "SHOWCASE_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }, // feature:showcase

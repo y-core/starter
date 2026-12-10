@@ -145,9 +145,7 @@ test.describe("the customizer's levers", () => {
     expect(await paintedToken(page, "--gray-11")).toBe("#53667e");
   });
 
-  // The painter writes one `light-dark()` per property and never watches `<html>`'s class list, so
-  // the browser is what selects the branch — through the nested `var()` an `--accent-contrast` carries.
-  test("follow the dark class without the painter noticing it changed", async ({ page }) => {
+  test("follow the dark class through light-dark() without the painter noticing it changed", async ({ page }) => {
     await openCustomizer(page);
     expect(await paintedToken(page, "--gray-11")).toBe("#646464");
 
@@ -190,9 +188,7 @@ test.describe("the customizer's levers", () => {
     expect(await presetValue(page)).toBe("");
   });
 
-  // The painter writing `custom` back to the signal is what makes this work: one still reading
-  // `stone` would make the second pick an `Object.is` no-op, and nothing would move.
-  test("re-apply the preset a lever just left", async ({ page }) => {
+  test("re-apply the preset a lever just left, the painter having written custom back to the signal", async ({ page }) => {
     await openCustomizer(page);
 
     await choosePreset(page, "stone");
@@ -496,8 +492,6 @@ test.describe("the customizer's accent family", () => {
     expect(after.grayHex).toBe(before.grayHex);
   });
 
-  // The default-dials case is covered by SSR; what only the browser proves is that the repaint
-  // recomputes the number rather than reprinting the one the Worker rendered.
   test("recompute the accent pair live as the dials move, agreeing with SSR at both ends", async ({ page }) => {
     await openCustomizer(page);
 
@@ -571,8 +565,7 @@ test.describe("the customizer's copy controls", () => {
     expect(displayed).toContain("gh=120");
   });
 
-  // The branch every plain-HTTP deploy takes. The label must not lie about what happened.
-  test("say so and leave the label alone when the browser offers no clipboard", async ({ page }) => {
+  test("say so and leave the label alone when the browser offers no clipboard, as on a plain-HTTP deploy", async ({ page }) => {
     await openCustomizer(page);
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined }));
 

@@ -18,8 +18,7 @@ describe("GET /api/health", () => {
     expect(await response.json()).toEqual({ ok: true });
   });
 
-  // The slot check is the ring import's own strength rule, so a key too uniform to import never reaches the csrf check.
-  it("refuses to serve with a 500 when an APP_KEY slot is too uniform to be a key", async () => {
+  it("refuses to serve with a 500 when an APP_KEY slot is too uniform for the key ring to import", async () => {
     const weakRing = { ...MINIMUM_ENV, APP_KEY_A: "ab".repeat(32) } as AppEnv;
 
     const response = await app.request("/api/health", {}, weakRing);
@@ -96,8 +95,7 @@ describe("GET /", () => {
 const LOGS_ENV = { ...MINIMUM_ENV, LOGS_KV: createFakeKV() } as unknown as AppEnv;
 
 describe("GET /logs — the production entry", () => {
-  // Only a `forge cf dev` build mounts the viewer, so this is the router's own not-found, not a refusal.
-  it("serves no log viewer, answering the app's not-found page", async () => {
+  it("serves no log viewer outside a forge cf dev build, answering the app's not-found page", async () => {
     const res = await app.request("/logs", {}, LOGS_ENV);
     const text = await res.text();
     expect(res.status).toBe(404);

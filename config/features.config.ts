@@ -64,7 +64,6 @@ export default defineFeatures({
       directories: ["src/auth/", "tests/unit/auth/", "tests/seam/auth/", "tests/workerd/auth/"],
       seams: [
         "src/worker.ts",
-        "src/app/relax.dev.ts",
         "src/app/config.ts",
         "src/app/types.ts",
         "src/client/main.ts",
@@ -75,13 +74,13 @@ export default defineFeatures({
         "src/app/secrets.ts",
         "src/app/secrets.fixtures.ts",
         "tests/env.ts",
+        "tests/seam/bindings.ts",
+        "tests/workerd/companions.ts",
         "tests/unit/site.config.test.ts",
-        "tests/unit/relax.dev.test.ts",
-        "tests/workerd/dev.workerd.ts",
         "README.md",
         "CLAUDE.md",
       ],
-      requires: ["db", "rate-limit", "turnstile"],
+      requires: ["db", "rate-limit"],
     },
     // feature:auth:end
     // feature:db:begin

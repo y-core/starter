@@ -5,7 +5,7 @@ import { postAsEngine } from "../caller";
 
 test.beforeEach(({ context, browserName, baseURL }) => postAsEngine(context, browserName, baseURL));
 
-test("contact POST is not refused as a cross-origin request", async ({ page }) => {
+test("contact POST passes the origin guard, drawing the placeholder site key's 422 rather than a 403", async ({ page }) => {
   await page.goto("/");
 
   const posted = page.waitForResponse((response) => response.url().endsWith("/api/contact") && response.request().method() === "POST");
@@ -16,9 +16,7 @@ test("contact POST is not refused as a cross-origin request", async ({ page }) =
   await page.locator("[data-ref='contact-submit']").click();
 
   const response = await posted;
-  // 200 is out of reach here — the fixture site key is a placeholder that issues no token, so the
-  // action refuses with 422 — and 403 is the origin guard's only verdict, so "not 403" is the pin.
-  expect(response.status()).not.toBe(403);
+  expect(response.status()).toBe(422);
   expect(await response.text()).not.toContain("Forbidden");
 });
 
@@ -38,8 +36,6 @@ test("swaps the 422 refusal into the result target rather than leaving the form 
   await expect(result).toContainText("Please correct the following fields.");
 });
 
-// Forge speaks the failure banner itself, so the slice's own channel staying quiet is what keeps the
-// refusal from being heard twice.
 test("speaks the 422 refusal once, through forge's failure announcement alone", async ({ page }) => {
   await page.addInitScript((slots) => {
     const writes: string[] = [];

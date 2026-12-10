@@ -76,7 +76,6 @@ describe("ChromeToolbarSection", () => {
     expect(orientations(bottom)).toEqual(["vertical", "vertical", "vertical"]);
   });
 
-  // A flyout opens away from its rail, so its `data-side` is the opposite of the rail's edge.
   it("gives each flyout-bearing rail an auto popover opening away from that rail's edge", async () => {
     const body = await bodyOf("chrome-toolbar");
     expect(slotTags(body, "toolbar-flyout").map((tag) => [readAttribute(tag, "popover"), readAttribute(tag, "data-side")])).toEqual([
@@ -113,8 +112,7 @@ describe("ChromeNavbarSection", () => {
     ]);
   });
 
-  // An unplaced bar is `top`, and an unplaced `collapsible='always'` rail is `left`.
-  it("names each bar's placement in its data-side", async () => {
+  it("names each bar's placement in its data-side, an unplaced bar top and an unplaced always-collapsible rail left", async () => {
     const bars = slotTags(await bodyOf("chrome-navbar"), "navbar");
     expect(bars.map((tag) => [readAttribute(tag, "id"), readAttribute(tag, "data-side")])).toEqual([
       ["show-navbar-top", "top"],
@@ -131,7 +129,6 @@ describe("ChromeNavbarSection", () => {
     expect(slotTags(body, "navbar-megamenu")).toHaveLength(4);
   });
 
-  // Sections, its nested More, and Catalog: each branch's collapsed twin, in every bar and the rail.
   it("renders every menu and megamenu's disclosure twin in each of the five bars", async () => {
     expect(slotTags(await bodyOf("chrome-navbar"), "navbar-disclosure")).toHaveLength(3 * 5);
   });
@@ -164,8 +161,7 @@ describe("ChromeNavbarSection", () => {
     expect(body.includes("status")).toBe(false);
   });
 
-  // The rail renders its menus as disclosures at every width, so it has no submenu popup to name.
-  it("namespaces the submenu popup id per bar, so the two copies of one definition never collide", async () => {
+  it("namespaces the submenu popup id per bar but the disclosure-only rail, so two copies of one definition never collide", async () => {
     const triggers = slotTags(await bodyOf("chrome-navbar"), "menu-submenu-trigger");
     expect(triggers.map((tag) => readAttribute(tag, "commandfor"))).toEqual([
       "navbar-menu-show-navbar-top-1",

@@ -7,11 +7,7 @@ import type secrets from "./secrets";
 export default {
   APP_KEY_A: "de7bf4aef360e3a4c3254c9cec7e45d0f1fd98cc2219c62b5b07e826ba1bcc6e",
   APP_KEY_B: "6f2b4a7c0d3e5f7a9b1c3d5e9c1c1c5f57bd50b8b2df5b6d5a51c5cb3a8e9d1e",
-  // feature:auth:begin
-  AUTH_KEY_A: "9c1c1c5f57bd50b8b2df5b6d5a51c5cb3a8e9d1e6f2b4a7c0d3e5f7a9b1c3d5e",
-  AUTH_KEY_B: "4b7d1e9a2c5f8b0e3a6d9c2f5b8e1a4d7c0f3b6e9a2d5c8f1b4e7a0d3c6f9b2e",
-  ADMIN_APPROVAL_CODE: "3d5e9c1c1c5f57bd50b8b2df5b6d5a51c5cb3a8e9d1e6f2b4a7c0d3e5f7a9b1c",
-  // feature:auth:end
+  AUTH_CLIENT_SECRET: "c3RhcnRlci1maXh0dXJlLWNsaWVudC1zZWNyZXQtMzJ", // feature:auth
   EMAIL_API_KEY: "test-api-key", // feature:email
   // feature:turnstile:begin
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",

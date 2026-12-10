@@ -3,7 +3,7 @@ import { deriveForgeSchemaSpecifier } from "@y-core/forge/tooling/db/host"; /* f
 
 export default defineDbConfig({
   schemas: [
-    deriveForgeSchemaSpecifier("auth"), // feature:auth
+    deriveForgeSchemaSpecifier("auth/relying"), // feature:auth
     "src/showcase/schema.sql", // feature:showcase
     // Loaded in this order, so a file with a FOREIGN KEY comes after the file declaring its target.
   ],

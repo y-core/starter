@@ -29,7 +29,7 @@ const SERVER_DIRS = [
   ...["src/showcase/app", "src/showcase/controllers", "src/showcase/services", "src/showcase/views"], // feature:showcase
   ...["src/contact/app", "src/contact/controllers", "src/contact/services", "src/contact/views"], // feature:contact
   ...["src/email/app", "src/email/services"], // feature:email
-  ...["src/auth/app", "src/auth/controllers", "src/auth/services", "src/auth/views"], // feature:auth
+  ...["src/auth/app", "src/auth/controllers", "src/auth/views"], // feature:auth
 ];
 const CLIENT_SCOPES: string[] = [
   "the showcase's mounted scopes", // feature:showcase
@@ -39,7 +39,6 @@ const CROSSINGS = new Map<string, string>([
   ["src/worker.ts", "the one composition root, which mounts every slice's routes, middleware and contributions"],
   ["src/app/config.ts", "joins each slice's config entries into the one validated store by an `Object.assign` statement"],
   ...(CLIENT_SCOPES.length === 0 ? [] : [["src/client/main.ts", `the client entry, which registers ${CLIENT_SCOPES.join(" and ")}`] as const]),
-  ["src/app/relax.dev.ts", "the development wiring, which layers auth's revealing notifier onto the dev target"], // feature:auth
 ]);
 const OPT_INS = {
   importBoundary: { guarded: [], crossings: CROSSINGS, features: true },

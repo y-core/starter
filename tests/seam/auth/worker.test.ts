@@ -1,247 +1,85 @@
-import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
-import { createChallengeStore, createFactorStore, createTotpAppFactor, importAuthKeyRing } from "@y-core/forge/auth";
-import { createD1Client } from "@y-core/forge/storage/db";
+import type { AuthBackChannelBinding } from "@y-core/forge/auth/relying";
 import { captureLogs, createFakeExecutionContext } from "@y-core/forge/testing";
 import { openBunD1 } from "@y-core/forge/testing/d1/bun";
-import type { TestD1 } from "@y-core/forge/testing/d1/bun";
 
-import FIXTURES from "../../../src/app/secrets.fixtures";
 import type { AppEnv } from "../../../src/app/types";
 import workerModule, { createScheduled } from "../../../src/worker";
-import { app, quietChannels } from "../app";
+import { CONFIG_ENV } from "../../env";
+import { quietChannels } from "../app";
 import { createMinimumEnv } from "../bindings";
+import { createFakeIssuer } from "./issuer";
 
-const MINIMUM_ENV = createMinimumEnv();
+const CLIENT = { clientId: CONFIG_ENV.AUTH_CLIENT_ID, clientSecret: CONFIG_ENV.AUTH_CLIENT_SECRET };
 
-describe("the auth slice on the worker module", () => {
-  it("adds the scheduled entry point beside fetch", () => {
-    expect(typeof workerModule.scheduled).toBe("function");
+async function scheduledRun(issuer = createFakeIssuer(), seed?: string, channels = quietChannels) {
+  const db = await openBunD1();
+  if (seed !== undefined) await db.binding.exec(seed);
+  const afters: number[] = [];
+  const binding: AuthBackChannelBinding = { ...issuer.binding, deletions: (input) => (afters.push(input.after), issuer.binding.deletions(input)) };
+  const env = { ...createMinimumEnv(), AUTH: binding, DB: db.binding } as unknown as AppEnv;
+  const run = createScheduled(channels)({} as ScheduledController, env, createFakeExecutionContext());
+  return { run, afters, issuer, dispose: () => db.dispose() };
+}
+
+describe("the auth slice's scheduled entry point", () => {
+  it("sits on the worker module beside fetch", () => {
+    expect(workerModule.scheduled).toBeInstanceOf(Function);
   });
 
-  it("serves a request on the minimum environment", async () => {
-    const res = await app.request("/", {}, MINIMUM_ENV);
-    expect(res.status).toBe(200);
+  it("pulls the deletion feed under this client's credentials from a fresh cursor, and resolves on a caught-up feed", async () => {
+    const { run, afters, issuer, dispose } = await scheduledRun();
+
+    await expect(run).resolves.toBeUndefined();
+    expect(issuer.calls).toEqual([{ method: "deletions", ...CLIENT }]);
+    expect(afters).toEqual([0]);
+    await dispose();
   });
 
-  // Auth degraded into a no-op guard is worse than auth refusing (`BOUNDARIES.md` §5).
-  it("refuses to serve rather than degrading when an auth key slot is absent", async () => {
-    const { AUTH_KEY_A: _absent, ...env } = MINIMUM_ENV as unknown as Record<string, unknown>;
+  it("moves a cursor the pruned feed has outrun to just below its oldest tombstone and pulls again, holding no user rows to reconcile", async () => {
+    const issuer = createFakeIssuer();
+    issuer.state.oldest = 50;
+    const { run, afters, dispose } = await scheduledRun(issuer);
 
-    const res = await app.request("/", {}, env as unknown as AppEnv);
-
-    expect(res.status).toBe(500);
+    await expect(run).resolves.toBeUndefined();
+    expect(afters).toEqual([0, 49]);
+    await dispose();
   });
 
-  // Real SQLite over this repository's own migration, so the database decides what survives rather
-  // than a statement copied out of the library.
-  it("reclaims the expired challenge and nonce rows on a scheduled run, and leaves the live ones", async () => {
-    const db = await openBunD1();
-    const past = Date.now() - 60_000;
-    const future = Date.now() + 60_000;
-    await db.binding.exec(`INSERT INTO auth_challenges (key, value, expires_at) VALUES ('stale', 'x', ${past}), ('live', 'x', ${future})`);
-    await db.binding.exec(`INSERT INTO auth_nonces (key, expires_at) VALUES ('stale', ${past}), ('live', ${future})`);
+  it("reads where to resume from this database's own cursor row", async () => {
+    const { run, afters, dispose } = await scheduledRun(undefined, "INSERT INTO auth_deletion_cursor (id, last_seq, updated_at) VALUES (1, 41, 0)");
 
-    await createScheduled(quietChannels)(
-      {} as ScheduledController,
-      { ...MINIMUM_ENV, DB: db.binding } as unknown as AppEnv,
-      createFakeExecutionContext(),
-    );
-
-    expect((await db.rows<{ key: string }>("SELECT key FROM auth_challenges")).map((row) => row.key)).toEqual(["live"]);
-    expect((await db.rows<{ key: string }>("SELECT key FROM auth_nonces")).map((row) => row.key)).toEqual(["live"]);
-    await db.dispose();
+    await run;
+    expect(afters).toEqual([41]);
+    await dispose();
   });
 
-  it("leaves a database with nothing expired untouched, so the case above is a purge and not a wipe", async () => {
-    const db = await openBunD1();
-    const future = Date.now() + 60_000;
-    await db.binding.exec(`INSERT INTO auth_challenges (key, value, expires_at) VALUES ('live', 'x', ${future})`);
-    await db.binding.exec(`INSERT INTO auth_nonces (key, expires_at) VALUES ('live', ${future})`);
+  it("rejects, so the cron reads as failed, when the auth host's feed is down", async () => {
+    const issuer = createFakeIssuer();
+    issuer.state.deletions = "down";
+    const { run, dispose } = await scheduledRun(issuer);
 
-    await createScheduled(quietChannels)(
-      {} as ScheduledController,
-      { ...MINIMUM_ENV, DB: db.binding } as unknown as AppEnv,
-      createFakeExecutionContext(),
-    );
-
-    expect((await db.rows("SELECT key FROM auth_challenges")).length).toBe(1);
-    expect((await db.rows("SELECT key FROM auth_nonces")).length).toBe(1);
-    await db.dispose();
+    await expect(run).rejects.toThrow("auth deletion pull failed at feed");
+    await dispose();
   });
 
-  async function purgeWarnings(db: TestD1) {
+  it("logs the failed pull to the channels the entry point was given", async () => {
+    const issuer = createFakeIssuer();
+    issuer.state.deletions = "down";
     const capture = captureLogs();
-    await createScheduled(() => [capture.channel])(
-      {} as ScheduledController,
-      { ...MINIMUM_ENV, DB: db.binding } as unknown as AppEnv,
-      createFakeExecutionContext(),
-    );
-    return capture.records.filter((record) => record.message === "auth.purge.incomplete");
-  }
+    const { run, dispose } = await scheduledRun(issuer, undefined, () => [capture.channel]);
+    await run.catch(() => undefined);
+    await dispose();
 
-  // A trigger refusing the delete as a CHECK is what an app key blocking the purge looks like, and
-  // the one refusal the purge reports as blocked rather than failing the run.
-  it("logs the table a constraint blocked, and that rows are left, rather than failing the run", async () => {
-    const db = await openBunD1();
-    await db.binding.exec(`INSERT INTO auth_challenges (key, value, expires_at) VALUES ('stale', 'x', ${Date.now() - 60_000})`);
-    await db.binding.exec(
-      "CREATE TRIGGER hold_challenges BEFORE DELETE ON auth_challenges BEGIN SELECT RAISE(ABORT, 'CHECK constraint failed: held'); END",
-    );
-
-    const warnings = await purgeWarnings(db);
-    await db.dispose();
-
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatchObject({ level: "warn", data: { blocked: ["challenges"], complete: false } });
+    expect(capture.records).toContainEqual(expect.objectContaining({ level: "error", data: expect.objectContaining({ failedAt: "feed" }) }));
   });
 
-  it("logs no warning for a run that purged everything lapsed", async () => {
-    const db = await openBunD1();
-    await db.binding.exec(`INSERT INTO auth_challenges (key, value, expires_at) VALUES ('stale', 'x', ${Date.now() - 60_000})`);
+  it("rejects without asking the auth host when the database holds no cursor table", async () => {
+    const { run, issuer, dispose } = await scheduledRun(undefined, "DROP TABLE auth_deletion_cursor");
 
-    const warnings = await purgeWarnings(db);
-    await db.dispose();
-
-    expect(warnings).toEqual([]);
-  });
-});
-
-describe("the authenticator-app secret purge on a scheduled run", () => {
-  const NOW = Date.UTC(2026, 10, 22, 3, 0, 0);
-  const DAY_MS = 86_400_000;
-  const OWNER_ID = "01890a5d-ac96-774b-bcce-b302099a8057";
-  const OWNER_KEY = OWNER_ID.replaceAll("-", "");
-
-  beforeEach(() => {
-    setSystemTime(new Date(NOW));
-  });
-
-  afterEach(() => {
-    setSystemTime();
-  });
-
-  interface SecretState {
-    readonly sealedUnder: "retired" | "active";
-    readonly idleDays: number;
-    readonly verifiedDaysAgo?: number;
-    readonly passkey?: boolean;
-    readonly recoveryCode?: "unused" | "used";
-  }
-
-  async function ownerDatabase(state: SecretState) {
-    const db = await openBunD1();
-    const enrolledAt = NOW - state.idleDays * DAY_MS;
-    await db.binding.exec(
-      `INSERT INTO auth_users (id, email, email_key, email_verified_at, is_admin, created_at, updated_at)
-       VALUES (unhex('${OWNER_KEY}'), 'ada@example.com', 'ada@example.com', ${enrolledAt}, 0, ${enrolledAt}, ${enrolledAt})`,
-    );
-    const client = createD1Client(db.binding);
-    const totp = createTotpAppFactor({
-      keys: await importAuthKeyRing([state.sealedUnder === "retired" ? FIXTURES.AUTH_KEY_A : FIXTURES.AUTH_KEY_B]),
-      factors: createFactorStore(client),
-      challenges: createChallengeStore(client),
-      issuer: "Forge Studio",
-      account: () => "ada@example.com",
-    });
-    // Forge binds a pending secret to the session that began it; no session row is read for it here.
-    const begun = await totp.beginEnrollment(OWNER_ID, enrolledAt, { binding: null, sessionTokenHash: new Uint8Array(32) });
-    if (!begun.ok) throw new Error(`fixture: the enrollment was refused (${begun.error})`);
-    const verifiedAt = state.verifiedDaysAgo === undefined ? "NULL" : String(NOW - state.verifiedDaysAgo * DAY_MS);
-    await db.binding.exec(`UPDATE auth_factors SET confirmed_at = ${enrolledAt}, last_verified_at = ${verifiedAt} WHERE kind = 'totp-app'`);
-    if (state.passkey === true) {
-      await db.binding.exec(
-        `INSERT INTO auth_factors (id, user_id, kind, confirmed_at, created_at, updated_at)
-         VALUES (randomblob(16), unhex('${OWNER_KEY}'), 'passkey', ${enrolledAt}, ${enrolledAt}, ${enrolledAt})`,
-      );
-    }
-    if (state.recoveryCode !== undefined) {
-      await db.binding.exec(
-        `INSERT INTO auth_recovery_codes (id, user_id, code_hash, staged, used_at, created_at)
-         VALUES (randomblob(16), unhex('${OWNER_KEY}'), randomblob(32), 0, ${state.recoveryCode === "used" ? NOW - DAY_MS : "NULL"}, ${enrolledAt})`,
-      );
-    }
-    return db;
-  }
-
-  function rotatedEnv(binding: TestD1["binding"]): AppEnv {
-    return { ...MINIMUM_ENV, AUTH_KEY_ACTIVE: "B", DB: binding } as unknown as AppEnv;
-  }
-
-  async function scheduledRun(db: TestD1) {
-    const capture = captureLogs();
-    await createScheduled(() => [capture.channel])({} as ScheduledController, rotatedEnv(db.binding), createFakeExecutionContext());
-    const kinds = (await db.rows<{ kind: string }>("SELECT kind FROM auth_factors ORDER BY kind")).map((row) => row.kind);
-    await db.dispose();
-    const records = capture.records.filter((record) => record.message === "auth.totp-purge");
-    return { kinds, records };
-  }
-
-  it("deletes a retired-key secret idle for 91 days whose owner also holds a passkey, and keeps the passkey", async () => {
-    const { kinds, records } = await scheduledRun(await ownerDatabase({ sealedUnder: "retired", idleDays: 91, passkey: true }));
-
-    expect(kinds).toEqual(["passkey"]);
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ level: "info", data: { purged: 1, kept: 0 } });
-  });
-
-  it("deletes a retired-key secret idle for 91 days whose owner holds an unused recovery code", async () => {
-    const { kinds, records } = await scheduledRun(await ownerDatabase({ sealedUnder: "retired", idleDays: 91, recoveryCode: "unused" }));
-
-    expect(kinds).toEqual([]);
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ data: { purged: 1, kept: 0 } });
-  });
-
-  it("keeps a retired-key secret idle for 89 days, inside the window", async () => {
-    const { kinds, records } = await scheduledRun(await ownerDatabase({ sealedUnder: "retired", idleDays: 89, passkey: true }));
-
-    expect(kinds).toEqual(["passkey", "totp-app"]);
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ data: { purged: 0, kept: 0 } });
-  });
-
-  it("keeps a retired-key secret enrolled 200 days ago that its owner answered with 89 days ago", async () => {
-    const { kinds, records } = await scheduledRun(
-      await ownerDatabase({ sealedUnder: "retired", idleDays: 200, verifiedDaysAgo: 89, passkey: true }),
-    );
-
-    expect(kinds).toEqual(["passkey", "totp-app"]);
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ data: { purged: 0, kept: 0 } });
-  });
-
-  it("keeps a secret sealed under the active key, however long idle", async () => {
-    const { kinds, records } = await scheduledRun(await ownerDatabase({ sealedUnder: "active", idleDays: 200, passkey: true }));
-
-    expect(kinds).toEqual(["passkey", "totp-app"]);
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ data: { purged: 0, kept: 0 } });
-  });
-
-  it("keeps a retired-key secret that is its owner's only second factor, and counts it as kept", async () => {
-    const { kinds, records } = await scheduledRun(await ownerDatabase({ sealedUnder: "retired", idleDays: 91 }));
-
-    expect(kinds).toEqual(["totp-app"]);
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ data: { purged: 0, kept: 1 } });
-  });
-
-  it("keeps a retired-key secret whose owner's only recovery code is spent", async () => {
-    const { kinds, records } = await scheduledRun(await ownerDatabase({ sealedUnder: "retired", idleDays: 91, recoveryCode: "used" }));
-
-    expect(kinds).toEqual(["totp-app"]);
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ data: { purged: 0, kept: 1 } });
-  });
-
-  it("fails the scheduled run when the store refuses the purge", async () => {
-    const db = await ownerDatabase({ sealedUnder: "retired", idleDays: 91, passkey: true });
-    const refusing = { ...db.binding, batch: async () => Promise.reject(new Error("D1_ERROR: Network connection lost.")) };
-
-    const run = createScheduled(quietChannels)({} as ScheduledController, rotatedEnv(refusing), createFakeExecutionContext());
-
-    await expect(run).rejects.toMatchObject({ code: "unavailable", operation: "factors.purgeStaleTotpSecrets" });
-    await db.dispose();
+    await expect(run).rejects.toThrow("auth deletion pull failed at cursor");
+    expect(issuer.calls).toEqual([]);
+    await dispose();
   });
 });

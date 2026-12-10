@@ -96,18 +96,6 @@ describe("config/site.config.ts zone rules", () => {
       expect(refusedOf(allowRule(), paths)).toEqual([]);
     });
   }
-  // feature:auth:begin
-
-  it("admits a concrete id under each dynamic account and admin pattern", () => {
-    const paths = ["/account/passkeys/x1", "/admin/users/x1/edit", "/admin/users/x1/factors/reset"];
-    expect(paths.filter((path) => !admits(allowRule(), path))).toEqual([]);
-  });
-
-  it("refuses an admin user path deeper than any route, one with no id, and one with an empty id", () => {
-    const paths = ["/admin/users/1/unknown/deep", "/admin/users/", "/admin/users//edit"];
-    expect(paths.filter((path) => admits(allowRule(), path))).toEqual([]);
-  });
-  // feature:auth:end
 
   it("admits the built assets, every icon link, every webmanifest icon and the service worker", () => {
     const manifest = JSON.parse(readFileSync(WEBMANIFEST, "utf-8")) as { icons: ReadonlyArray<{ src: string }> };

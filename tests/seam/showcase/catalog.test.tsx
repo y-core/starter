@@ -136,7 +136,6 @@ describe("the Flash band's createFlash action", () => {
     expect(flashCookies(res)).toEqual([]);
   });
 
-  // No token, so a content-type guard moved behind the CSRF guard would answer 403 instead.
   it("refuses a token-less JSON body with 415, the shape check running before the CSRF check", async () => {
     const res = await app.request(
       FLASH_URL,

@@ -10,19 +10,24 @@ import { createWorker, createWorkerModule } from "../../src/worker";
 
 const pipelineRouteMap = route({ token: get("/fixture/pipeline"), submit: post("/fixture/pipeline") });
 
-const fixtureApp = createWorker(securityHeaders);
-
-fixtureApp.map(
-  pipelineRouteMap,
-  createController(pipelineRouteMap, {
-    actions: {
-      token: async (context) => new Response(await issueCsrfToken(context, pipelineRouteMap.submit.href())),
-      submit: {
-        middleware: createMiddleware(requireFormContentType(), createOriginProtection<AppEnv>(originPolicy)),
-        handler: defineAction(pipelineRouteMap.submit, { schema: v.strictObject({ message: createFormText() }), handle: () => new Response("ok") }),
+function buildFixtureApp(env: AppEnv) {
+  const fixtureApp = createWorker(securityHeaders, env);
+  fixtureApp.map(
+    pipelineRouteMap,
+    createController(pipelineRouteMap, {
+      actions: {
+        token: async (context) => new Response(await issueCsrfToken(context, pipelineRouteMap.submit.href())),
+        submit: {
+          middleware: createMiddleware(requireFormContentType(), createOriginProtection<AppEnv>(originPolicy)),
+          handler: defineAction(pipelineRouteMap.submit, {
+            schema: v.strictObject({ message: createFormText() }),
+            handle: () => new Response("ok"),
+          }),
+        },
       },
-    },
-  }),
-);
+    }),
+  );
+  return fixtureApp;
+}
 
-export default createWorkerModule(fixtureApp);
+export default createWorkerModule(buildFixtureApp);

@@ -1,0 +1,7 @@
+// A stand-in auth host, served beside the app under the service name its `AUTH` binding names.
+{
+  "name": "auth-forge",
+  "main": "worker.ts",
+  "compatibility_date": "2026-09-21",
+  "compatibility_flags": ["no_nodejs_compat", "no_nodejs_compat_v2", "new_module_registry"],
+}

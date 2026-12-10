@@ -8,7 +8,7 @@ import { content } from "../model/auth.content";
 import { authPageRouteMap } from "../routes";
 import { AdminForbiddenView } from "../views/forbidden";
 
-/** The answer `require-admin` gives a signed-in non-administrator, answered through the auth groups' `onRefuse`. */
+/** The answer `requireClientRole` gives a signed-in visitor without the `admin` role, through its `onRefuse`. */
 export function adminForbiddenController(c: AppContext<AppEnv>): Promise<Response> {
   return renderShell(
     c,

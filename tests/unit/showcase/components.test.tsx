@@ -214,8 +214,6 @@ describe("ShowcaseContent", () => {
     ).toEqual([["menuitem", "#menu"]]);
   });
 
-  // Opened by right-click on a surface rather than by a forge trigger, so `triggered` would point
-  // `aria-labelledby` at an id nothing renders and leave the `role="menu"` with no name at all.
   it("names the context menu popup literally, having no trigger to take a name from", async () => {
     const body = await bodyOf("menu");
     const popup = findTag(body, 'id="show-context-menu-popup"');
@@ -270,8 +268,6 @@ describe("ShowcaseContent", () => {
     ]);
   });
 
-  // `open` is the platform's non-modal spelling and `request-close` the cancelable algorithm — two
-  // things `openModal` and a plain `close` cannot express.
   it("renders the second dialog open and non-modal, closing through the cancelable command", async () => {
     const body = await bodyOf("dialog");
     const dialogs = [...body.matchAll(/<dialog[^>]*>/g)].map((match) => match[0]);
@@ -287,8 +283,6 @@ describe("ShowcaseContent", () => {
     ]);
   });
 
-  // Positioning is the stylesheet's job, not the demo's: `forge-ui.css` §6 flows a non-modal dialog
-  // inline, and a demo carrying its own `static` would hide a regression in that rule.
   it("leaves the non-modal dialog's positioning to the stylesheet", async () => {
     const body = await bodyOf("dialog");
     const open = [...body.matchAll(/<dialog[^>]*>/g)].map((match) => match[0]).find((tag) => /\sopen(?=[\s>])/.test(tag)) ?? "";
@@ -324,8 +318,6 @@ describe("ShowcaseContent", () => {
     ]);
   });
 
-  // A dot is a fragment link: without the margin the slide lands at the viewport's top edge and takes
-  // the band's heading, and the page's sticky header, with it.
   it("gives every carousel slide the scroll margin its dot's fragment jump lands on", async () => {
     const body = await bodyOf("carousel");
     expect(findTags(body, 'data-slot="carousel-item"').map((tag) => [readAttribute(tag, "id"), readAttribute(tag, "class")])).toEqual([
@@ -377,8 +369,7 @@ describe("ShowcaseContent", () => {
     ).toEqual(["neutral", "success", "warning", "destructive", "info", "neutral"]);
   });
 
-  // The layout's `<Announcer />` holds the page's live regions, so the showcase opens none of its own.
-  it("opens no live region on any page", async () => {
+  it("opens no live region on any page, leaving them to the layout's Announcer", async () => {
     for (const which of PAGE_ORDER) {
       const out = await page(which);
       expect({ page: which, live: [...out.matchAll(/aria-live="(?!off")[^"]*"|role="(?:alert|status|log)"/g)].map((match) => match[0]) }).toEqual({

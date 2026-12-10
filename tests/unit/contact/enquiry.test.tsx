@@ -50,8 +50,9 @@ describe("EnquiryEmail", () => {
 });
 
 describe("composeEnquiry", () => {
-  it("composes the message around the rendered body, naming the enquirer and replying to them", () => {
-    expect(composeEnquiry(VALID_SUBMISSION, markSafeHtml("<p>body</p>"))).toEqual({
+  it("composes the message to the recipient around the rendered body, naming the enquirer and replying to them", () => {
+    expect(composeEnquiry(VALID_SUBMISSION, markSafeHtml("<p>body</p>"), "to@example.com")).toEqual({
+      to: ["to@example.com"],
       subject: "Enquiry from Jane Example",
       html: "<p>body</p>",
       replyTo: { email: "jane@example.com", name: "Jane Example" },

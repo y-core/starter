@@ -40,8 +40,7 @@ describe("loadReportArtwork", () => {
     expect(await messageOf({ [CHART_PATH]: CHART })).toBe("the report cannot load marks/report-mark.json: 404");
   });
 
-  // The parser's own wording is the engine's, so the failure is matched by its class.
-  it("fails on a mark that is not JSON", async () => {
+  it("fails with a SyntaxError on a mark that is not JSON", async () => {
     const loaded = await loadReportArtwork(contextServing({ ...BUILT, [MARK_PATH]: "not json" }));
     expect(loaded.ok ? null : loaded.error.name).toBe("SyntaxError");
   });

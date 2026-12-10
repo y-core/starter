@@ -1,187 +1,68 @@
-import { CoreIcon } from "@assets";
-import type { AuthNotifier, AuthSecondFactorKind, TotpSecretPurgeOptions } from "@y-core/forge/auth";
-import { importAuthKeyRing, purgeAuthEphemera, purgeStaleTotpSecrets } from "@y-core/forge/auth";
-import type {
-  Approval,
-  AuthEnrollmentGuardOptions,
-  AuthGuardOptions,
-  AuthSecondFactorOffers,
-  AuthTurnstileOptions,
-  AuthWebOptions,
-  AuthWebPaths,
-} from "@y-core/forge/auth/web";
-import { listAuthEnrollmentPaths, createAuthRequestServices, defineApproval } from "@y-core/forge/auth/web";
-import type { AppContext as ForgeAppContext, Middleware } from "@y-core/forge/context";
-import { createContextVar, getAppContext } from "@y-core/forge/context";
+import { createAuthRelyingServices, syncAuthDeletions } from "@y-core/forge/auth/relying";
+import type { AuthDeletionSyncReport, AuthRelyingServices } from "@y-core/forge/auth/relying";
 import { importKeyRing } from "@y-core/forge/crypto/keyring";
 import type { KeyRingResolver } from "@y-core/forge/crypto/keyring";
 import { createLogger } from "@y-core/forge/logging";
 import type { LogChannel, Logger } from "@y-core/forge/logging";
 import { createAnonymousSession } from "@y-core/forge/session";
 import type { SessionMiddleware } from "@y-core/forge/session";
-import { createD1Client } from "@y-core/forge/storage/db";
+import { createD1Client, sql } from "@y-core/forge/storage/db";
+import type { D1Client } from "@y-core/forge/storage/db";
 
-import { configStore, originPolicy, resolveCsrfRing } from "../../app/config";
+import { configStore } from "../../app/config";
 import type { AppEnv } from "../../app/types";
-import { database } from "../../db/mod";
-import { rateLimitPolicy } from "../../rate-limit/mod";
-import { SECOND_FACTOR_REQUIREMENTS } from "./config";
-
-const STEP_UP_WINDOW_MS = 900_000;
-
-const TOTP_SECRET_IDLE_MS = 90 * 86_400_000;
-
-const authSeamsCtx = createContextVar<AuthServiceSeams>("authServiceSeams");
-
-/** What the composition point hands every request's auth services. */
-export interface AuthServiceSeams {
-  readonly notifier: (env: AppEnv) => AuthNotifier;
-  readonly emailConfirmPath: string;
-  readonly unlockPath: string;
-}
-
-/** Publishes the seams the calling entry chose to every request, where its auth services are built. */
-export function authServicesGuard(seams: AuthServiceSeams): Middleware {
-  return (context, next) => {
-    authSeamsCtx.set(getAppContext<AppEnv>(context), seams);
-    return next();
-  };
-}
 
 const resolveSessionRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(configStore.get(env).security.appKey);
-const resolveAuthKeyRing: KeyRingResolver<AppEnv> = (env) => importAuthKeyRing(configStore.get(env).auth.keyRing);
 
-const authTurnstileOptions: AuthTurnstileOptions<AppEnv> = {};
-
-/** What every forge auth loader, action and `register*` reads this deployment's seams off. */
-export function createAuthWebOptions(paths: AuthWebPaths, settledPath: string): AuthWebOptions<AppEnv> {
-  return {
-    resolveServices: resolveAuthRequestServices,
-    paths,
-    icon: CoreIcon,
-    // Where a completed sign-in lands. Forge defaults it to the passkey list, which a deployment that
-    // switched passkeys off must not send anyone to.
-    settledPath,
-    turnstile: authTurnstileOptions,
-  };
-}
-
-/** The one administrator approval the elevate group and its prompt share, built per worker so each app holds its own. */
-export function createAuthApproval(path: string): Approval<AppEnv> {
-  return defineApproval<AppEnv>({
-    path,
-    code: (c) => configStore.get(c.env).auth.approvalCode,
-    origin: originPolicy,
-    rateLimit: rateLimitPolicy,
-    ring: resolveCsrfRing,
-    turnstile: authTurnstileOptions,
-  });
-}
-
-// In the cookie rather than KV: the signed-in identity is an `auth_sessions` row, so the cookie holds
-// only its token and the visitor state a sign-in carries until it completes.
-/** The signed session every auth guard and action reads. */
+// The auth host holds what can be revoked, so the cookie carries only this app's own session token.
+/** The signed session every auth guard and route reads. */
 export const authSessionGuard: SessionMiddleware = createAnonymousSession<AppEnv>({ storage: "cookie", ring: resolveSessionRing });
 
-/** What every identity guard reads, shared between forge's groups and this app's account page. */
-export function createAuthIdentityOptions(paths: AuthWebPaths): AuthGuardOptions<AppEnv> {
-  return {
-    services: resolveAuthRequestServices,
-    signinPath: paths.auth.signin(),
-    factors: async (c) => (await resolveAuthRequestServices(c)).factors,
-    stepUpPath: paths.auth.verify.show(),
-  };
+/** What this app signs its visitors in against: the auth host's origin and the services that resolve each session over `AUTH`. */
+export interface AuthRelying {
+  readonly issuer: string;
+  readonly services: AuthRelyingServices<AppEnv>;
 }
 
-/** What the enrollment guards read, shared so this app's own account page demands what forge's does. */
-export function createAuthEnrollmentOptions(paths: AuthWebPaths, settledPath: string): AuthEnrollmentGuardOptions<AppEnv> {
-  return {
-    factors: async (c) => (await resolveAuthRequestServices(c)).factors,
-    // Total over both enrollable kinds, so a session owing an authenticator app is never sent to
-    // the passkey page — which could not clear the enrollment and would loop against the guard.
-    enrollmentPaths: listAuthEnrollmentPaths(paths.auth),
-    stepUpPath: paths.auth.verify.show(),
-    // This app's own page, never a forge one: a deployment with no second factor has no passkey
-    // list to land on, and a settled path naming one would advertise the factor it switched off.
-    settledPath,
-    freshStepUpMaxAgeMs: STEP_UP_WINDOW_MS,
-  };
+/** Builds the relying half of central auth from an env's validated config; the issuer and client id are vars, so it needs one. */
+export function createAuthRelying(env: AppEnv): AuthRelying {
+  const { issuer, clientId } = configStore.get(env).auth;
+  const services = createAuthRelyingServices<AppEnv>({
+    binding: (c) => c.env.AUTH,
+    clientId,
+    clientSecret: (c) => configStore.get(c.env).auth.clientSecret,
+  });
+  return { issuer, services };
 }
 
-function purgeLogger(logChannels: LogChannel[]): Logger {
-  // Forge's own client logger floors at `warn`, and its D1 client writes every query at `debug`.
-  return createLogger("auth", { channels: logChannels, minLevel: "info" });
+async function pull(env: AppEnv, db: D1Client, logger: Logger): Promise<AuthDeletionSyncReport> {
+  const { clientId, clientSecret } = configStore.get(env).auth;
+  return syncAuthDeletions({ binding: env.AUTH, clientId, clientSecret, db, logger, onDeletions: () => undefined });
 }
 
-// Throws on a failed run, because a scheduled run that silently stopped reclaiming is a disk that
-// silently fills; a blocked or unfinished one is logged, since its remaining rows wait for the next.
-/** Deletes lapsed challenges, nonces and sessions, aged security events and long-unverified accounts, driven by the worker's scheduled handler. */
-export async function purgeAuthStores(env: AppEnv, logChannels: LogChannel[]): Promise<void> {
-  const logger = purgeLogger(logChannels);
-  try {
-    const outcome = await purgeAuthEphemera(createD1Client(env.DB, { logger }), Date.now());
-    if (!outcome.ok) throw outcome.error;
-    const { blocked, complete } = outcome.data;
-    if (blocked.length === 0 && complete) return;
-    logger.warn("auth.purge.incomplete", { blocked, complete });
-  } finally {
-    await logger.flush();
-  }
+async function skipGap(db: D1Client, oldest: number): Promise<void> {
+  const moved = await db.execute(
+    sql`INSERT INTO auth_deletion_cursor (id, last_seq, updated_at) VALUES (1, ${oldest - 1}, ${Date.now()})
+        ON CONFLICT (id) DO UPDATE SET last_seq = excluded.last_seq, updated_at = excluded.updated_at
+        WHERE excluded.last_seq > auth_deletion_cursor.last_seq`,
+  );
+  if (!moved.ok) throw moved.error;
 }
 
-function offeredSecondFactors(): TotpSecretPurgeOptions["factors"] {
-  const kinds = Object.keys(SECOND_FACTOR_REQUIREMENTS) as AuthSecondFactorKind[];
-  return {
-    offered: kinds.filter((kind) => SECOND_FACTOR_REQUIREMENTS[kind] !== "off"),
-    mandatory: kinds.filter((kind) => SECOND_FACTOR_REQUIREMENTS[kind] === "mandatory"),
-  };
-}
-
-// Skipped rather than called where `totp-app` is not mandatory: forge refuses the purge there by
-// throwing, because a dropped secret would leave its owner nothing asking them to re-enroll.
-/** Drops authenticator-app secrets sealed under a retired key and long unverified, driven by the worker's scheduled handler. */
-export async function purgeStaleTotpStores(env: AppEnv, logChannels: LogChannel[]): Promise<void> {
-  const factors = offeredSecondFactors();
-  if (!factors.mandatory.includes("totp-app")) return;
-  const keys = await importAuthKeyRing(configStore.get(env).auth.keyRing);
-  const logger = purgeLogger(logChannels);
+// Throws on a failed run, so the cron reads as failed; the cursor stays where the last handled page left it.
+/** Pulls the auth host's account deletions from this app's cursor, driven by the worker's scheduled handler. */
+export async function pullAuthDeletions(env: AppEnv, logChannels: LogChannel[]): Promise<void> {
+  const logger = createLogger("auth", { channels: logChannels, minLevel: "info" });
   try {
     const db = createD1Client(env.DB, { logger });
-    const outcome = await purgeStaleTotpSecrets(db, Date.now(), { keys, idleForMs: TOTP_SECRET_IDLE_MS, factors });
-    if (!outcome.ok) throw outcome.error;
-    const { purged, kept } = outcome.data;
-    logger.info("auth.totp-purge", { purged, kept });
+    let report = await pull(env, db, logger);
+    // No table here holds a `user_id`, so neither a deletion nor a pruned feed leaves rows to reconcile.
+    if (report.status === "failed" && report.failedAt === "gap" && report.oldest !== undefined) {
+      await skipGap(db, report.oldest);
+      report = await pull(env, db, logger);
+    }
+    if (report.status === "failed") throw new Error(`auth deletion pull failed at ${report.failedAt ?? "an unknown stage"}`);
   } finally {
     await logger.flush();
   }
 }
-
-function secondFactorOffers(): AuthSecondFactorOffers<AppEnv> {
-  const { "totp-app": totpApp, passkey } = SECOND_FACTOR_REQUIREMENTS;
-  // Read per request off the validated config, so `createAuthRequestServices` checks the value config holds, not a copy.
-  const rpName = (c: ForgeAppContext<AppEnv>) => configStore.get(c.env).auth.rpName;
-  return {
-    ...(totpApp === "off" ? {} : { "totp-app": { issuer: rpName, requirement: totpApp } }),
-    ...(passkey === "off"
-      ? {}
-      : {
-          passkey: {
-            rpId: (c: ForgeAppContext<AppEnv>) => configStore.get(c.env).site.url.hostname,
-            rpName,
-            origin: (c: ForgeAppContext<AppEnv>) => configStore.get(c.env).site.url.origin,
-            requirement: passkey,
-          },
-        }),
-  };
-}
-
-/** The domain services one auth request runs against — the `resolveServices` seam, built once per request — and the session store the guards resolve through. */
-export const resolveAuthRequestServices = createAuthRequestServices<AppEnv>({
-  auth: { ring: resolveAuthKeyRing },
-  db: (c) => database.client(c),
-  notifier: (c) => authSeamsCtx.get(c).notifier(c.env),
-  defer: (c) => (work) => c.executionCtx.waitUntil(work),
-  confirmUrl: (c, token) => `${configStore.get(c.env).site.url.origin}${authSeamsCtx.get(c).emailConfirmPath}?token=${encodeURIComponent(token)}`,
-  unlockUrl: (c, token) => `${configStore.get(c.env).site.url.origin}${authSeamsCtx.get(c).unlockPath}?token=${encodeURIComponent(token)}`,
-  secondFactors: secondFactorOffers(),
-});

@@ -119,9 +119,8 @@ is left to set up, which never prints a value:
 bunx forge cf secret status
 ```
 
-The key roots, `APP_KEY` and `AUTH_KEY`, are two slots each, and `bun run dev` generates both on its
-first run. Set every other value from where its status row's source says, typed at the prompt or
-piped, never as an argument:
+The key root, `APP_KEY`, is two slots, and `bun run dev` generates both on its first run. Set every other value from where its status
+row's source says, typed at the prompt or piped, never as an argument:
 
 ```sh
 bunx forge cf secret set HEALTH_SECRET   # openssl rand -hex 32 | bunx forge cf secret set HEALTH_SECRET
@@ -132,9 +131,9 @@ top-level Worker, never in an agent workspace. The deploy pipeline's `forge cf s
 the root slots there.
 
 <!-- feature:auth:begin -->
-`ADMIN_APPROVAL_CODE` is the code an account presents to claim the administrator role; the declaration
-rejects a missing one and one shorter than 32 characters. Changing it ends every approval granted under
-the old one.
+`AUTH_CLIENT_SECRET` is this app's client secret on the auth host, which never displays it:
+`forge auth client add`, run from the auth host's checkout with `--app` pointing here, writes it into
+this app's local secrets and prints the client id to set as `AUTH_CLIENT_ID`.
 <!-- feature:auth:end -->
 
 <!-- feature:turnstile:begin -->
@@ -147,16 +146,15 @@ site key, `1x00000000000000000000AA`, or set the keys of a widget of your own.
 
 <!-- feature:auth:begin -->
 
-## Claiming the first administrator
+## Signing in
 
-A fresh deployment has no administrator, and the first one claims the role from the browser:
-
-1. Sign up and sign in, finishing any second-factor enrollment you are asked for.
-2. Open `/admin/elevate`. You are sent to the approval prompt first; enter the `ADMIN_APPROVAL_CODE` of the environment you are on.
-3. Back on the claim page, confirm. The account is now an administrator.
-
-The claim is offered only while no administrator exists; every later one is promoted from the Users page. Signing in or out clears an approval, so
-present the code after signing in, not before. The flow is forge's: its `AUTH_FLOWS.md` §6.
+This app holds no accounts: it signs its visitors in at the auth host named by `AUTH_ISSUER`, over the
+`AUTH` service binding to that host's `AuthBackChannel` entrypoint, forge's central mode
+(`AUTH_CENTRAL.md` §1). Under `bun run dev` the binding reaches `auth-forge-dev`, the auth host's dev
+Worker, which must run on the same machine: Wrangler's dev registry is a local directory. Accounts, passkeys and the first administrator are claimed
+on the auth host; `/admin/backups` here admits a user whose grant on this client carries the `admin`
+role, which the auth host's client members page assigns. Signing out here ends this app's session only;
+the auth host's own session stays until the visitor signs out there.
 <!-- feature:auth:end -->
 
 ## Deploying

@@ -116,7 +116,6 @@ describe("POST /showcase/platform/r2/write", () => {
     expect(await storedKeys(bucket)).toEqual([]);
   });
 
-  // No token, so a content-type guard moved behind the CSRF guard would answer 403 instead.
   it("refuses a token-less JSON body with 415, the shape check running before the CSRF check", async () => {
     const bucket = createFakeR2();
 

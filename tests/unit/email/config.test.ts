@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
+import { MAILCHANNELS_API_URL } from "@y-core/forge/services/mail";
+
 import { configStore } from "../../../src/app/config";
 import { CONFIG_ENV } from "../../env";
 
@@ -15,6 +17,10 @@ describe("configStore — the delivery addresses", () => {
     const config = configStore.get({ ...COMPLETE_ENV });
     expect(config.email.from).toBe("from@example.com");
     expect(config.email.to).toBe("to@example.com");
+  });
+
+  it("defaults the MailChannels endpoint, which the environment does not name", () => {
+    expect(configStore.get({ ...COMPLETE_ENV }).email.apiUrl).toBe(MAILCHANNELS_API_URL);
   });
 
   it("refuses a missing recipient rather than defaulting one", () => {

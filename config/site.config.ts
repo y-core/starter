@@ -4,7 +4,7 @@ import { resolveIconTarget } from "@y-core/forge/tooling/assets";
 
 import { SITE_ORIGIN } from "../src/app/config";
 // feature:auth:begin
-import { accountRouteMap, adminPageRouteMap, adminRouteMap, AUTH_APPROVAL_PATH, authPageRouteMap, authRouteMap } from "../src/auth/routes";
+import { adminPageRouteMap, authPageRouteMap, authRelyingRouteMap } from "../src/auth/routes";
 // feature:auth:end
 import { contactRouteMap } from "../src/contact/routes"; /* feature:contact */
 import { SERVICE_WORKER_PATH } from "../src/model/offline";
@@ -17,12 +17,9 @@ const served = [
   ...listRoutePaths(routes),
   ...listRoutePaths(showcaseRouteMap), // feature:showcase
   ...listRoutePaths(contactRouteMap), // feature:contact
+  ...listRoutePaths(authRelyingRouteMap), // feature:auth
   ...listRoutePaths(authPageRouteMap), // feature:auth
-  ...listRoutePaths(authRouteMap), // feature:auth
-  ...listRoutePaths(accountRouteMap), // feature:auth
-  ...listRoutePaths(adminRouteMap), // feature:auth
   ...listRoutePaths(adminPageRouteMap), // feature:auth
-  AUTH_APPROVAL_PATH, // feature:auth
 ];
 
 const { icons } = assets;

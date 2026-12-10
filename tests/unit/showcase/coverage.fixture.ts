@@ -642,7 +642,7 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     barrel: "core",
     section: "switch",
     where: "SwitchSection",
-    axes: [{ axis: "labelPlacement", value: "before", marker: { kind: "attr", name: "data-label-position", value: "before" } }],
+    axes: [{ axis: "labelPlacement", value: "before", marker: { kind: "attr", name: "data-label-placement", value: "before" } }],
   },
   {
     name: "Table",

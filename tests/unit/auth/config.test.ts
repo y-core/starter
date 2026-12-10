@@ -5,58 +5,66 @@ import { CONFIG_ENV } from "../../env";
 
 const COMPLETE_ENV: Record<string, string> = { SITE_ORIGIN: "https://example.com", ...CONFIG_ENV };
 
-// 32 bytes of hex is the floor forge's key ring imports: 64 characters.
-const NEWER_KEY = "0123456789abcdef".repeat(4);
-const OLDER_KEY = "fedcba9876543210".repeat(4);
+const CLIENT_ID = "01920000-0000-7000-8000-0000000000c1";
+// 32 bytes as unpadded base64url: 43 characters from the URL-safe alphabet.
+const CLIENT_SECRET = `${"Ab0_-".repeat(8)}xyz`;
 
-describe("configStore — AUTH_KEY is two hex slots and a selector", () => {
-  it("refuses a slot one hex character short of 64", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: NEWER_KEY.slice(1) })).toThrow();
+function config(overrides: Record<string, string>) {
+  return configStore.get({ ...COMPLETE_ENV, ...overrides });
+}
+
+describe("configStore — AUTH_CLIENT_ID", () => {
+  it("accepts the UUID the auth host registered this app under, and carries it", () => {
+    expect(config({ AUTH_CLIENT_ID: CLIENT_ID }).auth.clientId).toBe(CLIENT_ID);
   });
 
-  it("refuses a 65-character slot, since hex encodes a byte in two characters", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_B: `${NEWER_KEY}0` })).toThrow();
+  it("refuses the client's slug in place of its UUID", () => {
+    expect(() => config({ AUTH_CLIENT_ID: "starter" })).toThrow();
   });
 
-  it("refuses a 64-character slot that is not hex", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: "g".repeat(64) })).toThrow();
+  it("refuses a UUID one hex digit short", () => {
+    expect(() => config({ AUTH_CLIENT_ID: CLIENT_ID.slice(0, -1) })).toThrow();
   });
 
-  it("refuses a comma-joined ring in one slot", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: `${NEWER_KEY},${OLDER_KEY}` })).toThrow();
-  });
-
-  it("refuses two slots holding the same key, whatever its case", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: NEWER_KEY, AUTH_KEY_B: NEWER_KEY.toUpperCase() })).toThrow();
-  });
-
-  it("refuses a selector other than A or B", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, AUTH_KEY_ACTIVE: "C" })).toThrow();
-  });
-
-  it("accepts a key in uppercase hex", () => {
-    const upper = NEWER_KEY.toUpperCase();
-    expect(configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: upper, AUTH_KEY_B: OLDER_KEY }).auth.keyRing).toEqual([upper, OLDER_KEY]);
-  });
-
-  it("resolves the slot the selector names first", () => {
-    const config = configStore.get({ ...COMPLETE_ENV, AUTH_KEY_A: OLDER_KEY, AUTH_KEY_B: NEWER_KEY, AUTH_KEY_ACTIVE: "B" });
-    expect(config.auth.keyRing).toEqual([NEWER_KEY, OLDER_KEY]);
+  it("refuses a deployment that configures no client id", () => {
+    const { AUTH_CLIENT_ID: _absent, ...env } = COMPLETE_ENV;
+    expect(() => configStore.get(env)).toThrow();
   });
 });
 
-describe("configStore — ADMIN_APPROVAL_CODE", () => {
-  it("refuses a deployment that configures no approval code", () => {
-    const { ADMIN_APPROVAL_CODE: _dropped, ...env } = COMPLETE_ENV;
+describe("configStore — AUTH_CLIENT_SECRET", () => {
+  it("accepts 43 base64url characters, and carries them", () => {
+    expect(config({ AUTH_CLIENT_SECRET: CLIENT_SECRET }).auth.clientSecret).toBe(CLIENT_SECRET);
+  });
+
+  it("refuses a secret one character short", () => {
+    expect(() => config({ AUTH_CLIENT_SECRET: CLIENT_SECRET.slice(1) })).toThrow();
+  });
+
+  it("refuses a secret one character too long", () => {
+    expect(() => config({ AUTH_CLIENT_SECRET: `${CLIENT_SECRET}A` })).toThrow();
+  });
+
+  it("refuses standard base64's + and / in place of the URL-safe alphabet", () => {
+    expect(() => config({ AUTH_CLIENT_SECRET: `${CLIENT_SECRET.slice(2)}+/` })).toThrow();
+  });
+
+  it("refuses padded base64", () => {
+    expect(() => config({ AUTH_CLIENT_SECRET: `${CLIENT_SECRET.slice(1)}=` })).toThrow();
+  });
+
+  it("refuses a deployment that configures no client secret", () => {
+    const { AUTH_CLIENT_SECRET: _absent, ...env } = COMPLETE_ENV;
     expect(() => configStore.get(env)).toThrow();
   });
+});
 
-  it("refuses a code one character short of 32", () => {
-    expect(() => configStore.get({ ...COMPLETE_ENV, ADMIN_APPROVAL_CODE: "a".repeat(31) })).toThrow();
+describe("configStore — AUTH_ISSUER", () => {
+  it("accepts the auth host's origin, and carries it", () => {
+    expect(config({ AUTH_ISSUER: "https://login.example.org" }).auth.issuer).toBe("https://login.example.org");
   });
 
-  it("accepts a 32-character code and carries it as the approval code", () => {
-    const code = "a".repeat(32);
-    expect(configStore.get({ ...COMPLETE_ENV, ADMIN_APPROVAL_CODE: code }).auth.approvalCode).toBe(code);
+  it("refuses an issuer that is not a URL", () => {
+    expect(() => config({ AUTH_ISSUER: "auth.example.test" })).toThrow();
   });
 });

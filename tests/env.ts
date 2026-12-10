@@ -6,8 +6,6 @@ import FIXTURES from "../src/app/secrets.fixtures";
 export const APP_KEY = FIXTURES.APP_KEY_A;
 /** Both `APP_KEY` slots, active first, as `secret("APP_KEY")` resolves them under `APP_KEY_ACTIVE: "A"`. */
 export const APP_KEY_SLOTS = [FIXTURES.APP_KEY_A, FIXTURES.APP_KEY_B] as const;
-export const AUTH_KEY = FIXTURES.AUTH_KEY_A; // feature:auth
-export const ADMIN_APPROVAL_CODE = FIXTURES.ADMIN_APPROVAL_CODE; // feature:auth
 export const SHOWCASE_WEBHOOK_SECRET = FIXTURES.SHOWCASE_WEBHOOK_SECRET; // feature:showcase
 /** The value an uptime monitor's `x-health-secret` header carries to the deep health route. */
 export const HEALTH_SECRET = FIXTURES.HEALTH_SECRET;
@@ -16,7 +14,7 @@ export const HEALTH_SECRET = FIXTURES.HEALTH_SECRET;
 // a shared default would silently outrank the one a spec meant to set.
 /** Every configured scalar `AppConfigSchema` demands — the committed secret fixtures, each root's selector and the vars — so a new one is one edit here. */
 export const CONFIG_ENV: Record<string, string> = { ...FIXTURES, APP_KEY_ACTIVE: "A" };
-Object.assign(CONFIG_ENV, { AUTH_KEY_ACTIVE: "A" }); // feature:auth
+Object.assign(CONFIG_ENV, { AUTH_ISSUER: "https://auth.example.test", AUTH_CLIENT_ID: "01920000-0000-7000-8000-0000000000c1" }); // feature:auth
 Object.assign(CONFIG_ENV, { D1_DATABASE_ID: "db_local" }); // feature:db
 Object.assign(CONFIG_ENV, { EMAIL_FROM: "from@example.com", EMAIL_TO: "to@example.com" }); // feature:email
 // Ordinary keys over the fixtures' published testing ones, which `verifyTurnstile` throws on outside an armed build.

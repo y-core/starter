@@ -1,15 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { CSRF_FIELD_DEFAULT, FORM_MAX_BYTES_DEFAULT, TURNSTILE_FIELD_DEFAULT } from "@y-core/forge/form";
-import { createKvLogChannel } from "@y-core/forge/logging";
+import { createKvLogChannel, createLogger } from "@y-core/forge/logging";
+import type { Logger } from "@y-core/forge/logging";
+import { createMailChannelsTransport } from "@y-core/forge/services/mail";
+import type { MailFetch, MailTransport } from "@y-core/forge/services/mail";
+import { createRecordingMailTransport } from "@y-core/forge/services/mail/dev";
 import { buildRequest, captureLogs, createTestContext, createFakeKV, issueTestCsrfToken, TURNSTILE_TEST_KEYS } from "@y-core/forge/testing";
 
-import { configStore, securityHeaders } from "../../../src/app/config";
+import { configStore } from "../../../src/app/config";
 import { RATELIMITS } from "../../../src/app/env.schema";
 import type { AppConfig, AppEnv } from "../../../src/app/types";
-import { contactAction } from "../../../src/contact/controllers/submit";
+import { contactAction, createContactAction } from "../../../src/contact/controllers/submit";
 import { ContactSchema } from "../../../src/contact/model/schema";
-import { createWorker } from "../../../src/worker";
 import { APP_KEY, CONFIG_ENV } from "../../env";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
@@ -83,6 +86,25 @@ function postHeaders(): Record<string, string> {
   return { ...HTMX_HEADERS, "X-CSRF-Token": _csrfToken, Origin: SITE_ORIGIN, "CF-Connecting-IP": CALLER_IP };
 }
 
+async function submitWith(mail: MailTransport, form = VALID_FORM_WITH_TOKEN, logger?: Logger): Promise<Response> {
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = async (url, ...args) => {
+    if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "example.com", action: "contact" }));
+    return savedFetch(url, ...args);
+  };
+  try {
+    const request = buildRequest("/api/contact", { baseUrl: SITE_ORIGIN, method: "POST", headers: HTMX_HEADERS, body: form.toString() });
+    const c = createTestContext<AppEnv, AppConfig>(request, {
+      env: CONFIG_ENV as unknown as AppEnv,
+      config: BASE_TEST_CONFIG,
+      ...(logger === undefined ? {} : { logger }),
+    });
+    return await createContactAction(() => mail)(c);
+  } finally {
+    globalThis.fetch = savedFetch;
+  }
+}
+
 describe("POST /api/contact", () => {
   it("returns the success fragment for a valid form", async () => {
     const response = await app.request(
@@ -115,66 +137,44 @@ describe("POST /api/contact", () => {
 });
 
 describe("POST /api/contact — the message it delivers", () => {
-  async function deliveredPayload(form = VALID_FORM_WITH_TOKEN): Promise<{ status: number; payload: Record<string, unknown> }> {
-    const savedFetch = globalThis.fetch;
-    const sent: string[] = [];
-    globalThis.fetch = async (url, init) => {
-      if (url.toString() === EMAIL_API_URL) {
-        sent.push(String(init?.body));
-        return new Response(null, { status: 202 });
-      }
-      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
-      return savedFetch(url, init);
-    };
-    try {
-      const res = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: form.toString() }, MINIMUM_ENV);
-      expect(sent).toHaveLength(1);
-      return { status: res.status, payload: JSON.parse(sent[0] ?? "{}") as Record<string, unknown> };
-    } finally {
-      globalThis.fetch = savedFetch;
-    }
+  async function deliveredMessage(form = VALID_FORM_WITH_TOKEN) {
+    const mail = createRecordingMailTransport();
+    const res = await submitWith(mail, form);
+    expect(mail.sent).toHaveLength(1);
+    return { status: res.status, message: mail.sent[0] };
   }
 
   it("mails the submission to the configured recipient under a subject naming the enquirer", async () => {
-    const { status, payload } = await deliveredPayload();
+    const { status, message } = await deliveredMessage();
 
     expect(status).toBe(200);
-    expect(payload.subject).toBe("Enquiry from Jane Example");
-    expect(payload.personalizations).toEqual([{ to: [{ email: "to@example.com" }] }]);
+    expect(message?.subject).toBe("Enquiry from Jane Example");
+    expect(message?.to).toEqual(["to@example.com"]);
   });
 
   it("makes the enquirer the address a reply to the mail reaches", async () => {
-    expect((await deliveredPayload()).payload.reply_to).toEqual({ email: "jane@example.com", name: "Jane Example" });
+    expect((await deliveredMessage()).message?.replyTo).toEqual({ email: "jane@example.com", name: "Jane Example" });
   });
 
   it("carries every submitted field in the mail's HTML body, each under its label", async () => {
-    expect((await deliveredPayload()).payload.content).toEqual([
-      {
-        type: "text/html",
-        value:
-          "<p><strong>Name:</strong> Jane Example</p>" +
-          "<p><strong>Email:</strong> jane@example.com</p>" +
-          "<p><strong>Phone:</strong> +1 555 012 3456</p>" +
-          "<p><strong>Message:</strong></p><p>I would like help building a digital product.</p>",
-      },
-    ]);
+    expect((await deliveredMessage()).message?.html).toBe(
+      "<p><strong>Name:</strong> Jane Example</p>" +
+        "<p><strong>Email:</strong> jane@example.com</p>" +
+        "<p><strong>Phone:</strong> +1 555 012 3456</p>" +
+        "<p><strong>Message:</strong></p><p>I would like help building a digital product.</p>",
+    );
   });
 
   it("escapes a hostile name and message in the mail's HTML body", async () => {
     const hostile = new URLSearchParams(VALID_FORM_WITH_TOKEN);
     hostile.set("name", "<script>alert(1)</script>");
     hostile.set("message", "<img src=x onerror=alert(1)> and more text here");
-    const { payload } = await deliveredPayload(hostile);
-    expect(payload.content).toEqual([
-      {
-        type: "text/html",
-        value:
-          "<p><strong>Name:</strong> &lt;script&gt;alert(1)&lt;/script&gt;</p>" +
-          "<p><strong>Email:</strong> jane@example.com</p>" +
-          "<p><strong>Phone:</strong> +1 555 012 3456</p>" +
-          "<p><strong>Message:</strong></p><p>&lt;img src=x onerror=alert(1)&gt; and more text here</p>",
-      },
-    ]);
+    expect((await deliveredMessage(hostile)).message?.html).toBe(
+      "<p><strong>Name:</strong> &lt;script&gt;alert(1)&lt;/script&gt;</p>" +
+        "<p><strong>Email:</strong> jane@example.com</p>" +
+        "<p><strong>Phone:</strong> +1 555 012 3456</p>" +
+        "<p><strong>Message:</strong></p><p>&lt;img src=x onerror=alert(1)&gt; and more text here</p>",
+    );
   });
 });
 
@@ -493,8 +493,6 @@ describe("POST /api/contact — boundary values", () => {
     expect(await response.text()).toBe(refusal("email"));
   });
 
-  // No single check spells the address rule: the HTML living standard admits an apostrophe a stricter
-  // regex would refuse, and the domain check refuses a single-label domain the standard would accept.
   it("accepts an apostrophe in the local part, which the HTML living standard admits", async () => {
     const body = new URLSearchParams({
       name: "Jane Example",
@@ -579,9 +577,7 @@ describe("POST /api/contact — Turnstile verification", () => {
   const makeRequest = (body: URLSearchParams) =>
     buildRequest("/api/contact", { baseUrl: SITE_ORIGIN, method: "POST", headers: HTMX_HEADERS, body: body.toString() });
 
-  // A tripped bot guard answers in the shape of a validation refusal so a bot cannot read which
-  // guard it hit, which is why the status is asserted and never a guard-specific message.
-  it("refuses with 422 when the cf-turnstile-response token is missing", async () => {
+  it("refuses with a guard-anonymous 422 when the cf-turnstile-response token is missing", async () => {
     const c = createTestContext<AppEnv, AppConfig>(makeRequest(VALID_FORM), { env: CONFIG_ENV as unknown as AppEnv, config: BASE_TEST_CONFIG });
     const response = await contactAction(c);
 
@@ -637,26 +633,13 @@ describe("POST /api/contact — Turnstile verification", () => {
   });
 
   it("proceeds to success when Turnstile verification passes", async () => {
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (url) => {
-      if (url.toString().includes("challenges.cloudflare.com")) {
-        return new Response(JSON.stringify({ success: true, hostname: "example.com", action: "contact" }));
-      }
-      return new Response(null, { status: 202 });
-    };
-
     const body = new URLSearchParams(VALID_FORM);
     body.set("cf-turnstile-response", "valid-token");
 
-    try {
-      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: BASE_TEST_CONFIG });
-      const response = await contactAction(c);
+    const response = await submitWith(createRecordingMailTransport(), body);
 
-      expect(response.status).toBe(200);
-      expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
   });
 });
 
@@ -902,8 +885,6 @@ describe("POST /api/contact — the guard order: shape, origin, rate limit, then
 });
 
 describe("POST /api/contact — body-read semantics", () => {
-  // `convertFormToObject` leaves an absent field absent rather than substituting `""`, so a non-optional
-  // `phone` would 422 every submission that omits the optional input.
   it("succeeds when the optional phone field is absent entirely", async () => {
     const body = new URLSearchParams({
       name: "Jane Example",
@@ -918,9 +899,7 @@ describe("POST /api/contact — body-read semantics", () => {
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
   });
 
-  // A repeated key reaches the schema as an array, which a scalar field refuses. `Object.fromEntries`
-  // would be last-wins and turn this into a *successful* request carrying the attacker's reply-to.
-  it("refuses a duplicated email key rather than silently taking one of them", async () => {
+  it("refuses a duplicated email key rather than silently taking either one as the reply-to", async () => {
     const body = new URLSearchParams({ name: "Jane Example", message: "Valid message content for a digital product project." });
     body.append("email", "victim@example.com");
     body.append("email", "attacker@example.com");
@@ -942,8 +921,6 @@ describe("POST /api/contact — body-read semantics", () => {
     expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
   });
 
-  // Everything the form posts beyond the schema is dropped only because a guard consumed it — `_csrf`
-  // via `csrfFieldCtx`, the Turnstile token because the action named it.
   it("refuses an undeclared field", async () => {
     const body = new URLSearchParams(VALID_FORM_WITH_TOKEN);
     body.set("role", "admin");
@@ -956,8 +933,6 @@ describe("POST /api/contact — body-read semantics", () => {
 });
 
 describe("contact form — view ↔ schema contract", () => {
-  // A crafted body structurally cannot see view↔handler drift — it posts whatever the author typed —
-  // so this reads what the page renders and holds it against what the schema declares.
   it("renders exactly the fields the schema declares, plus the guard-consumed ones", async () => {
     const res = await app.request("/", {}, MINIMUM_ENV);
     const html = await res.text();
@@ -1003,31 +978,26 @@ describe("POST /api/contact — edge cases", () => {
 });
 
 describe("POST /api/contact — email delivery failure", () => {
-  const makeRequest = (body: URLSearchParams) =>
-    buildRequest("/api/contact", { baseUrl: SITE_ORIGIN, method: "POST", headers: HTMX_HEADERS, body: body.toString() });
+  for (const failure of ["invalid", "rejected", "unknown"] as const) {
+    it(`answers 500 with the error fragment when the send fails as ${failure}`, async () => {
+      const mail = createRecordingMailTransport();
+      mail.scriptOutcomes(failure);
 
-  it("returns 500 when email API returns an error", async () => {
-    const savedFetch = globalThis.fetch;
-    globalThis.fetch = async (url) => {
-      if (url.toString() === EMAIL_API_URL) {
-        return new Response("Service Unavailable", { status: 503 });
-      }
-      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "example.com", action: "contact" }));
-      return savedFetch(url);
-    };
-
-    try {
-      const c = createTestContext<AppEnv, AppConfig>(makeRequest(VALID_FORM_WITH_TOKEN), {
-        env: CONFIG_ENV as unknown as AppEnv,
-        config: BASE_TEST_CONFIG,
-      });
-      const response = await contactAction(c);
+      const response = await submitWith(mail);
 
       expect(response.status).toBe(500);
       expect(await response.text()).toBe(EXPECTED_EMAIL_ERROR_HTML);
-    } finally {
-      globalThis.fetch = savedFetch;
-    }
+    });
+  }
+
+  it("answers 503 with the error fragment when the provider is unavailable for now", async () => {
+    const mail = createRecordingMailTransport();
+    mail.scriptOutcomes("unavailable");
+
+    const response = await submitWith(mail);
+
+    expect(response.status).toBe(503);
+    expect(await response.text()).toBe(EXPECTED_EMAIL_ERROR_HTML);
   });
 
   it("answers 500 with the error fragment through the production entry when the email API refuses", async () => {
@@ -1053,28 +1023,15 @@ describe("POST /api/contact — email delivery failure", () => {
 
   const REJECTION = `no such mailbox: ${VALID_FORM_WITH_TOKEN.get("email")}`;
 
-  // The provider echoes the recipient address back in its rejection body, which `src/email/services/email.ts`
-  // logs structurally — so this is the path a real address takes towards the store that outlives it.
   async function capturedDelivery(provider: () => Response, expectStatus: number): Promise<{ stored: string[]; streamed: string[] }> {
-    const savedFetch = globalThis.fetch;
-    globalThis.fetch = async (url, ...args) => {
-      if (url.toString() === EMAIL_API_URL) return provider();
-      if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
-      return savedFetch(url, ...args);
-    };
-
     const kv = createFakeKV();
     const capture = captureLogs();
-    try {
-      const response = await createWorker(securityHeaders, () => [capture.channel, createKvLogChannel(kv)]).request(
-        "/api/contact",
-        { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
-        MINIMUM_ENV,
-      );
-      expect(response.status).toBe(expectStatus);
-    } finally {
-      globalThis.fetch = savedFetch;
-    }
+    const logger = createLogger("test", { channels: [capture.channel, createKvLogChannel(kv)] });
+    const fetchProvider: MailFetch = async () => provider();
+    const mail = createMailChannelsTransport({ ...BASE_TEST_CONFIG.email, senderName: "Forge Studio" }, { logger, fetch: fetchProvider });
+
+    const response = await submitWith(mail, VALID_FORM_WITH_TOKEN, logger);
+    expect(response.status).toBe(expectStatus);
 
     const stored = await Promise.all((await kv.list()).keys.map(async (entry) => (await kv.get(entry.name, { type: "text" })) ?? ""));
     return { stored, streamed: capture.records.map((record) => JSON.stringify(record)) };
@@ -1088,16 +1045,14 @@ describe("POST /api/contact — email delivery failure", () => {
 
     expect(stored.length).toBeGreaterThan(0);
     expect(stored.join("\n")).not.toContain(REJECTION);
-    expect(stored.some((record) => record.includes('"body":"[redacted]"'))).toBe(true);
+    expect(stored.some((record) => record.includes("mail.send.failed"))).toBe(true);
   });
 
-  // §4a bans the address on **any** channel, the console Workers Logs ingests in full among them: a
-  // per-channel wrapper left that half unredacted, so a channel beside the KV one is asserted too.
   it("keeps it out of a channel beside the KV store too (BOUNDARIES §4a)", async () => {
     const { streamed } = await rejectedDelivery();
 
     expect(streamed.join("\n")).not.toContain(REJECTION);
-    expect(streamed.some((line) => line.includes('"body":"[redacted]"'))).toBe(true);
+    expect(streamed.some((line) => line.includes("mail.send.failed"))).toBe(true);
   });
 
   it("puts none of the submitted name, phone or message on either channel (BOUNDARIES §4a)", async () => {

@@ -159,8 +159,8 @@ describe("ControlsDemos", () => {
   it("names the switch from the label wrapping it, with no separate one", () => {
     const switchBody = body("controls-switch");
     expect(findElements(switchBody, "label").map((label) => findTag(label))).toEqual([
-      '<label data-slot="switch" data-label-position="after" data-size="md" class="group/switch state-busy state-disabled inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid">',
-      '<label data-slot="switch" data-label-position="before" data-size="md" class="group/switch state-busy state-disabled inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid flex-row-reverse">',
+      '<label data-slot="switch" data-label-placement="after" data-size="md" class="group/switch state-busy state-disabled inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid">',
+      '<label data-slot="switch" data-label-placement="before" data-size="md" class="group/switch state-busy state-disabled inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid flex-row-reverse">',
     ]);
     expect(switchBody.indexOf('data-field="enabled"')).toBeGreaterThan(switchBody.indexOf("<label"));
     expect(switchBody.indexOf('data-field="enabled"')).toBeLessThan(switchBody.indexOf("</label>"));

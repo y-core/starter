@@ -92,7 +92,7 @@ describe("SettingsSurface", () => {
   it("names the unvalidated settings row from the control itself", async () => {
     const out = await render(<SettingsSurface />);
     expect(findTags(out, 'data-slot="switch"')).toEqual([
-      '<label data-slot="switch" data-label-position="after" data-size="md" class="group/switch state-busy state-disabled inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid">',
+      '<label data-slot="switch" data-label-placement="after" data-size="md" class="group/switch state-busy state-disabled inline-flex min-h-control-sm w-fit items-center gap-2 state-invalid">',
     ]);
     expect(textsOf(out, "label")).toEqual(["Rows per page", "Row height", "Show subpath"]);
   });

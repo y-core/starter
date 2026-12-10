@@ -3,13 +3,15 @@ import { CSRF_FIELD_DEFAULT, CSRF_HEADER_DEFAULT, FORM_MAX_BYTES_DEFAULT } from 
 import { serveWorker } from "@y-core/forge/testing/harness";
 import type { ServedWorker } from "@y-core/forge/testing/harness";
 
+import { COMPANIONS } from "./companions";
+
 const PIPELINE_PATH = "/fixture/pipeline";
 
 let served: ServedWorker;
 
 test.beforeAll(async () => {
   test.setTimeout(200_000);
-  served = await serveWorker({ config: "./wrangler.jsonc", entry: "tests/workerd/middleware.worker.ts" });
+  served = await serveWorker({ config: "./wrangler.jsonc", entry: "tests/workerd/middleware.worker.ts", with: COMPANIONS });
 });
 
 test.afterAll(async () => {

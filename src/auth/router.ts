@@ -1,55 +1,25 @@
 import type { Forge } from "@y-core/forge/app";
-import {
-  AUTH_NAV_FILTERS,
-  AUTH_NAV_SIGNOUT_SLOT,
-  renderAuthNav,
-  registerAccount,
-  registerAdmin,
-  registerApproval,
-  registerAuth as registerAuthGroup,
-} from "@y-core/forge/auth/web";
-import type { Approval } from "@y-core/forge/auth/web";
-import { createController } from "@y-core/forge/router";
+import { registerAuthRelying } from "@y-core/forge/auth/relying";
+import { AUTH_NAV_FILTERS, AUTH_NAV_SIGNOUT_SLOT, renderAuthNav } from "@y-core/forge/auth/web";
+import { createController, listRoutePaths } from "@y-core/forge/router";
 
 import type { AppEnv, AppNavContribution } from "../app/types";
-import { createAuthWebOptions } from "./app/auth";
+import type { AuthRelying } from "./app/auth";
 import type { AuthGuardedRoutes } from "./app/middleware";
 import { accountController } from "./controllers/account";
-import { emailChangeConfirmController, emailChangeConfirmSubmitController } from "./controllers/actions/email-change-confirm";
 import { backupsController } from "./controllers/backups";
-import { createWelcomeController } from "./controllers/welcome";
-import { accountRouteMap, adminPageRouteMap, adminRouteMap, AUTH_APPROVAL_PATH, authPageRouteMap, authRouteMap, authWebPaths } from "./routes";
+import { adminPageRouteMap, authPageRouteMap, authRelyingRouteMap } from "./routes";
 
-/** What auth's part of the global chain guards: forge's route groups, and this slice's own pages by path. */
-export const authGuardedRoutes: AuthGuardedRoutes = {
-  groups: { auth: authRouteMap, account: accountRouteMap, admin: { ...adminRouteMap, ...adminPageRouteMap } },
-  paths: authWebPaths,
-  web: createAuthWebOptions(authWebPaths, authPageRouteMap.account.href()),
-  approval: AUTH_APPROVAL_PATH,
-  welcome: authPageRouteMap.welcome.href(),
-  account: authPageRouteMap.account.href(),
-  emailConfirm: authPageRouteMap.authEmailConfirm.href(),
-};
+/** What auth's part of the global chain guards: forge's relying routes, and this slice's admin pages by path. */
+export const authGuardedRoutes: AuthGuardedRoutes = { relying: authRelyingRouteMap, admin: listRoutePaths(adminPageRouteMap) };
 
-/** Mounts the auth slice's own pages, forge's auth, account and admin groups and the approval prompt. */
-export function registerAuth(app: Forge<AppEnv>, approval: Approval<AppEnv>): void {
-  const authWebOptions = authGuardedRoutes.web;
-  app.map(
-    authPageRouteMap,
-    createController(authPageRouteMap, {
-      actions: {
-        authEmailConfirm: emailChangeConfirmController,
-        authEmailConfirmSubmit: emailChangeConfirmSubmitController,
-        account: accountController,
-        welcome: createWelcomeController(authWebOptions),
-      },
-    }),
-  );
-  registerAuthGroup(app, authRouteMap, authWebOptions);
-  registerAccount(app, accountRouteMap, authWebOptions);
-  registerAdmin(app, adminRouteMap, authWebOptions);
+// Local sign-out only: a global one redirects the sign-out form to the issuer, which forge's fixed
+// `form-action 'self'` blocks in Chromium, leaving the parent session alive while claiming it ended.
+/** Mounts forge's relying routes against the services the guards resolve through, the account redirect and the backups page. */
+export function registerAuth(app: Forge<AppEnv>, relying: AuthRelying): void {
+  registerAuthRelying(app, authRelyingRouteMap, { issuer: relying.issuer, services: relying.services });
+  app.map(authPageRouteMap.account, accountController);
   app.map(adminPageRouteMap.backups, createController(adminPageRouteMap.backups, { actions: { list: backupsController } }));
-  registerApproval(app, approval);
 }
 
 /** The auth slice's Account menu on the primary navbar. */
@@ -57,29 +27,22 @@ export const authAccountNav: AppNavContribution<string> = {
   items: [
     {
       key: "account",
-      // Naming a second factor here would advertise one `SECOND_FACTOR_REQUIREMENTS` may have switched
-      // off, so the entries name only the pages every deployment serves.
       label: "Account",
       items: [
         { label: "Sign in", href: "authSignin", filters: [AUTH_NAV_FILTERS.anonymous] },
-        { label: "Sign up", href: "authSignup", filters: [AUTH_NAV_FILTERS.anonymous] },
         { label: "Your account", href: "account", filters: [AUTH_NAV_FILTERS.signedIn] },
-        // The admin token rather than the signed-in one: the users list is behind `requireAdmin`,
-        // so offering it to an ordinary member links to a 403.
-        { label: "Users", href: "adminUsers", filters: [AUTH_NAV_FILTERS.admin] },
+        // `admin` is the grant's role on this client, so a plain member is never offered a 403.
         { label: "Backups", href: "adminBackups", filters: [AUTH_NAV_FILTERS.admin] },
         { slot: AUTH_NAV_SIGNOUT_SLOT, filters: [AUTH_NAV_FILTERS.signedIn] },
       ],
     },
   ],
   hrefs: {
-    authSignin: authWebPaths.auth.signin(),
-    authSignup: authWebPaths.auth.signup(),
+    authSignin: authRelyingRouteMap.signin.href(),
     account: authPageRouteMap.account.href(),
-    adminUsers: authWebPaths.admin.users.list(),
     adminBackups: adminPageRouteMap.backups.list.href(),
   },
   // The sign-out token every page carries is minted here, making each page identity-dependent with no
   // `Vary`: add `Vary: Cookie` with any cache.
-  state: renderAuthNav({ signoutPath: authWebPaths.auth.signout() }),
+  state: renderAuthNav({ signoutPath: authRelyingRouteMap.signout.href() }),
 };

@@ -1,327 +1,181 @@
 import { describe, expect, it } from "bun:test";
 
-import { createApp } from "@y-core/forge/app";
-import { createFakeAuthD1, mapHandler, issueTestCsrfToken } from "@y-core/forge/testing";
+import { AUTH_FRESH_STEP_UP_MS } from "@y-core/forge/auth";
+import { findElement, issueTestCsrfToken, readAttribute, readInnerMarkup } from "@y-core/forge/testing";
 
-import { configStore, securityHeaders } from "../../../src/app/config";
-import { RATELIMITS } from "../../../src/app/env.schema";
-import { registerMiddleware } from "../../../src/app/middleware";
-import type { AppEnv } from "../../../src/app/types";
-import { createAuthApproval } from "../../../src/auth/app/auth";
-import { createAuthMiddleware } from "../../../src/auth/app/middleware";
-import { adminForbiddenController } from "../../../src/auth/controllers/forbidden";
-import { authGuardedRoutes } from "../../../src/auth/router";
-import { createConsoleNotifier } from "../../../src/auth/services/auth.notify";
-import { createRateLimitMiddleware } from "../../../src/rate-limit/mod";
-import { createWorker } from "../../../src/worker";
 import { APP_KEY } from "../../env";
-import { app, quietChannels } from "../app";
-import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
-import { anonymousSession } from "./session";
+import { SITE_ORIGIN } from "../bindings";
+import { createAuthEnv, createVisitor } from "./visitor";
 
-const CALLER_IP = "203.0.113.1";
+const BACKUPS_PATH = "/admin/backups";
+const SIGNIN_REDIRECT = "/auth/signin?next=%2Fadmin%2Fbackups";
 
-const OTHER_IP = "198.51.100.7";
-
-const PASSKEYS_PATH = "/account/passkeys";
-
-const SESSIONS_PATH = "/account/sessions";
-
-const CONFIRM_PATH = "/auth/email-change/confirm";
-
-const ADMIN_USERS_PATH = "/admin/users";
-
-const PASSKEY_BEGIN_PATH = "/account/passkeys/register/begin";
-
-const REVOKE_OTHERS_PATH = "/account/sessions/revoke-others";
-
-const SAME_ORIGIN_POST: Record<string, string> = { Origin: SITE_ORIGIN, "Sec-Fetch-Site": "same-origin" };
-
-function recordingLimiter(success = true) {
-  const keys: string[] = [];
-  return {
-    keys,
-    binding: {
-      limit: async ({ key }: { key: string }) => {
-        keys.push(key);
-        return { success };
-      },
-    },
-  };
+async function signedIn(role: string, overrides: Record<string, unknown> = {}) {
+  const { env, issuer } = createAuthEnv(undefined, overrides);
+  issuer.state.role = role;
+  const visitor = createVisitor(env);
+  await visitor.signIn();
+  issuer.calls.length = 0;
+  return { visitor, issuer };
 }
 
-function consoleEnv(limiter: { limit: (options: { key: string }) => Promise<{ success: boolean }> }): AppEnv {
-  return { ...createMinimumEnv(), DB: createFakeAuthD1([]), RATE_LIMITER: limiter } as unknown as AppEnv;
-}
+describe("GET /admin/backups — who is admitted", () => {
+  it("sends an anonymous visitor to sign in, returning to the page, without asking the auth host", async () => {
+    const { env, issuer } = createAuthEnv();
+    const res = await createVisitor(env).send(BACKUPS_PATH);
 
-function visit(path: string, env: AppEnv, headers: Record<string, string> = {}): Promise<Response> {
-  return app.request(path, { headers }, env);
-}
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(SIGNIN_REDIRECT);
+    expect(issuer.calls).toEqual([]);
+  });
 
-describe("the account group's rate limit", () => {
-  it("answers 503 to an account page request carrying no CF-Connecting-IP, and never asks the limiter", async () => {
-    const limiter = recordingLimiter();
-    const res = await visit(PASSKEYS_PATH, consoleEnv(limiter.binding));
+  it("admits a visitor whose grant on this client is admin", async () => {
+    const { visitor } = await signedIn("admin");
+    const res = await visitor.send(BACKUPS_PATH);
+
+    expect(res.status).toBe(200);
+    expect(findElement(await res.text(), "title")).toBe("<title>Backups — Forge Studio</title>");
+  });
+
+  it("answers a signed-in member with the administrators-only page and 403, linking to their account", async () => {
+    const { visitor } = await signedIn("member");
+    const res = await visitor.send(BACKUPS_PATH);
+    const html = await res.text();
+    const link = findElement(html, "a", 'data-ref="admin-forbidden-account"');
+
+    expect(res.status).toBe(403);
+    expect(findElement(html, "title")).toBe("<title>Administrators only — Forge Studio</title>");
+    expect(readInnerMarkup(findElement(html, "h1"))).toBe("Administrators only");
+    expect([readAttribute(link, "href"), readInnerMarkup(link)]).toEqual(["/auth/account", "Go to your account"]);
+    expect(findElement(html, "tr", 'data-ref="backup-row"')).toBe("");
+  });
+
+  it("carries the security headers on the administrators-only refusal", async () => {
+    const { visitor } = await signedIn("member");
+    const res = await visitor.send(BACKUPS_PATH);
+
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+  });
+
+  it("refuses a role the auth host withdrew on the next request, since every request resolves live", async () => {
+    const { visitor, issuer } = await signedIn("admin");
+    expect((await visitor.send(BACKUPS_PATH)).status).toBe(200);
+    issuer.state.role = "member";
+
+    expect((await visitor.send(BACKUPS_PATH)).status).toBe(403);
+  });
+
+  it("sends a visitor whose child session the auth host no longer holds to sign in again", async () => {
+    const { visitor, issuer } = await signedIn("admin");
+    issuer.children.clear();
+    const res = await visitor.send(BACKUPS_PATH);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(SIGNIN_REDIRECT);
+  });
+
+  it("answers 503 when the auth host cannot resolve the session, admitting no one", async () => {
+    const { visitor, issuer } = await signedIn("admin");
+    issuer.state.resolve = "down";
+    const res = await visitor.send(BACKUPS_PATH);
 
     expect(res.status).toBe(503);
     expect(await res.text()).toBe("Service Unavailable");
-    expect(limiter.keys).toEqual([]);
+  });
+});
+
+describe("the admin pages' fresh step-up", () => {
+  async function postAs(stepUpAgeMs: number): Promise<Response> {
+    const { visitor, issuer } = await signedIn("admin");
+    const navToken = await visitor.signOutToken();
+    const subject = atob((navToken.split(".")[0] ?? "").replaceAll("-", "+").replaceAll("_", "/")).split("|")[2] ?? "";
+    const _csrf = await issueTestCsrfToken(APP_KEY, BACKUPS_PATH, { subject });
+    issuer.state.stepUpAt = Date.now() - stepUpAgeMs;
+    return visitor.send(BACKUPS_PATH, {
+      method: "POST",
+      headers: { Origin: SITE_ORIGIN, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ _csrf }).toString(),
+    });
+  }
+
+  it("sends an administrator whose step-up is older than the window to step up again, on a mutation", async () => {
+    const res = await postAs(AUTH_FRESH_STEP_UP_MS + 1_000);
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/auth/step-up");
   });
 
-  it("keys two account pages apart for one caller, by address and route pattern", async () => {
-    const limiter = recordingLimiter();
-    const env = consoleEnv(limiter.binding);
-    const passkeys = await visit(PASSKEYS_PATH, env, { "CF-Connecting-IP": CALLER_IP });
-    const sessions = await visit(SESSIONS_PATH, env, { "CF-Connecting-IP": CALLER_IP });
+  it("lets a mutation from an administrator who stepped up inside the window past the guard, to the page's own 404", async () => {
+    const res = await postAs(0);
 
-    expect(limiter.keys).toEqual(["203.0.113.1:/account/passkeys", "203.0.113.1:/account/sessions"]);
-    expect([passkeys.status, passkeys.headers.get("location")]).toEqual([302, "/auth/signin?next=%2Faccount%2Fpasskeys"]);
-    expect([sessions.status, sessions.headers.get("location")]).toEqual([302, "/auth/signin?next=%2Faccount%2Fsessions"]);
+    expect(res.status).toBe(404);
   });
 
-  it("keys one account page apart for two callers", async () => {
-    const limiter = recordingLimiter();
-    const env = consoleEnv(limiter.binding);
-    await visit(PASSKEYS_PATH, env, { "CF-Connecting-IP": CALLER_IP });
-    await visit(PASSKEYS_PATH, env, { "CF-Connecting-IP": OTHER_IP });
+  it("still shows a stale-stepped administrator the read-only backups list, since the guard holds only a mutation", async () => {
+    const { visitor, issuer } = await signedIn("admin");
+    issuer.state.stepUpAt = Date.now() - AUTH_FRESH_STEP_UP_MS - 1_000;
 
-    expect(limiter.keys).toEqual(["203.0.113.1:/account/passkeys", "198.51.100.7:/account/passkeys"]);
+    expect((await visitor.send(BACKUPS_PATH)).status).toBe(200);
+  });
+});
+
+describe("the navbar identity on unguarded pages", () => {
+  it("resolves a signed-in visitor's session on a page that renders the navbar", async () => {
+    const { visitor, issuer } = await signedIn("member");
+    await visitor.send("/");
+
+    expect(issuer.calls.map((call) => call.method)).toEqual(["resolve"]);
   });
 
-  it("refuses an account page the limiter has run out of budget for with 429, before the sign-in guard redirects", async () => {
-    const limiter = recordingLimiter(false);
-    const res = await visit(PASSKEYS_PATH, consoleEnv(limiter.binding), { "CF-Connecting-IP": CALLER_IP });
+  it("asks the auth host nothing on an /api route, which renders no navbar", async () => {
+    const { visitor, issuer } = await signedIn("member");
+    const res = await visitor.send("/api/health");
+
+    expect(res.status).toBe(200);
+    expect(issuer.calls).toEqual([]);
+  });
+
+  it("answers 503 on an unguarded page when the auth host cannot resolve the session", async () => {
+    const { visitor, issuer } = await signedIn("member");
+    issuer.state.resolve = "down";
+    const res = await visitor.send("/");
+
+    expect(res.status).toBe(503);
+    expect(await res.text()).toBe("Service Unavailable");
+  });
+});
+
+describe("GET /admin/backups — the console rate limit", () => {
+  function recordingLimiter(success = true) {
+    const keys: string[] = [];
+    return { keys, RATE_LIMITER: { limit: async ({ key }: { key: string }) => (keys.push(key), { success }) } };
+  }
+
+  it("answers 503 to a request carrying no CF-Connecting-IP, and never asks the limiter", async () => {
+    const { keys, RATE_LIMITER } = recordingLimiter();
+    const { env } = createAuthEnv(undefined, { RATE_LIMITER });
+    const res = await createVisitor(env).send(BACKUPS_PATH, { headers: { "CF-Connecting-IP": "" } });
+
+    expect(res.status).toBe(503);
+    expect(keys).toEqual([]);
+  });
+
+  it("keys the page's budget by caller address and path, apart from the sign-in's", async () => {
+    const { keys, RATE_LIMITER } = recordingLimiter();
+    const { env } = createAuthEnv(undefined, { RATE_LIMITER });
+    await createVisitor(env).send(BACKUPS_PATH);
+
+    expect(keys).toEqual(["203.0.113.7:/admin/backups"]);
+  });
+
+  it("answers 429 once the limiter refuses the caller, before the sign-in redirect", async () => {
+    const { RATE_LIMITER } = recordingLimiter(false);
+    const { env } = createAuthEnv(undefined, { RATE_LIMITER });
+    const res = await createVisitor(env).send(BACKUPS_PATH);
 
     expect(res.status).toBe(429);
     expect(res.headers.get("location")).toBeNull();
-    expect(await res.text()).toBe("Too many requests. Please try again later.");
-    expect(limiter.keys).toEqual(["203.0.113.1:/account/passkeys"]);
-  });
-});
-
-describe("the email-change confirmation's rate limit", () => {
-  it("keys the confirmation link by the caller's address alone, the budget the sign-in POSTs share", async () => {
-    const limiter = recordingLimiter();
-    const res = await visit(`${CONFIRM_PATH}?token=not-a-token`, consoleEnv(limiter.binding), { "CF-Connecting-IP": CALLER_IP });
-
-    expect(res.status).toBe(400);
-    expect(limiter.keys).toEqual(["203.0.113.1"]);
-  });
-
-  it("answers 503 to a confirmation link opened with no CF-Connecting-IP, and never asks the limiter", async () => {
-    const limiter = recordingLimiter();
-    const res = await visit(`${CONFIRM_PATH}?token=not-a-token`, consoleEnv(limiter.binding));
-
-    expect(res.status).toBe(503);
-    expect(await res.text()).toBe("Service Unavailable");
-    expect(limiter.keys).toEqual([]);
-  });
-});
-
-describe("the admin users group's rate limit", () => {
-  it("answers 503 to an admin page request carrying no CF-Connecting-IP, and never asks the limiter", async () => {
-    const limiter = recordingLimiter();
-    const res = await visit(ADMIN_USERS_PATH, consoleEnv(limiter.binding));
-
-    expect(res.status).toBe(503);
-    expect(await res.text()).toBe("Service Unavailable");
-    expect(limiter.keys).toEqual([]);
-  });
-
-  it("keys an admin page by the caller's address and its route pattern, before the sign-in guard redirects", async () => {
-    const limiter = recordingLimiter();
-    const res = await visit(ADMIN_USERS_PATH, consoleEnv(limiter.binding), { "CF-Connecting-IP": CALLER_IP });
-
-    expect(limiter.keys).toEqual(["203.0.113.1:/admin/users"]);
-    expect([res.status, res.headers.get("location")]).toEqual([302, "/auth/signin?next=%2Fadmin%2Fusers"]);
-  });
-
-  it("keys two users' admin pages by the one route pattern they share, so walking the ids buys no budget", async () => {
-    const limiter = recordingLimiter();
-    const env = consoleEnv(limiter.binding);
-    await visit(`${ADMIN_USERS_PATH}/1`, env, { "CF-Connecting-IP": CALLER_IP });
-    await visit(`${ADMIN_USERS_PATH}/2`, env, { "CF-Connecting-IP": CALLER_IP });
-
-    expect(limiter.keys).toEqual(["203.0.113.1:/admin/users/:id", "203.0.113.1:/admin/users/:id"]);
-  });
-});
-
-describe("the account passkey ceremony's rate limit", () => {
-  it("asks the limiter about a ceremony begin, keyed by the caller's address and its path", async () => {
-    const limiter = recordingLimiter();
-    const env = consoleEnv(limiter.binding);
-    const { cookie, id } = await anonymousSession(env, "visitor@example.com");
-    const token = await issueTestCsrfToken(APP_KEY, PASSKEY_BEGIN_PATH, { subject: id });
-    await app.request(
-      PASSKEY_BEGIN_PATH,
-      {
-        method: "POST",
-        headers: {
-          "CF-Connecting-IP": CALLER_IP,
-          Origin: SITE_ORIGIN,
-          "Sec-Fetch-Site": "same-origin",
-          cookie,
-          "X-CSRF-Token": token,
-          "content-type": "application/json",
-        },
-        body: "{}",
-      },
-      env,
-    );
-
-    expect(limiter.keys).toEqual(["203.0.113.1:/account/passkeys/register/begin"]);
-  });
-});
-
-describe("the chain's order on an account mutation", () => {
-  async function revokeOthers(env: AppEnv, headers: Record<string, string>): Promise<Response> {
-    const { cookie, id } = await anonymousSession(env, "visitor@example.com");
-    const token = await issueTestCsrfToken(APP_KEY, "/account/sessions/revoke", { subject: id });
-    return app.request(REVOKE_OTHERS_PATH, { method: "POST", headers: { ...SAME_ORIGIN_POST, cookie, "X-CSRF-Token": token, ...headers } }, env);
-  }
-
-  it("answers 503 to an account POST carrying no CF-Connecting-IP before the csrf check refuses its token, and never asks the limiter", async () => {
-    const limiter = recordingLimiter();
-    const res = await revokeOthers(consoleEnv(limiter.binding), {});
-
-    expect(res.status).toBe(503);
-    expect(await res.text()).toBe("Service Unavailable");
-    expect(limiter.keys).toEqual([]);
-  });
-
-  it("asks the limiter about an account POST carrying a token minted for another path, then refuses it with 403", async () => {
-    const limiter = recordingLimiter();
-    const res = await revokeOthers(consoleEnv(limiter.binding), { "CF-Connecting-IP": CALLER_IP });
-
-    expect(res.status).toBe(403);
-    expect(await res.text()).toBe("Forbidden");
-    expect(limiter.keys).toEqual(["203.0.113.1:/account/sessions/revoke-others"]);
-  });
-
-  it("refuses an account POST the limiter has run out of budget for with 429 rather than the csrf refusal of its token", async () => {
-    const limiter = recordingLimiter(false);
-    const res = await revokeOthers(consoleEnv(limiter.binding), { "CF-Connecting-IP": CALLER_IP });
-
-    expect(res.status).toBe(429);
-    expect(await res.text()).toBe("Too many requests. Please try again later.");
-    expect(limiter.keys).toEqual(["203.0.113.1:/account/sessions/revoke-others"]);
-  });
-});
-
-describe("the csrf policies' reach", () => {
-  const probeApp = createWorker(securityHeaders, quietChannels);
-  mapHandler(probeApp, "POST", "/api/probe", () => new Response("reached"));
-  mapHandler(probeApp, "POST", "/account/probe", () => new Response("reached"));
-
-  function postBare(path: string): Promise<Response> {
-    return probeApp.request(
-      path,
-      { method: "POST", headers: { ...SAME_ORIGIN_POST, "CF-Connecting-IP": CALLER_IP } },
-      consoleEnv(recordingLimiter().binding),
-    );
-  }
-
-  it("refuses a token-less POST to an /api route with 403, since the app's one policy covers /api too", async () => {
-    const res = await postBare("/api/probe");
-
-    expect(res.status).toBe(403);
-  });
-
-  it("refuses the same token-less POST to an /account route with 403, so the probe above can see a policy", async () => {
-    const res = await postBare("/account/probe");
-
-    expect(res.status).toBe(403);
-    expect(await res.text()).toBe("Forbidden");
-  });
-});
-
-describe("the auth groups' one shared budget", () => {
-  function spend(path: string, env: AppEnv, contentType: string): Promise<Response> {
-    return app.request(
-      path,
-      { method: "POST", headers: { ...SAME_ORIGIN_POST, "CF-Connecting-IP": CALLER_IP, "content-type": contentType }, body: "{}" },
-      env,
-    );
-  }
-
-  it("keys the sign-in, the passkey step-up ceremony and the passkey enrollment ceremony by the caller's address alone, so one budget spans them", async () => {
-    const limiter = recordingLimiter();
-    const env = consoleEnv(limiter.binding);
-    await spend("/auth/signin", env, "application/x-www-form-urlencoded");
-    await spend("/auth/verify/passkey/begin", env, "application/json");
-    await spend("/auth/enroll/passkey/register/begin", env, "application/json");
-
-    expect(limiter.keys).toEqual([CALLER_IP, CALLER_IP, CALLER_IP]);
-  });
-
-  it("refuses a passkey ceremony begin with a problem+json 429 once that budget is spent", async () => {
-    const res = await spend("/auth/verify/passkey/begin", consoleEnv(recordingLimiter(false).binding), "application/json");
-
-    expect(res.status).toBe(429);
-    expect(res.headers.get("content-type")).toBe("application/problem+json; charset=utf-8");
-    expect(res.headers.get("retry-after")).toBe(String(RATELIMITS.RATE_LIMITER.period));
-    expect(await res.json()).toEqual({ type: "about:blank", title: "Too Many Requests", status: 429 });
-  });
-});
-
-describe("the chain's order on an auth POST", () => {
-  it("refuses a foreign sign-in the limiter has no budget for at the origin check, never asking the limiter", async () => {
-    const limiter = recordingLimiter(false);
-    const res = await app.request(
-      "/auth/signin",
-      {
-        method: "POST",
-        headers: {
-          Origin: "https://attacker.example",
-          "Sec-Fetch-Site": "cross-site",
-          "CF-Connecting-IP": CALLER_IP,
-          "content-type": "application/x-www-form-urlencoded",
-        },
-        body: "email=ada%40example.com",
-      },
-      consoleEnv(limiter.binding),
-    );
-
-    expect(res.status).toBe(403);
-    expect(await res.text()).toBe("Forbidden");
-    expect(limiter.keys).toEqual([]);
-  });
-
-  it("refuses a same-origin token-less sign-in the limiter has no budget for with 429 and Retry-After, before the CSRF check", async () => {
-    const limiter = recordingLimiter(false);
-    const res = await app.request(
-      "/auth/signin",
-      {
-        method: "POST",
-        headers: { ...SAME_ORIGIN_POST, "CF-Connecting-IP": CALLER_IP, "content-type": "application/x-www-form-urlencoded" },
-        body: "email=ada%40example.com",
-      },
-      consoleEnv(limiter.binding),
-    );
-
-    expect(res.status).toBe(429);
-    expect(res.headers.get("retry-after")).toBe(String(RATELIMITS.RATE_LIMITER.period));
-    expect(await res.text()).toBe("Too many requests. Please try again later.");
-    expect(limiter.keys).toEqual([CALLER_IP]);
-  });
-});
-
-// The covers ride on forge's guard groups, which the slice's contribution re-wraps by spreading them,
-// so this is what shows they still reach the chain's registration check through that re-wrap.
-describe("the CSRF policy's cover of the auth routes", () => {
-  function register(exclude: string[]) {
-    const chained = createApp<AppEnv>({ config: configStore });
-    const auth = createAuthMiddleware(createAuthApproval(authGuardedRoutes.approval), adminForbiddenController, authGuardedRoutes, (env) =>
-      createConsoleNotifier(quietChannels(env)),
-    );
-    registerMiddleware(chained, securityHeaders, quietChannels, [createRateLimitMiddleware(), auth], [{ exclude }]);
-  }
-
-  it("refuses at registration an exclude entry that would skip the sign-out, naming the entry", () => {
-    expect(() => register(["/auth/*"])).toThrow("the csrf policy's exclude entry `/auth/*` skips it");
-  });
-
-  it("registers under an exclude entry beside the auth routes", () => {
-    expect(() => register(["/api/fixture/*"])).not.toThrow();
   });
 });

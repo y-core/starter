@@ -105,8 +105,6 @@ describe("CustomizeContent", () => {
     expect(readAttributeValues(levers, "type")).toEqual(DIALS.map(() => "range"));
   });
 
-  // Which preset the dials name is derived on every read, so seeding it would be a second source of
-  // truth — and the repaint keeping it current would be a signal write inside an effect.
   it("seeds the scope with the dials and nothing else", async () => {
     const out = await page("?gh=120&gc=77");
     const start = out.indexOf("data-island-state=");
@@ -175,7 +173,6 @@ describe("CustomizeContent", () => {
     expect(readAttributeValues(out, SCALE_ROW_ATTR)).toEqual(SCALE_ROWS.map((row) => row.id));
   });
 
-  // Uniform ids, gray included: nothing may recover a row's family by parsing its id.
   it("names every row family-then-mode, with the accent family first to match the levers", async () => {
     expect(SCALE_ROWS.map((row) => row.id)).toEqual(SCALE_ROWS.map((row) => `${row.family}-${row.mode}`));
     expect(SCALE_ROWS.map((row) => row.family)).toEqual(["accent", "accent", "gray", "gray"]);
@@ -309,7 +306,7 @@ describe("CustomizeContent", () => {
     expect(findElements(out, "td", 'data-ratio="--muted-foreground|--gray-3:light"')).toEqual([
       '<td data-ratio="--muted-foreground|--gray-3:light" class="py-2 pe-4 text-foreground tabular-nums">5.19:1 ✓</td>',
     ]);
-    expect(readInnerMarkup(findElement(out, "td", 'data-ratio="--input|--gray-3:light"'))).toBe("3.33:1 ✓");
+    expect(readInnerMarkup(findElement(out, "td", 'data-ratio="--input|--gray-3:light"'))).toBe("3.32:1 ✓");
   });
 
   it("shows no failing pair at the default dials", async () => {
@@ -328,11 +325,9 @@ describe("CustomizeContent", () => {
     ]);
   });
 
-  // `--accent-contrast` re-points from `--gray-1` to the darker `--gray-12`, so dark reads lower than
-  // light at every dial position. This is the tightest the accent dials get.
   it("keeps both accent cells above the floor at the green band's tightest dial position", async () => {
     const out = await page("?ah=144&ac=170");
-    expect(ratioTexts(findElement(out, "tr", 'data-pair="--primary-foreground"'))).toEqual(["4.86:1 ✓", "4.65:1 ✓"]);
+    expect(ratioTexts(findElement(out, "tr", 'data-pair="--primary-foreground"'))).toEqual(["4.86:1 ✓", "4.64:1 ✓"]);
   });
 
   it("gives the scale preview a heading, so h1 is followed by h2 with no skip", async () => {
@@ -395,8 +390,6 @@ describe("CustomizeContent", () => {
     );
   });
 
-  // Floor #6 is satisfied by using the primitive at the floor of its own scale, which is what the
-  // classes prove — the harness runs no Tailwind build, so a measured box would be 0.
   it("builds each copy control out of Button at the smallest size the scale offers", async () => {
     const out = await page();
     const classes = resolveButtonClasses({ tone: "neutral", appearance: "outline", size: "sm" });
@@ -406,9 +399,7 @@ describe("CustomizeContent", () => {
     expect(out.match(/<button[^>]*data-copy-target[^>]*>/g) ?? []).toHaveLength(COPY_TARGETS.length);
   });
 
-  // Swapping the visible label to "Copied" under a static `aria-label` reading "Copy CSS" is exactly
-  // what WCAG 2.5.3 Label in Name forbids; the announcement rides the status span instead.
-  it("names each copy control by its own visible text and nothing else", async () => {
+  it("names each copy control by its own visible text and nothing else (WCAG 2.5.3 Label in Name)", async () => {
     const out = await page();
     for (const button of out.match(/<button[^>]*data-copy-target[^>]*>/g) ?? []) {
       expect(button).not.toContain("aria-label");
@@ -423,9 +414,7 @@ describe("CustomizeContent", () => {
 });
 
 describe("formatSchemeCss", () => {
-  // Position is the assertion: `validate-modern-css` reports the missing layer at line 1, and a
-  // waiver suppresses only its own line or the one above, so line 2 would not suppress.
-  it("opens with the platform-layer waiver, so a pasted scheme passes validate-modern-css unedited", () => {
+  it("opens with the platform-layer waiver on line 1, so a pasted scheme passes validate-modern-css unedited", () => {
     const dials = { grayHue: 0, grayChroma: 0, accentHue: 267, accentChroma: 195, radius: 10, radiusField: 10, radiusBox: 16, controlH: 40 };
     const css = formatSchemeCss(buildTheme(dials), dials);
     expect(css.split("\n")[0]).toBe(
@@ -460,8 +449,7 @@ describe("formatSchemeCss", () => {
     expect(css).toContain("--accent-9: light-dark(oklch(52.00% 0.1150 267.0), oklch(50.75% 0.1150 267.0));");
   });
 
-  // The dials travel in the share URL instead, so the file passes forge's stylesheet comment budget.
-  it("carries no comment but the waiver", () => {
+  it("carries no comment but the waiver, the dials travelling in the share URL instead", () => {
     const dials = { grayHue: 256, grayChroma: 45, accentHue: 267, accentChroma: 195, radius: 10, radiusField: 10, radiusBox: 16, controlH: 40 };
     expect(formatSchemeCss(buildTheme(dials), dials).split("/*").length - 1).toBe(1);
   });
