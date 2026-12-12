@@ -104,8 +104,13 @@
       "routes": [],
       "vars": {
         "APP_KEY_ACTIVE": "A",
-        "AUTH_ISSUER": "https://auth-forge.devbox.test:8443", // feature:auth
-        "AUTH_CLIENT_ID": "01a26007-d2dd-72e1-9a98-64169ed55cc2", // feature:auth
+        // feature:auth:begin
+        // The auth host's own `forge cf dev --port 8788 --origin https://auth.localhost:8788`. The client id
+        // is minted per developer by `forge auth client add`, so each sets it in `.forge/settings.json`'s
+        // `dev.vars`; this placeholder only satisfies the declaration.
+        "AUTH_ISSUER": "https://auth.localhost:8788",
+        "AUTH_CLIENT_ID": "00000000-0000-4000-8000-000000000000",
+        // feature:auth:end
         "EMAIL_FROM": "hello@yourdomain.com", // feature:email
         "EMAIL_TO": "hello@yourdomain.com", // feature:email
         "D1_DATABASE_ID": "db_local", // feature:db

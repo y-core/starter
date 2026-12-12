@@ -4,13 +4,13 @@ import { resolveIconTarget } from "@y-core/forge/tooling/assets";
 
 import { SITE_ORIGIN } from "../src/app/config";
 // feature:auth:begin
-import { adminPageRouteMap, authPageRouteMap, authRelyingRouteMap } from "../src/auth/routes";
+import { adminPageRouteMap, authRelyingRouteMap } from "../src/auth/routes";
 // feature:auth:end
 import { contactRouteMap } from "../src/contact/routes"; /* feature:contact */
 import { SERVICE_WORKER_PATH } from "../src/model/offline";
 import { routes } from "../src/routes";
 import { showcaseRouteMap } from "../src/showcase/routes"; /* feature:showcase */
-import assets from "./assets.config";
+import { assetsConfig } from "./assets.config";
 import { ASSET_PUBLIC_PREFIX } from "./paths";
 
 const served = [
@@ -18,17 +18,16 @@ const served = [
   ...listRoutePaths(showcaseRouteMap), // feature:showcase
   ...listRoutePaths(contactRouteMap), // feature:contact
   ...listRoutePaths(authRelyingRouteMap), // feature:auth
-  ...listRoutePaths(authPageRouteMap), // feature:auth
   ...listRoutePaths(adminPageRouteMap), // feature:auth
 ];
 
-const { icons } = assets;
+const { icons } = assetsConfig;
 const files = [
   ...(icons ? icons.outputs.map((output) => resolveIconTarget(icons, output).path) : []),
-  ...(assets.js?.serviceWorker ? [SERVICE_WORKER_PATH] : []),
+  ...(assetsConfig.js?.serviceWorker ? [SERVICE_WORKER_PATH] : []),
 ];
 
-export default defineSiteConfig({
+export const siteConfig = defineSiteConfig({
   origin: SITE_ORIGIN,
   pages: served,
   robots: { rules: [] },

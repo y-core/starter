@@ -5,11 +5,11 @@ import type { AuthBackChannelBinding } from "@y-core/forge/auth/relying";
 import { findTag, readAttribute, readAttributes } from "@y-core/forge/testing";
 
 import { CONFIG_ENV } from "../../env";
+import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
-import { createFakeIssuer } from "./issuer";
-import { createAuthEnv, createVisitor } from "./visitor";
+import { ACCOUNT_URL, ISSUER, createAuthHost } from "./host";
+import { VISITOR_IP, createAuthEnv, createVisitor } from "./visitor";
 
-const ISSUER = CONFIG_ENV.AUTH_ISSUER ?? "";
 const CLIENT = { clientId: CONFIG_ENV.AUTH_CLIENT_ID, clientSecret: CONFIG_ENV.AUTH_CLIENT_SECRET };
 const BASE64URL_SHA256 = /^[A-Za-z0-9_-]{43}$/;
 
@@ -49,6 +49,17 @@ describe("GET /auth/signin", () => {
       code_challenge_method: "S256",
     });
     expect(query.code_challenge).toMatch(BASE64URL_SHA256);
+  });
+
+  it("builds the callback URI on SITE_ORIGIN, never on the host the request reached", async () => {
+    const { env } = createAuthEnv();
+    const res = await app.request(
+      "http://starter.internal:8787/auth/signin",
+      { redirect: "manual", headers: { "CF-Connecting-IP": VISITOR_IP } },
+      env,
+    );
+
+    expect(authorizeQuery(res.headers.get("location")).redirect_uri).toBe(`${SITE_ORIGIN}/auth/callback`);
   });
 
   it("hands the auth host a fresh state and challenge on each sign-in", async () => {
@@ -114,15 +125,17 @@ describe("GET /auth/callback — the round trip", () => {
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/showcase");
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(issuer.calls).toEqual([{ method: "token", ...CLIENT }]);
-    expect(issuer.children.size).toBe(1);
+    expect(issuer.calls.map((call) => [call.method, call.input.clientId, call.input.clientSecret])).toEqual([
+      ["token", CLIENT.clientId, CLIENT.clientSecret],
+    ]);
+    expect(issuer.sessions.size).toBe(1);
     expect(readAttributes(await (await visitor.send("/")).text(), 'data-scope="navbar"')["data-island-state"]).toBe(
       "{&quot;filters&quot;:[&quot;signedIn&quot;]}",
     );
   });
 
   it("redeems with the verifier whose S256 digest is the challenge /authorize was handed, and the same callback URI", async () => {
-    const issuer = createFakeIssuer();
+    const issuer = createAuthHost();
     const redeemed: { codeVerifier: string; redirectUri: string }[] = [];
     const binding: AuthBackChannelBinding = {
       ...issuer.binding,
@@ -157,17 +170,17 @@ describe("GET /auth/callback — the round trip", () => {
 
   it("answers 400 to a code the auth host refuses as spent, leaving the visitor signed out", async () => {
     const { visitor, issuer } = signedInEnv();
-    issuer.state.token = "invalid_grant";
+    issuer.state.faults.token = "invalid_grant";
     const res = await visitor.signIn();
 
     expect(res.status).toBe(400);
     expect(await res.text()).toBe("Bad Request");
-    expect(issuer.children.size).toBe(0);
+    expect(issuer.sessions.size).toBe(0);
   });
 
   it("answers 503 when the auth host is down, leaving the visitor signed out", async () => {
     const { visitor, issuer } = signedInEnv();
-    issuer.state.token = "down";
+    issuer.state.faults.token = "unavailable";
     const res = await visitor.signIn();
 
     expect(res.status).toBe(503);
@@ -177,27 +190,38 @@ describe("GET /auth/callback — the round trip", () => {
 
   it("answers 503 when the auth host refuses this client's secret", async () => {
     const { visitor, issuer } = signedInEnv();
-    issuer.state.token = "invalid_client";
+    issuer.state.faults.token = "invalid_client";
 
     expect((await visitor.signIn()).status).toBe(503);
   });
 });
 
 describe("POST /auth/signout", () => {
-  it("revokes this app's child session and lands on this origin's home, leaving the auth host's own session alone", async () => {
+  it("revokes this app's child session and sends the browser on to the auth host's sign-out, returning to SITE_ORIGIN's home", async () => {
     const { visitor, issuer } = signedInEnv();
     await visitor.signIn();
     const _csrf = await visitor.signOutToken();
-    issuer.calls.length = 0;
+    const before = issuer.calls.length;
     const res = await visitor.signOut({ _csrf });
+    const target = new URL(res.headers.get("location") ?? "");
 
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/");
-    expect(issuer.calls).toEqual([
-      { method: "resolve", ...CLIENT },
-      { method: "revoke", ...CLIENT },
-    ]);
-    expect(issuer.children.size).toBe(0);
+    expect(`${target.origin}${target.pathname}`).toBe(`${ISSUER}/signout`);
+    expect(Object.fromEntries(target.searchParams)).toEqual({ client_id: CLIENT.clientId, post_logout_redirect_uri: `${SITE_ORIGIN}/` });
+    expect(issuer.calls.slice(before).map((call) => call.method)).toEqual(["resolve", "revoke"]);
+    expect(issuer.sessions.size).toBe(0);
+  });
+
+  it("lists the auth host in every page's form-action, so the browser may follow the sign-out there", async () => {
+    const { visitor } = signedInEnv();
+    const csp = (await visitor.send("/")).headers.get("content-security-policy") ?? "";
+
+    expect(
+      csp
+        .split(";")
+        .map((directive) => directive.trim())
+        .find((directive) => directive.startsWith("form-action")),
+    ).toBe(`form-action 'self' ${ISSUER}`);
   });
 
   it("clears the session, so the admin page asks the browser to sign in again", async () => {
@@ -219,7 +243,7 @@ describe("POST /auth/signout", () => {
     expect(res.status).toBe(403);
     expect(await res.text()).toBe("Forbidden");
     expect(issuer.calls.map((call) => call.method)).not.toContain("revoke");
-    expect(issuer.children.size).toBe(1);
+    expect(issuer.sessions.size).toBe(1);
   });
 
   it("refuses a sign-out posted from another origin with 403, valid token and all, revoking nothing", async () => {
@@ -234,14 +258,14 @@ describe("POST /auth/signout", () => {
 
     expect(res.status).toBe(403);
     expect(issuer.calls.map((call) => call.method)).not.toContain("revoke");
-    expect(issuer.children.size).toBe(1);
+    expect(issuer.sessions.size).toBe(1);
   });
 
   it("answers 503 and keeps the session when the auth host cannot revoke the child", async () => {
     const { visitor, issuer } = signedInEnv("admin");
     await visitor.signIn();
     const _csrf = await visitor.signOutToken();
-    issuer.state.revoke = "down";
+    issuer.state.faults.revoke = "unavailable";
     const res = await visitor.signOut({ _csrf });
 
     expect(res.status).toBe(503);
@@ -255,6 +279,10 @@ describe("the Account menu an identity decides", () => {
     const tag = findTag(html, `href="${href}"`);
     if (tag === "") throw new Error(`nav item for ${href} is not in the rendered page at all`);
     return "hidden" in readAttributes(tag);
+  }
+
+  function accountLink(html: string): string {
+    return readAttribute(findTag(html, 'data-ref="account"'), "href");
   }
 
   function signoutForm(html: string): string {
@@ -272,20 +300,22 @@ describe("the Account menu an identity decides", () => {
   it("offers an anonymous visitor Sign in, and hides their account and the backups", async () => {
     const html = await homeAs("anonymous");
 
-    expect([itemHidden(html, "/auth/signin"), itemHidden(html, "/auth/account"), itemHidden(html, "/admin/backups")]).toEqual([false, true, true]);
-    expect(signoutForm(html)).toBe("");
+    expect([itemHidden(html, "/auth/signin"), itemHidden(html, "/admin/backups")]).toEqual([false, true]);
+    expect([findTag(html, 'data-ref="account"'), signoutForm(html)]).toEqual(["", ""]);
   });
 
-  it("offers a signed-in member their account and a sign-out, and hides Sign in and the backups", async () => {
+  it("offers a signed-in member their account on the auth host and a sign-out, and hides Sign in and the backups", async () => {
     const html = await homeAs("member");
 
-    expect([itemHidden(html, "/auth/signin"), itemHidden(html, "/auth/account"), itemHidden(html, "/admin/backups")]).toEqual([true, false, true]);
+    expect([itemHidden(html, "/auth/signin"), itemHidden(html, "/admin/backups")]).toEqual([true, true]);
+    expect(accountLink(html)).toBe(ACCOUNT_URL);
     expect([readAttribute(signoutForm(html), "method"), readAttribute(signoutForm(html), "action")]).toEqual(["post", "/auth/signout"]);
   });
 
   it("offers an administrator the backups beside their account", async () => {
     const html = await homeAs("admin");
 
-    expect([itemHidden(html, "/auth/signin"), itemHidden(html, "/auth/account"), itemHidden(html, "/admin/backups")]).toEqual([true, false, false]);
+    expect([itemHidden(html, "/auth/signin"), itemHidden(html, "/admin/backups")]).toEqual([true, false]);
+    expect(accountLink(html)).toBe(ACCOUNT_URL);
   });
 });

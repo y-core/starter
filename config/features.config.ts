@@ -1,6 +1,6 @@
 import { defineFeatures } from "@y-core/forge/tooling/curate";
 
-export default defineFeatures({
+export const features = defineFeatures({
   features: {
     // feature:showcase:begin
     showcase: {

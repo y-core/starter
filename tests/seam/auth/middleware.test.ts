@@ -5,6 +5,7 @@ import { findElement, issueTestCsrfToken, readAttribute, readInnerMarkup } from 
 
 import { APP_KEY } from "../../env";
 import { SITE_ORIGIN } from "../bindings";
+import { ACCOUNT_URL } from "./host";
 import { createAuthEnv, createVisitor } from "./visitor";
 
 const BACKUPS_PATH = "/admin/backups";
@@ -15,8 +16,8 @@ async function signedIn(role: string, overrides: Record<string, unknown> = {}) {
   issuer.state.role = role;
   const visitor = createVisitor(env);
   await visitor.signIn();
-  issuer.calls.length = 0;
-  return { visitor, issuer };
+  const signedInAt = issuer.calls.length;
+  return { visitor, issuer, callsSince: () => issuer.calls.slice(signedInAt) };
 }
 
 describe("GET /admin/backups — who is admitted", () => {
@@ -46,7 +47,7 @@ describe("GET /admin/backups — who is admitted", () => {
     expect(res.status).toBe(403);
     expect(findElement(html, "title")).toBe("<title>Administrators only — Forge Studio</title>");
     expect(readInnerMarkup(findElement(html, "h1"))).toBe("Administrators only");
-    expect([readAttribute(link, "href"), readInnerMarkup(link)]).toEqual(["/auth/account", "Go to your account"]);
+    expect([readAttribute(link, "href"), readInnerMarkup(link)]).toEqual([ACCOUNT_URL, "Go to your account"]);
     expect(findElement(html, "tr", 'data-ref="backup-row"')).toBe("");
   });
 
@@ -69,20 +70,24 @@ describe("GET /admin/backups — who is admitted", () => {
 
   it("sends a visitor whose child session the auth host no longer holds to sign in again", async () => {
     const { visitor, issuer } = await signedIn("admin");
-    issuer.children.clear();
+    issuer.sessions.clear();
     const res = await visitor.send(BACKUPS_PATH);
 
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(SIGNIN_REDIRECT);
   });
 
-  it("answers 503 when the auth host cannot resolve the session, admitting no one", async () => {
+  it("answers the outage page and 503 when the auth host cannot resolve the session, admitting no one", async () => {
     const { visitor, issuer } = await signedIn("admin");
-    issuer.state.resolve = "down";
+    issuer.state.faults.resolve = "unavailable";
     const res = await visitor.send(BACKUPS_PATH);
+    const html = await res.text();
+    const link = findElement(html, "a", 'data-ref="auth-unavailable-home"');
 
     expect(res.status).toBe(503);
-    expect(await res.text()).toBe("Service Unavailable");
+    expect(findElement(html, "title")).toBe("<title>Sign-in is unavailable — Forge Studio</title>");
+    expect([readAttribute(link, "href"), readInnerMarkup(link)]).toEqual(["/", "Go to the home page"]);
+    expect(findElement(html, "tr", 'data-ref="backup-row"')).toBe("");
   });
 });
 
@@ -123,27 +128,36 @@ describe("the admin pages' fresh step-up", () => {
 
 describe("the navbar identity on unguarded pages", () => {
   it("resolves a signed-in visitor's session on a page that renders the navbar", async () => {
-    const { visitor, issuer } = await signedIn("member");
+    const { visitor, callsSince } = await signedIn("member");
     await visitor.send("/");
 
-    expect(issuer.calls.map((call) => call.method)).toEqual(["resolve"]);
+    expect(callsSince().map((call) => call.method)).toEqual(["resolve"]);
   });
 
   it("asks the auth host nothing on an /api route, which renders no navbar", async () => {
-    const { visitor, issuer } = await signedIn("member");
+    const { visitor, callsSince } = await signedIn("member");
     const res = await visitor.send("/api/health");
 
     expect(res.status).toBe(200);
-    expect(issuer.calls).toEqual([]);
+    expect(callsSince()).toEqual([]);
   });
 
-  it("answers 503 on an unguarded page when the auth host cannot resolve the session", async () => {
+  it("answers the outage page and 503 on an unguarded page when the auth host cannot resolve a signed-in session", async () => {
     const { visitor, issuer } = await signedIn("member");
-    issuer.state.resolve = "down";
+    issuer.state.faults.resolve = "unavailable";
     const res = await visitor.send("/");
 
     expect(res.status).toBe(503);
-    expect(await res.text()).toBe("Service Unavailable");
+    expect(findElement(await res.text(), "title")).toBe("<title>Sign-in is unavailable — Forge Studio</title>");
+  });
+
+  it("serves an anonymous visitor's unguarded page while the auth host is down, asking it nothing", async () => {
+    const { env, issuer } = createAuthEnv();
+    issuer.state.faults.resolve = "unavailable";
+    const res = await createVisitor(env).send("/");
+
+    expect(res.status).toBe(200);
+    expect(issuer.calls).toEqual([]);
   });
 });
 

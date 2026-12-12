@@ -5,17 +5,17 @@ import { describe, expect, it } from "bun:test";
 
 import { readAttribute, findElement, readInnerMarkup, render } from "@y-core/forge/testing";
 
-import type { AdminForbiddenContent } from "../../../src/auth/model/types";
-import { AdminForbiddenView } from "../../../src/auth/views/forbidden";
+import type { AuthRefusalContent } from "../../../src/auth/model/types";
+import { AuthRefusalView } from "../../../src/auth/views/refusal";
 
 const CONTENT = { figure: "403", title: "Staff only", description: "Ask an administrator for access.", actionLabel: "Back to your account" };
 
-function view(content = CONTENT, accountPath = "/me") {
+function view(content = CONTENT, actionHref = "/me") {
   // The content type is the shipped copy itself, and this suite renders other copy.
-  return render(<AdminForbiddenView content={content as unknown as AdminForbiddenContent} accountPath={accountPath} />);
+  return render(<AuthRefusalView content={content as unknown as AuthRefusalContent} actionHref={actionHref} actionRef='refusal-action' />);
 }
 
-describe("AdminForbiddenView", () => {
+describe("AuthRefusalView", () => {
   it("heads the page with the given title as its one h1", async () => {
     const html = await view();
 
@@ -32,17 +32,17 @@ describe("AdminForbiddenView", () => {
     expect(html.indexOf("Staff only")).toBeLessThan(html.indexOf("Ask an administrator for access."));
   });
 
-  it("links to the account path it was given, under the given label", async () => {
-    const link = findElement(await view(), "a", 'data-ref="admin-forbidden-account"');
+  it("links to the action it was given, under the given label and ref", async () => {
+    const link = findElement(await view(), "a", 'data-ref="refusal-action"');
 
     expect(readAttribute(link, "href")).toBe("/me");
     expect(readInnerMarkup(link)).toBe("Back to your account");
   });
 
-  it("entity-encodes markup in its copy and its path rather than rendering it", async () => {
+  it("entity-encodes markup in its copy and its href rather than rendering it", async () => {
     const html = await view({ ...CONTENT, title: "<b>Staff</b> & co" }, '/me?a=1&b="2"');
 
     expect(readInnerMarkup(findElement(html, "h1"))).toBe("&lt;b&gt;Staff&lt;/b&gt; &amp; co");
-    expect(readAttribute(findElement(html, "a", 'data-ref="admin-forbidden-account"'), "href")).toBe("/me?a=1&amp;b=&quot;2&quot;");
+    expect(readAttribute(findElement(html, "a", 'data-ref="refusal-action"'), "href")).toBe("/me?a=1&amp;b=&quot;2&quot;");
   });
 });

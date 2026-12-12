@@ -4,13 +4,13 @@ import { findTag, readAttribute } from "@y-core/forge/testing";
 import type { AppEnv } from "../../../src/app/types";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
-import { createFakeIssuer } from "./issuer";
+import { ISSUER, createAuthHost } from "./host";
 
 /** The address every visitor's requests carry as `CF-Connecting-IP`. */
 export const VISITOR_IP = "203.0.113.7";
 
 /** A fake auth host and the minimum env wired to it, with a limiter that admits every call so the relying routes' limit passes. */
-export function createAuthEnv(issuer = createFakeIssuer(), overrides: Record<string, unknown> = {}) {
+export function createAuthEnv(issuer = createAuthHost(), overrides: Record<string, unknown> = {}) {
   const env = {
     ...createMinimumEnv(),
     AUTH: issuer.binding,
@@ -42,12 +42,7 @@ export function createVisitor(env: AppEnv) {
   }
   async function signIn(startPath = "/auth/signin", callback: Record<string, string> = {}): Promise<Response> {
     const authorize = new URL((await send(startPath)).headers.get("location") ?? "");
-    const query = new URLSearchParams({
-      code: "c0de",
-      state: authorize.searchParams.get("state") ?? "",
-      iss: "https://auth.example.test",
-      ...callback,
-    });
+    const query = new URLSearchParams({ code: "c0de", state: authorize.searchParams.get("state") ?? "", iss: ISSUER, ...callback });
     return send(`/auth/callback?${query.toString()}`);
   }
   async function signOutToken(): Promise<string> {

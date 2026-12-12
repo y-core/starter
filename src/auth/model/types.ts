@@ -1,7 +1,7 @@
 import type { content } from "./auth.content";
 
-/** The admin refusal page's copy. @public */
-export type AdminForbiddenContent = typeof content.forbidden;
+/** A refusal page's copy: the admin 403 or the auth host's outage. @public */
+export type AuthRefusalContent = typeof content.forbidden | typeof content.unavailable;
 
 /** The backups page's copy. @public */
 export type BackupsContent = typeof content.backups;

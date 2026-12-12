@@ -40,12 +40,13 @@ const CROSSINGS = new Map<string, string>([
   ["src/app/config.ts", "joins each slice's config entries into the one validated store by an `Object.assign` statement"],
   ...(CLIENT_SCOPES.length === 0 ? [] : [["src/client/main.ts", `the client entry, which registers ${CLIENT_SCOPES.join(" and ")}`] as const]),
 ]);
+// The opt-in dead-code rows (`createUnusedExportsStep`, `createReachableFilesStep`) stay out (`CLAUDE.md` § Checks).
 const OPT_INS = {
   importBoundary: { guarded: [], crossings: CROSSINGS, features: true },
   db: true, // feature:db
 };
 
-export default defineStepsConfig({
+export const stepsConfig = defineStepsConfig({
   tiers: mergeTiers(
     mergeTiers(
       createCloudflareWorkerSteps({

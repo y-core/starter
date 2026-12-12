@@ -17,7 +17,7 @@ type RouteMap = Parameters<typeof listRoutePaths>[0];
 const SITE_CONFIG = new URL("../../config/site.config.ts", import.meta.url).href;
 const WEBMANIFEST = new URL("../../public/static/site.webmanifest", import.meta.url);
 
-const site = ((await import(SITE_CONFIG)) as { default: SiteConfig }).default;
+const site = ((await import(SITE_CONFIG)) as { siteConfig: SiteConfig }).siteConfig;
 const zone = resolveSiteConfig(site).zone;
 if (zone === null) throw new Error("config/site.config.ts declares no zone block");
 

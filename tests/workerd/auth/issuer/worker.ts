@@ -1,9 +1,5 @@
-import type {
-  AuthBackChannelBinding,
-  AuthBackChannelDeletionsInput,
-  AuthBackChannelSession,
-  AuthBackChannelTokenInput,
-} from "@y-core/forge/auth/relying";
+import type { AuthBackChannelDeletionsInput, AuthBackChannelSession, AuthBackChannelTokenInput } from "@y-core/forge/auth";
+import type { AuthBackChannelBinding } from "@y-core/forge/auth/relying";
 import { ok } from "@y-core/forge/result";
 import { WorkerEntrypoint } from "cloudflare:workers";
 

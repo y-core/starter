@@ -95,14 +95,14 @@ deploy. An enumerable fact is read off the file that owns it: routes in `src/rou
 <!-- feature:turnstile:end -->
 <!-- feature:auth:begin -->
 
-- **`src/auth/`**: the relying half of central auth over `@y-core/forge/auth/relying` — accounts, sign-in,
+- **`src/auth/`**: the relying half of central auth over forge's `createAuthRelying` kit — accounts, sign-in,
   passkeys and the first administrator live on the auth host `AUTH_ISSUER` names, reached over the `AUTH`
   service binding. It joins its config entries into `src/app/config.ts` by an `Object.assign` statement,
-  mounts forge's sign-in, callback, step-up and sign-out routes under `/auth`, and gates `/admin/backups`
-  on the client's `admin` role. `src/worker.ts` builds its relying services from the first `env` and
-  hands `createAuthMiddleware` them, its guarded routes and its 403 renderer, so the middleware imports
-  none of them. Its deletion pull runs on the worker module's `scheduled` member — a second entry point,
-  which has nowhere else to live.
+  mounts the kit's sign-in, callback, step-up and global sign-out routes under `/auth`, builds every URI it
+  hands the auth host on `SITE_ORIGIN`, and gates `/admin/backups` on the client's `admin` role.
+  `src/worker.ts` builds the kit from the first `env` and hands `createAuthMiddleware` it and the refusal
+  pages, so the middleware imports no controller. The kit's deletion pull runs on the worker module's
+  `scheduled` member — a second entry point, which has nowhere else to live.
 
 <!-- feature:auth:end -->
 <!-- feature:db:begin -->
@@ -144,8 +144,8 @@ in a real browser; a spec's filename matches the source it covers. A dotted comp
 | a capability a second application would want | upstream in `@y-core/forge`, not a local helper | `FORGE_CONSUMPTION.md` §3a |
 | a rule, a ruling, a catalog or an accepted risk | a budgeted comment at the code it governs, or upstream in forge | `AGENT_GUIDE.md` §6d |
 
-`config/` ships to no runtime and sits outside the `include` of both `tsconfig.json`, the Worker program over `src/`, and
-`tsconfig.node.json`, the node program over `tests/`, so it never widens either.
+`config/` ships to no runtime: `tsconfig.config.json`, the build-time program, compiles it with `playwright.config.ts`, outside both the
+Worker program over `src/` and the node program over `tests/` (`CONFIG_BASELINE.md` §1).
 
 <!-- feature:db:begin -->
 

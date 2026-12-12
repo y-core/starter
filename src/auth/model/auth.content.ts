@@ -5,6 +5,12 @@ export const content = {
     description: "Your account does not have access to this page.",
     actionLabel: "Go to your account",
   },
+  unavailable: {
+    figure: "503",
+    title: "Sign-in is unavailable",
+    description: "The account service cannot be reached right now. Try again in a few minutes.",
+    actionLabel: "Go to the home page",
+  },
   backups: {
     title: "Backups",
     description: "Every dump of this database in the backups bucket, newest first. A complete one is copied to disk with the command beside it.",

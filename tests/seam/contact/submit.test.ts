@@ -6,7 +6,8 @@ import type { Logger } from "@y-core/forge/logging";
 import { createMailChannelsTransport } from "@y-core/forge/services/mail";
 import type { MailFetch, MailTransport } from "@y-core/forge/services/mail";
 import { createRecordingMailTransport } from "@y-core/forge/services/mail/dev";
-import { buildRequest, captureLogs, createTestContext, createFakeKV, issueTestCsrfToken, TURNSTILE_TEST_KEYS } from "@y-core/forge/testing";
+import { buildRequest, captureLogs, createTestContext, createFakeKV, issueTestCsrfToken } from "@y-core/forge/testing";
+import { TURNSTILE_TEST_KEYS } from "@y-core/forge/testing/form";
 
 import { configStore } from "../../../src/app/config";
 import { RATELIMITS } from "../../../src/app/env.schema";

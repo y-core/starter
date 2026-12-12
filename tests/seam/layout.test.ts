@@ -179,17 +179,15 @@ describe("Layout — the brand link on every page the shell renders", () => {
     expect(res.status).toBe(404);
     expect(readAttribute(await res.text(), "href", BRAND)).toBe("/");
   });
-});
-// feature:showcase:begin
+  // feature:showcase:begin
 
-describe("Layout — the brand link on every page the shell renders — slice pages", () => {
   it("points a slice page's brand link at /", async () => {
     const res = await app.request("/showcase/ui", {}, MINIMUM_ENV);
     expect(res.status).toBe(200);
     expect(readAttribute(await res.text(), "href", BRAND)).toBe("/");
   });
+  // feature:showcase:end
 });
-// feature:showcase:end
 
 describe("Layout — ThemeToggle single instance", () => {
   it('renders data-scope="theme" exactly once', async () => {

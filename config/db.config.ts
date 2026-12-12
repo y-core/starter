@@ -1,7 +1,7 @@
 import { defineDbConfig } from "@y-core/forge/tooling/db/host";
 import { deriveForgeSchemaSpecifier } from "@y-core/forge/tooling/db/host"; /* feature:auth */
 
-export default defineDbConfig({
+export const dbConfig = defineDbConfig({
   schemas: [
     deriveForgeSchemaSpecifier("auth/relying"), // feature:auth
     "src/showcase/schema.sql", // feature:showcase

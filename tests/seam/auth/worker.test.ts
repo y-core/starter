@@ -9,11 +9,11 @@ import workerModule, { createScheduled } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
 import { quietChannels } from "../app";
 import { createMinimumEnv } from "../bindings";
-import { createFakeIssuer } from "./issuer";
+import { createAuthHost } from "./host";
 
 const CLIENT = { clientId: CONFIG_ENV.AUTH_CLIENT_ID, clientSecret: CONFIG_ENV.AUTH_CLIENT_SECRET };
 
-async function scheduledRun(issuer = createFakeIssuer(), seed?: string, channels = quietChannels) {
+async function scheduledRun(issuer = createAuthHost(), seed?: string, channels = quietChannels) {
   const db = await openBunD1();
   if (seed !== undefined) await db.binding.exec(seed);
   const afters: number[] = [];
@@ -32,14 +32,15 @@ describe("the auth slice's scheduled entry point", () => {
     const { run, afters, issuer, dispose } = await scheduledRun();
 
     await expect(run).resolves.toBeUndefined();
-    expect(issuer.calls).toEqual([{ method: "deletions", ...CLIENT }]);
+    expect(issuer.calls.map((call) => [call.method, call.input.clientId, call.input.clientSecret])).toEqual([
+      ["deletions", CLIENT.clientId, CLIENT.clientSecret],
+    ]);
     expect(afters).toEqual([0]);
     await dispose();
   });
 
   it("moves a cursor the pruned feed has outrun to just below its oldest tombstone and pulls again, holding no user rows to reconcile", async () => {
-    const issuer = createFakeIssuer();
-    issuer.state.oldest = 50;
+    const issuer = createAuthHost({ tombstones: [{ seq: 50, userId: "01920000-0000-7000-8000-0000000000ff", deletedAt: 1 }] });
     const { run, afters, dispose } = await scheduledRun(issuer);
 
     await expect(run).resolves.toBeUndefined();
@@ -56,8 +57,8 @@ describe("the auth slice's scheduled entry point", () => {
   });
 
   it("rejects, so the cron reads as failed, when the auth host's feed is down", async () => {
-    const issuer = createFakeIssuer();
-    issuer.state.deletions = "down";
+    const issuer = createAuthHost();
+    issuer.state.faults.deletions = "unavailable";
     const { run, dispose } = await scheduledRun(issuer);
 
     await expect(run).rejects.toThrow("auth deletion pull failed at feed");
@@ -65,8 +66,8 @@ describe("the auth slice's scheduled entry point", () => {
   });
 
   it("logs the failed pull to the channels the entry point was given", async () => {
-    const issuer = createFakeIssuer();
-    issuer.state.deletions = "down";
+    const issuer = createAuthHost();
+    issuer.state.faults.deletions = "unavailable";
     const capture = captureLogs();
     const { run, dispose } = await scheduledRun(issuer, undefined, () => [capture.channel]);
     await run.catch(() => undefined);

@@ -1,7 +1,7 @@
 import { assets } from "@assets";
 import { applyAssets, createApp, createContributionSlots, createErrorPage, createHealthChecks } from "@y-core/forge/app";
 import type { MiddlewareContribution } from "@y-core/forge/app";
-import { createConsoleChannel, createKvLogChannel } from "@y-core/forge/logging";
+import { createConsoleChannel, createKvLogChannel, createLogger } from "@y-core/forge/logging";
 import { mergeSecurityHeaders } from "@y-core/forge/security";
 import type { SecurityHeadersOptions } from "@y-core/forge/security";
 import { createPrimaryNav } from "@y-core/forge/ui/chrome";
@@ -12,15 +12,7 @@ import { configStore, resolveCsrfRing, securityHeaders } from "./app/config";
 import { registerMiddleware } from "./app/middleware";
 import type { AppCsrfScope, AppEnv, AppLogChannels, AppPrimaryNav } from "./app/types";
 // feature:auth:begin
-import {
-  adminForbiddenController,
-  authAccountNav,
-  authGuardedRoutes,
-  createAuthMiddleware,
-  createAuthRelying,
-  pullAuthDeletions,
-  registerAuth,
-} from "./auth/mod";
+import { createAuthAccountNav, createAuthKit, createAuthMiddleware, createAuthRefusalPages, registerAuth } from "./auth/mod";
 // feature:auth:end
 import { contactCsrf, contactHome, contactNav, createContactMiddleware, registerContact } from "./contact/mod"; /* feature:contact */
 import type { HomeContribution } from "./controllers/home";
@@ -39,10 +31,11 @@ const productionChannels: AppLogChannels = (env) =>
 /** Builds the Forge app against the given CSP, widened by whatever `#app/relax` resolves to, logging to `logChannels`. */
 export function createWorker(security: SecurityHeadersOptions, env: AppEnv, logChannels: AppLogChannels = productionChannels) {
   const wiring = devWiring();
+  const auth = createAuthKit(env); /* feature:auth */
   const primaryNav: AppPrimaryNav = createPrimaryNav([
     showcaseNav, // feature:showcase
     contactNav, // feature:contact
-    authAccountNav, // feature:auth
+    createAuthAccountNav(auth), // feature:auth
     ...(wiring.nav === undefined ? [] : [wiring.nav]),
   ]);
   const slots = createContributionSlots<{ home: HomeContribution }>([
@@ -64,13 +57,12 @@ export function createWorker(security: SecurityHeadersOptions, env: AppEnv, logC
     notFound: notFoundController,
     onError: createErrorPage<AppEnv>({ stylesheetHref: assets.path("css/main.css"), homeHref: routes.home.href() }),
   });
-  const auth = createAuthRelying(env); /* feature:auth */
   const middleware: MiddlewareContribution<AppEnv>[] = [];
   middleware.push(createDatabaseMiddleware()); /* feature:db */
   middleware.push(createRateLimitMiddleware()); /* feature:rate-limit */
   middleware.push(createShowcaseMiddleware()); /* feature:showcase */
   middleware.push(createContactMiddleware()); /* feature:contact */
-  middleware.push(createAuthMiddleware(auth.services, adminForbiddenController, authGuardedRoutes)); /* feature:auth */
+  middleware.push(createAuthMiddleware(auth, createAuthRefusalPages(auth.accountUrl))); /* feature:auth */
   const csrfScopes: AppCsrfScope[] = [
     showcaseCsrf, // feature:showcase
     contactCsrf, // feature:contact
@@ -100,7 +92,15 @@ export function createWorkerModule(build: (env: AppEnv) => ReturnType<typeof cre
 /** The worker module's `scheduled` handler, pulling the auth host's account deletions and logging to `logChannels`. */
 export function createScheduled(logChannels: AppLogChannels = productionChannels) {
   // The cron is a second entry point, not a route, so `scheduled` has nowhere else to live.
-  return (_event: ScheduledController, env: AppEnv, _ctx: ExecutionContext) => pullAuthDeletions(env, logChannels(env));
+  return async (_event: ScheduledController, env: AppEnv, _ctx: ExecutionContext): Promise<void> => {
+    const logger = createLogger("auth", { channels: logChannels(env), minLevel: "info" });
+    try {
+      const report = await createAuthKit(env, logger).scheduled(env);
+      if (report.status === "failed") throw new Error(`auth deletion pull failed at ${report.failedAt ?? "an unknown stage"}`);
+    } finally {
+      await logger.flush();
+    }
+  };
 }
 // feature:auth:end
 

@@ -3,16 +3,8 @@
 
 import { describe, expect, it } from "bun:test";
 
-import {
-  readAttribute,
-  readAttributes,
-  findElement,
-  findElements,
-  readInnerMarkup,
-  render,
-  TURNSTILE_TEST_KEYS,
-  findTag,
-} from "@y-core/forge/testing";
+import { readAttribute, readAttributes, findElement, findElements, readInnerMarkup, render, findTag } from "@y-core/forge/testing";
+import { TURNSTILE_TEST_KEYS } from "@y-core/forge/testing/form";
 
 import { TURNSTILE_DEMO_DEFAULTS } from "../../../src/showcase/model/turnstile";
 import type { TurnstileDemoOptions } from "../../../src/showcase/model/types";
