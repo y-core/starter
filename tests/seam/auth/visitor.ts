@@ -9,12 +9,13 @@ import { ISSUER, createAuthHost } from "./host";
 /** The address every visitor's requests carry as `CF-Connecting-IP`. */
 export const VISITOR_IP = "203.0.113.7";
 
-/** A fake auth host and the minimum env wired to it, with a limiter that admits every call so the relying routes' limit passes. */
+/** A fake auth host and the minimum env wired to it, with limiters that admit every call so the relying routes' and console's limits pass. */
 export function createAuthEnv(issuer = createAuthHost(), overrides: Record<string, unknown> = {}) {
   const env = {
     ...createMinimumEnv(),
     AUTH: issuer.binding,
     RATE_LIMITER: { limit: async () => ({ success: true }) },
+    AUTH_RATE_LIMITER: { limit: async () => ({ success: true }) },
     ...overrides,
   } as unknown as AppEnv;
   return { env, issuer };

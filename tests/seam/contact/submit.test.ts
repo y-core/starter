@@ -6,7 +6,7 @@ import type { Logger } from "@y-core/forge/logging";
 import { createMailChannelsTransport } from "@y-core/forge/services/mail";
 import type { MailFetch, MailTransport } from "@y-core/forge/services/mail";
 import { createRecordingMailTransport } from "@y-core/forge/services/mail/dev";
-import { buildRequest, captureLogs, createTestContext, createFakeKV, issueTestCsrfToken } from "@y-core/forge/testing";
+import { buildRequest, captureLogs, createTestContext, createFakeKV, createFakeRateLimit, issueTestCsrfToken } from "@y-core/forge/testing";
 import { TURNSTILE_TEST_KEYS } from "@y-core/forge/testing/form";
 
 import { configStore } from "../../../src/app/config";
@@ -680,6 +680,17 @@ describe("POST /api/contact — rate limiting", () => {
 
     expect(response.status).toBe(429);
     expect(await response.text()).toBe(refusedPanel(LIMITED));
+  });
+
+  it("admits the window's limit of messages from one address and refuses the next", async () => {
+    const env = { ...MINIMUM_ENV, RATE_LIMITER: createFakeRateLimit({ ...RATELIMITS.RATE_LIMITER, now: () => 0 }) } as unknown as AppEnv;
+    const statuses: number[] = [];
+    for (let sent = 0; sent < RATELIMITS.RATE_LIMITER.limit + 1; sent++) {
+      const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() }, env);
+      statuses.push(response.status);
+    }
+
+    expect(statuses).toEqual([...Array<number>(RATELIMITS.RATE_LIMITER.limit).fill(200), 429]);
   });
 
   it("returns 503 when the RATE_LIMITER binding is absent on the production entry", async () => {

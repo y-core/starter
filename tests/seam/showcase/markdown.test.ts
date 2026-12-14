@@ -209,11 +209,11 @@ describe("the markdown preview action's guards", () => {
     expect(res.status).toBe(429);
   });
 
-  it("spends the showcase limiter under <ip>:<route pattern>, never the shared one contact and auth spend", async () => {
+  it("spends the showcase limiter under <ip>:<route pattern>, never RATE_LIMITER", async () => {
     const showcaseKeys: string[] = [];
-    const sharedKeys: string[] = [];
+    const rateLimiterKeys: string[] = [];
     const record = (keys: string[]) => ({ limit: async ({ key }: { key: string }) => (keys.push(key), { success: true }) });
-    const env = { ...MINIMUM_ENV, SHOWCASE_RATE_LIMITER: record(showcaseKeys), RATE_LIMITER: record(sharedKeys) } as unknown as AppEnv;
+    const env = { ...MINIMUM_ENV, SHOWCASE_RATE_LIMITER: record(showcaseKeys), RATE_LIMITER: record(rateLimiterKeys) } as unknown as AppEnv;
 
     const res = await app.request(
       PREVIEW_URL,
@@ -221,7 +221,7 @@ describe("the markdown preview action's guards", () => {
       env,
     );
 
-    expect([res.status, showcaseKeys, sharedKeys]).toEqual([200, ["203.0.113.1:/showcase/markdown/preview"], []]);
+    expect([res.status, showcaseKeys, rateLimiterKeys]).toEqual([200, ["203.0.113.1:/showcase/markdown/preview"], []]);
   });
 
   it("answers 503 when SHOWCASE_RATE_LIMITER is absent, though the shared RATE_LIMITER is bound", async () => {

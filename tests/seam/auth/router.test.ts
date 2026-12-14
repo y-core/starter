@@ -2,8 +2,10 @@ import { describe, expect, it } from "bun:test";
 
 import { AUTH_FRESH_STEP_UP_MS } from "@y-core/forge/auth";
 import type { AuthBackChannelBinding } from "@y-core/forge/auth/relying";
-import { findTag, readAttribute, readAttributes } from "@y-core/forge/testing";
+import { createFakeRateLimit, findTag, readAttribute, readAttributes } from "@y-core/forge/testing";
 
+import { RATELIMITS } from "../../../src/app/env.schema";
+import type { AppEnv } from "../../../src/app/types";
 import { CONFIG_ENV } from "../../env";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
@@ -72,24 +74,32 @@ describe("GET /auth/signin", () => {
   });
 
   it("answers 503 to a sign-in carrying no CF-Connecting-IP, and never asks the limiter", async () => {
-    const keys: string[] = [];
-    const { env } = createAuthEnv(undefined, { RATE_LIMITER: { limit: async ({ key }: { key: string }) => (keys.push(key), { success: true }) } });
+    const AUTH_RATE_LIMITER = createFakeRateLimit(RATELIMITS.AUTH_RATE_LIMITER);
+    const { env } = createAuthEnv(undefined, { AUTH_RATE_LIMITER });
     const res = await createVisitor(env).send("/auth/signin", { headers: { "CF-Connecting-IP": "" } });
 
     expect(res.status).toBe(503);
-    expect(keys).toEqual([]);
+    expect(AUTH_RATE_LIMITER.keys).toEqual([]);
+  });
+
+  it("answers 503 to a sign-in when the AUTH_RATE_LIMITER binding is absent, sending no one to the auth host", async () => {
+    const { AUTH_RATE_LIMITER: _limiter, ...env } = createAuthEnv().env as unknown as Record<string, unknown>;
+    const res = await createVisitor(env as unknown as AppEnv).send("/auth/signin");
+
+    expect({ status: res.status, body: await res.text() }).toEqual({ status: 503, body: "Service Unavailable" });
+    expect(res.headers.get("location")).toBeNull();
   });
 
   it("keys the sign-in's budget by the caller's address alone", async () => {
-    const keys: string[] = [];
-    const { env } = createAuthEnv(undefined, { RATE_LIMITER: { limit: async ({ key }: { key: string }) => (keys.push(key), { success: true }) } });
+    const AUTH_RATE_LIMITER = createFakeRateLimit(RATELIMITS.AUTH_RATE_LIMITER);
+    const { env } = createAuthEnv(undefined, { AUTH_RATE_LIMITER });
     await createVisitor(env).send("/auth/signin");
 
-    expect(keys).toEqual(["203.0.113.7"]);
+    expect(AUTH_RATE_LIMITER.keys).toEqual(["203.0.113.7"]);
   });
 
   it("answers 429 once the limiter refuses the caller, before sending anyone to the auth host", async () => {
-    const { env } = createAuthEnv(undefined, { RATE_LIMITER: { limit: async () => ({ success: false }) } });
+    const { env } = createAuthEnv(undefined, { AUTH_RATE_LIMITER: { limit: async () => ({ success: false }) } });
     const res = await createVisitor(env).send("/auth/signin");
 
     expect(res.status).toBe(429);
@@ -209,6 +219,19 @@ describe("POST /auth/signout", () => {
     expect(`${target.origin}${target.pathname}`).toBe(`${ISSUER}/signout`);
     expect(Object.fromEntries(target.searchParams)).toEqual({ client_id: CLIENT.clientId, post_logout_redirect_uri: `${SITE_ORIGIN}/` });
     expect(issuer.calls.slice(before).map((call) => call.method)).toEqual(["resolve", "revoke"]);
+    expect(issuer.sessions.size).toBe(0);
+  });
+
+  it("draws on the sign-in routes' budget, so a spent contact budget does not hold a visitor signed in", async () => {
+    const AUTH_RATE_LIMITER = createFakeRateLimit(RATELIMITS.AUTH_RATE_LIMITER);
+    const { env, issuer } = createAuthEnv(undefined, { RATE_LIMITER: { limit: async () => ({ success: false }) }, AUTH_RATE_LIMITER });
+    const visitor = createVisitor(env);
+    await visitor.signIn();
+    const _csrf = await visitor.signOutToken();
+    const res = await visitor.signOut({ _csrf });
+
+    expect(res.status).toBe(303);
+    expect(AUTH_RATE_LIMITER.keys).toEqual([VISITOR_IP, VISITOR_IP, VISITOR_IP]);
     expect(issuer.sessions.size).toBe(0);
   });
 

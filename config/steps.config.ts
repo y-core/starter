@@ -10,6 +10,7 @@ import {
 import { createWardenAppSteps } from "@y-core/forge/warden/steps";
 
 import pkg from "../package.json" with { type: "json" };
+import { AUTH_FORGE_DIR, hasAuthForge } from "./auth-forge"; // feature:auth
 import { ACCEPTED } from "./contrast";
 import { MARKDOWN } from "./markdown";
 
@@ -77,6 +78,11 @@ export const stepsConfig = defineStepsConfig({
         warden: true,
         browser: true,
         workerd: true,
+        // feature:auth:begin
+        integration: {
+          requires: { tool: `auth-forge at ${AUTH_FORGE_DIR}`, probe: hasAuthForge, hint: "set AUTH_FORGE_DIR to an auth-forge checkout" },
+        },
+        // feature:auth:end
         // `design.sources` stays defaulted to `["src/"]`: the top-level `sources` above names `tests/`,
         // whose specs hold deliberately self-conflicting class literals `validate-class-order` would fail.
         design: { stylesheet: "src/assets/tailwind.css", cssDir: "src/assets" },

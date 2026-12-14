@@ -35,6 +35,10 @@ export const EnvSchema = v.object({
     v.custom<RateLimit>(() => true),
     createVouchedCheck((x) => typeof x === "object" && x !== null, "must be a rate-limit binding"),
   ),
+  AUTH_RATE_LIMITER: v.pipe(
+    v.custom<RateLimit>(() => true),
+    createVouchedCheck((x) => typeof x === "object" && x !== null, "must be a rate-limit binding"),
+  ),
   ASSETS: v.pipe(
     v.custom<Fetcher>(() => true),
     createVouchedCheck((x) => typeof x === "object" && x !== null, "must be a Fetcher binding"),
@@ -62,7 +66,11 @@ export const EnvSchema = v.object({
 });
 
 /** Each rate-limit binding's top-level window from `wrangler.jsonc`'s `ratelimits`; an environment may set its own `limit`, never its `period`. */
-export const RATELIMITS = { RATE_LIMITER: { limit: 5, period: 60 }, SHOWCASE_RATE_LIMITER: { limit: 60, period: 60 } } as const;
+export const RATELIMITS = {
+  RATE_LIMITER: { limit: 5, period: 60 },
+  SHOWCASE_RATE_LIMITER: { limit: 60, period: 60 },
+  AUTH_RATE_LIMITER: { limit: 20, period: 60 },
+} as const;
 
 declare module "@y-core/forge/config" {
   interface DeclaredEnv extends Env {}

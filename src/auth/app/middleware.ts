@@ -14,7 +14,7 @@ import type { AuthKit } from "./auth";
 
 // A shared fallback bucket would let one header-less client exhaust every other's budget; forge
 // answers a throwing key with 503 (`WORKERS_PLATFORM.md` §3b).
-/** The signed-in console's budget, keyed `<ip>:<route pattern>` so one page's limit is not another's. */
+/** The signed-in console's budget on `RATE_LIMITER`, keyed `<ip>:<route pattern>`. */
 export const consoleLimitPolicy: RateLimitOptions<AppEnv> = { ...rateLimitPolicy, keySuffix: deriveRouteKeySuffix };
 
 /** A page the auth slice answers a refusal with, rendered by the slice's composition point. */
@@ -41,6 +41,10 @@ export function createAuthMiddleware(kit: AuthKit, pages: AuthRefusalPages): Mid
   ];
   return {
     ...kit.contribution,
+    bindings: [
+      ...(kit.contribution.bindings ?? []),
+      { name: "AUTH_RATE_LIMITER", methods: ["limit"], label: "a rate-limiter binding", optional: true },
+    ],
     session: authSessionGuard,
     // The navbar shows a signed-in visitor different destinations, so unguarded pages resolve the
     // identity too; `/api/` renders no navbar and would pay a back-channel call for nothing.

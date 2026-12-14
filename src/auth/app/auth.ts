@@ -3,14 +3,19 @@ import type { AuthRelyingKit } from "@y-core/forge/auth/relying";
 import { importKeyRing } from "@y-core/forge/crypto/keyring";
 import type { KeyRingResolver } from "@y-core/forge/crypto/keyring";
 import type { Logger } from "@y-core/forge/logging";
+import type { RateLimitOptions } from "@y-core/forge/security";
 import { createAnonymousSession } from "@y-core/forge/session";
 import type { SessionMiddleware } from "@y-core/forge/session";
 import { createD1Client } from "@y-core/forge/storage/db";
 
 import { configStore, originPolicy } from "../../app/config";
 import type { AppEnv } from "../../app/types";
-import { rateLimitPolicy } from "../../rate-limit/mod";
 import { authRelyingRouteMap } from "../routes";
+
+// A sign-in or a step-up spends a call going out and another at the callback, after the auth host has
+// already issued a code, so these navigations draw on `AUTH_RATE_LIMITER`, never on `RATE_LIMITER`'s strict one.
+/** The relying routes' budget — sign-ins, callback, step-up and sign-out — keyed by caller alone. */
+export const relyingLimitPolicy = { binding: "AUTH_RATE_LIMITER" } satisfies RateLimitOptions<AppEnv>;
 
 const resolveSessionRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(configStore.get(env).security.appKey);
 
@@ -35,7 +40,7 @@ export function createAuthKit(env: AppEnv, logger?: Logger): AuthKit {
     publicOrigin: config.site.url.origin,
     routes: authRelyingRouteMap,
     origin: originPolicy,
-    rateLimit: rateLimitPolicy,
+    rateLimit: relyingLimitPolicy,
     deletions: {
       db: (e) => createD1Client(e.DB, logger === undefined ? {} : { logger }),
       // No table here holds a `user_id`, so neither a deletion nor a pruned feed leaves rows to remove

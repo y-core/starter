@@ -1,7 +1,8 @@
 import { assets } from "@assets";
 import { applyAssets, createApp, createContributionSlots, createErrorPage, createHealthChecks } from "@y-core/forge/app";
 import type { MiddlewareContribution } from "@y-core/forge/app";
-import { createConsoleChannel, createKvLogChannel, createLogger } from "@y-core/forge/logging";
+import { createConsoleChannel, createKvLogChannel } from "@y-core/forge/logging";
+import { createLogger } from "@y-core/forge/logging"; // feature:auth
 import { mergeSecurityHeaders } from "@y-core/forge/security";
 import type { SecurityHeadersOptions } from "@y-core/forge/security";
 import { createPrimaryNav } from "@y-core/forge/ui/chrome";

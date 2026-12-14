@@ -153,8 +153,8 @@ This app holds no accounts: it signs its visitors in at the auth host named by `
 (`AUTH_CENTRAL.md` §1). Under `bun run dev` the binding reaches `auth-forge-dev`, the auth host's dev
 Worker, which must run on the same machine: Wrangler's dev registry is a local directory. Accounts, passkeys and the first administrator are claimed
 on the auth host; `/admin/backups` here admits a user whose grant on this client carries the `admin`
-role, which the auth host's client members page assigns. Signing out here ends this app's session only;
-the auth host's own session stays until the visitor signs out there.
+role, which the auth host's client members page assigns. Signing out here is global: it ends this app's
+session and sends the visitor to the auth host's sign-out, where confirming ends that session too.
 <!-- feature:auth:end -->
 
 ## Deploying

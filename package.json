@@ -29,6 +29,7 @@
     "lint": "forge verify --only lint",
     "test": "bun test",
     "test:browser": "playwright test --project=chromium",
+    "test:integration": "playwright test --project=integration",
     "test:workerd": "playwright test --project=workerd",
     "types:assets": "forge verify --only types:assets",
     "verify": "forge verify",

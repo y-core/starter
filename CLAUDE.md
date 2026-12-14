@@ -102,7 +102,9 @@ deploy. An enumerable fact is read off the file that owns it: routes in `src/rou
   hands the auth host on `SITE_ORIGIN`, and gates `/admin/backups` on the client's `admin` role.
   `src/worker.ts` builds the kit from the first `env` and hands `createAuthMiddleware` it and the refusal
   pages, so the middleware imports no controller. The kit's deletion pull runs on the worker module's
-  `scheduled` member — a second entry point, which has nowhere else to live.
+  `scheduled` member — a second entry point, which has nowhere else to live. `tests/integration/auth/` signs
+  in at a real auth-forge beside starter, as the scheduled row `test:integration`; its `README.md` is the
+  manual playbook.
 
 <!-- feature:auth:end -->
 <!-- feature:db:begin -->
@@ -113,8 +115,8 @@ deploy. An enumerable fact is read off the file that owns it: routes in `src/rou
 <!-- feature:db:end -->
 <!-- feature:rate-limit:begin -->
 
-- **`src/rate-limit/`**: the one `rateLimitPolicy` every contact and auth route shares, and the
-  `RATE_LIMITER` binding it contributes to the global chain (`WORKERS_PLATFORM.md` §3b).
+- **`src/rate-limit/`**: `rateLimitPolicy`, the strict per-caller budget, and the `RATE_LIMITER` binding it
+  contributes to the global chain (`WORKERS_PLATFORM.md` §3b).
 
 <!-- feature:rate-limit:end -->
 
@@ -125,6 +127,10 @@ before adding one, and never duplicate a capability forge provides (`FORGE_CONSU
 question:** `tests/unit/` a module alone, `tests/seam/` through the composition root, `tests/workerd/` under wrangler's harness, `tests/browser/`
 in a real browser; a spec's filename matches the source it covers. A dotted compound names a variant of a module (`home.content.ts`,
 `secrets.fixtures.ts`); anything else multi-word is kebab-case.
+<!-- feature:auth:begin -->
+`tests/integration/` is the cross-Worker set, a real browser against starter and a real auth-forge. Its scheduled row `test:integration`
+fails where `AUTH_FORGE_DIR` (default `../auth-forge`) holds no checkout, so `verify:scheduled` needs one wherever the release or the cron runs.
+<!-- feature:auth:end -->
 
 | Adding… | Goes to | Recipe |
 | --- | --- | --- |

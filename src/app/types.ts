@@ -29,10 +29,13 @@ export interface RenderContext {
 /** What one slice adds to the app's CSRF policy: targets whose tokens bind no session, and paths it neither mints nor verifies on. @public */
 export type AppCsrfScope = Pick<MiddlewareCsrfPolicy, "unboundPaths" | "exclude">;
 
+type RpcBindingList = [
+  // Each RPC binding as a [name, type] pair: a list, not an interface, so a copy that drops every slice still lints.
+  ["AUTH", AuthBackChannelBinding], // feature:auth
+];
+
 /** The bindings `forge cf gen env` types as a bare `Fetcher`, retyped as the RPC methods they expose. @public */
-export interface AppRpcBindings {
-  AUTH: AuthBackChannelBinding; // feature:auth
-}
+export type AppRpcBindings = { [Binding in RpcBindingList[number] as Binding[0]]: Binding[1] };
 
 /** This Worker's bindings, as declared in `wrangler.jsonc`. @public */
 export type AppEnv = Omit<Env, keyof AppRpcBindings> & AppRpcBindings;

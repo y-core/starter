@@ -4,7 +4,7 @@ import type { ServedWorker } from "@y-core/forge/testing/harness";
 import { findElement } from "@y-core/forge/testing/markup";
 
 import { WIDGET_ORIGINS } from "../env";
-import { COMPANIONS } from "./companions";
+import { APP, SERVED } from "./companions";
 
 const LOGS_PATH = "/logs";
 
@@ -15,7 +15,7 @@ let served: ServedWorker;
 test.beforeAll(async () => {
   test.setTimeout(200_000);
   // Every secret is the committed fixture, Turnstile's published always-pass testing secret included, which this armed build accepts.
-  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, with: COMPANIONS });
+  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, ...SERVED });
 });
 
 test.afterAll(async () => {
@@ -23,7 +23,7 @@ test.afterAll(async () => {
 });
 
 function get(path: string, ip: string, headers: Record<string, string> = {}): Promise<Response> {
-  return fetch(`${served.origin}${path}`, { headers: { "CF-Connecting-IP": ip, ...headers } });
+  return served.fetchWorker(APP, path, { headers: { "CF-Connecting-IP": ip, ...headers } });
 }
 
 function directive(csp: string, name: string): string[] {

@@ -3,7 +3,7 @@ import { CSRF_FIELD_DEFAULT } from "@y-core/forge/testing/form";
 import { serveWorker } from "@y-core/forge/testing/harness";
 import type { ServedWorker } from "@y-core/forge/testing/harness";
 
-import { COMPANIONS } from "../companions";
+import { APP, SERVED } from "../companions";
 
 const VALID = {
   name: "Jane Example",
@@ -23,7 +23,7 @@ let served: ServedWorker;
 
 test.beforeAll(async () => {
   test.setTimeout(200_000);
-  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, with: COMPANIONS });
+  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, ...SERVED });
 });
 
 test.afterAll(async () => {
@@ -35,7 +35,7 @@ function logMark(): number {
 }
 
 async function token(): Promise<string> {
-  const html = await fetch(`${served.origin}/`).then((res) => res.text());
+  const html = await served.fetchWorker(APP, "/").then((res) => res.text());
   const match = html.match(new RegExp(`name="${CSRF_FIELD_DEFAULT}" value="([^"]*)"`));
   if (match?.[1] === undefined) throw new Error("contact fixture: the home page rendered no CSRF token");
   return match[1];
@@ -46,13 +46,12 @@ function refusedFields(body: string): string[] {
 }
 
 async function post(fields: Record<string, string>, ip: string): Promise<Response> {
-  return fetch(`${served.origin}/api/contact`, {
+  return served.fetchWorker(APP, "/api/contact", {
     method: "POST",
     headers: {
       "content-type": "application/x-www-form-urlencoded",
       "HX-Request": "true",
       Origin: served.origin,
-      // `wrangler.jsonc` limits each `CF-Connecting-IP` to 5 posts per 60s, so every case posts as its own caller.
       "CF-Connecting-IP": ip,
       "X-CSRF-Token": await token(),
     },

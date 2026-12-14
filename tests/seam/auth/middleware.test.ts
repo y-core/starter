@@ -1,8 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
 import { AUTH_FRESH_STEP_UP_MS } from "@y-core/forge/auth";
-import { findElement, issueTestCsrfToken, readAttribute, readInnerMarkup } from "@y-core/forge/testing";
+import { createFakeRateLimit, findElement, issueTestCsrfToken, readAttribute, readInnerMarkup } from "@y-core/forge/testing";
 
+import { RATELIMITS } from "../../../src/app/env.schema";
 import { APP_KEY } from "../../env";
 import { SITE_ORIGIN } from "../bindings";
 import { ACCOUNT_URL } from "./host";
@@ -191,5 +192,25 @@ describe("GET /admin/backups — the console rate limit", () => {
 
     expect(res.status).toBe(429);
     expect(res.headers.get("location")).toBeNull();
+  });
+});
+
+describe("the relying routes' own budget", () => {
+  it("lets three sign-in round trips from one address within a window reach the admin page", async () => {
+    // One fixed instant, so every trip falls in one window.
+    const RATE_LIMITER = createFakeRateLimit({ ...RATELIMITS.RATE_LIMITER, now: () => 0 });
+    const AUTH_RATE_LIMITER = createFakeRateLimit({ ...RATELIMITS.AUTH_RATE_LIMITER, now: () => 0 });
+    const { env, issuer } = createAuthEnv(undefined, { RATE_LIMITER, AUTH_RATE_LIMITER });
+    issuer.state.role = "admin";
+    const statuses: number[] = [];
+    for (let trip = 0; trip < 3; trip++) {
+      const visitor = createVisitor(env);
+      await visitor.signIn("/auth/signin", { code: `c0de-${trip}` });
+      statuses.push((await visitor.send(BACKUPS_PATH)).status);
+    }
+
+    expect(statuses).toEqual([200, 200, 200]);
+    expect([...new Set(RATE_LIMITER.keys)]).toEqual(["203.0.113.7:/admin/backups"]);
+    expect(AUTH_RATE_LIMITER.keys).toEqual(Array<string>(6).fill("203.0.113.7"));
   });
 });

@@ -3,7 +3,7 @@ import { CSRF_FIELD_DEFAULT, CSRF_HEADER_DEFAULT, FORM_MAX_BYTES_DEFAULT } from 
 import { serveWorker } from "@y-core/forge/testing/harness";
 import type { ServedWorker } from "@y-core/forge/testing/harness";
 
-import { COMPANIONS } from "./companions";
+import { APP, SERVED } from "./companions";
 
 const PIPELINE_PATH = "/fixture/pipeline";
 
@@ -11,7 +11,7 @@ let served: ServedWorker;
 
 test.beforeAll(async () => {
   test.setTimeout(200_000);
-  served = await serveWorker({ config: "./wrangler.jsonc", entry: "tests/workerd/middleware.worker.ts", with: COMPANIONS });
+  served = await serveWorker({ config: "./wrangler.jsonc", entry: "tests/workerd/middleware.worker.ts", ...SERVED });
 });
 
 test.afterAll(async () => {
@@ -19,7 +19,7 @@ test.afterAll(async () => {
 });
 
 async function token(): Promise<{ token: string; cookie: Record<string, string> }> {
-  const res = await fetch(`${served.origin}${PIPELINE_PATH}`);
+  const res = await served.fetchWorker(APP, PIPELINE_PATH);
   const session = res.headers
     .getSetCookie()
     .find((line) => line.startsWith("__Host-session="))
@@ -38,7 +38,7 @@ interface Submission {
 }
 
 function submit({ fields, headers = {} }: Submission): Promise<Response> {
-  return fetch(`${served.origin}${PIPELINE_PATH}`, {
+  return served.fetchWorker(APP, PIPELINE_PATH, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", Origin: served.origin, ...headers },
     body: new URLSearchParams(fields).toString(),

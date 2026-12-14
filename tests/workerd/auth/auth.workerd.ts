@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { serveWorker } from "@y-core/forge/testing/harness";
 import type { ServedWorker } from "@y-core/forge/testing/harness";
 
-import { COMPANIONS } from "../companions";
+import { APP, SERVED } from "../companions";
 
 const ISSUER = "https://auth.example.test";
 const CLIENT_ID = "01920000-0000-7000-8000-0000000000c1";
@@ -11,7 +11,7 @@ let served: ServedWorker;
 
 test.beforeAll(async () => {
   test.setTimeout(200_000);
-  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, vars: { AUTH_ISSUER: ISSUER, AUTH_CLIENT_ID: CLIENT_ID }, with: COMPANIONS });
+  served = await serveWorker({ config: "./wrangler.jsonc", dev: true, vars: { AUTH_ISSUER: ISSUER, AUTH_CLIENT_ID: CLIENT_ID }, ...SERVED });
 });
 
 test.afterAll(async () => {
@@ -20,7 +20,7 @@ test.afterAll(async () => {
 
 function visit(path: string, ip: string, cookie?: string): Promise<Response> {
   const headers: Record<string, string> = { "CF-Connecting-IP": ip, ...(cookie === undefined ? {} : { cookie }) };
-  return fetch(`${served.origin}${path}`, { redirect: "manual", headers });
+  return served.fetchWorker(APP, path, { redirect: "manual", headers });
 }
 
 function cookiesOf(res: Response): string {
