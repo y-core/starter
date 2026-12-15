@@ -174,3 +174,15 @@ export const HTMX_DIALOG_COPY: Readonly<Record<DialogTopic, { title: string; bod
     body: "The response replaces the body element's contents, so the dialog's heading and close button stay where they are.",
   },
 };
+
+/** The QR code demo's sample: the URL it encodes and the name it is announced by. @internal */
+export const QR_CODE_SAMPLE = { value: "https://example.com/showcase/ui", label: "QR code for https://example.com/showcase/ui" } as const;
+
+/** The copy demo's sample: the text written to the clipboard, and the second button's own label and spoken outcome. @internal */
+export const COPY_SAMPLE = { value: "bun add @y-core/forge", label: "Copy command", copied: "Command copied" } as const;
+
+/** The download demo's sample: the file it saves. @internal */
+export const DOWNLOAD_SAMPLE = {
+  filename: "showcase-sample.txt",
+  value: "Saved by DownloadButton from a blob: URL, with no server round trip.\n",
+} as const;

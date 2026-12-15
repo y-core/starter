@@ -18,6 +18,8 @@ interface LayoutProps {
   meta: PageMeta;
   primaryNav: AppPrimaryNav;
   homeHref: string;
+  /** The content brings its own `<main>`, as forge's auth pages do, so the shell's region is a plain `div` and the page keeps one main landmark. */
+  contentOwnsMain: boolean;
   children?: JSXNode | undefined;
 }
 
@@ -25,8 +27,9 @@ function documentTitle(title: string): string {
   return title === site.title ? title : `${title} — ${site.title}`;
 }
 
-export function Layout({ ctx, meta, primaryNav, homeHref, children }: LayoutProps) {
+export function Layout({ ctx, meta, primaryNav, homeHref, contentOwnsMain, children }: LayoutProps) {
   const { nonce, baseUrl } = ctx;
+  const ContentRegion = (contentOwnsMain ? "div" : "main") as "main";
   const merged = mergeMeta(siteMeta(baseUrl), meta);
   const footerLinks = primaryNav.footer();
   return (
@@ -90,9 +93,9 @@ export function Layout({ ctx, meta, primaryNav, homeHref, children }: LayoutProp
           </div>
         </header>
 
-        <main id='main-content' class='flex min-h-0 flex-1 flex-col'>
+        <ContentRegion id='main-content' class='flex min-h-0 flex-1 flex-col'>
           {children}
-        </main>
+        </ContentRegion>
 
         <footer class='mt-auto border-t border-border bg-card px-6 py-8 text-card-foreground'>
           <div class='mx-auto max-w-7xl'>

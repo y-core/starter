@@ -6,7 +6,7 @@ import { request } from "@playwright/test";
 import { ABSENT_REASON, AUTH_FORGE_DIR, AUTH_FORGE_PRESENT } from "../../../config/auth-forge";
 import { fixtures } from "../../../src/app/secrets.fixtures";
 import { runForge } from "./helpers";
-import { AUTH_ORIGIN, CLIENT_ID, CLIENT_SLUG, SPENT_STEPS, STARTER_ORIGIN } from "./hosts";
+import { AUTH_ORIGIN, CLIENT_ID, CLIENT_NAME, CLIENT_SLUG, SPENT_STEPS, STARTER_ORIGIN } from "./hosts";
 import { SEEDED_TOTP_SECRET, SEEDED_USERS } from "./seeded";
 
 const STARTER_DIR = fileURLToPath(new URL("../../../", import.meta.url));
@@ -39,7 +39,7 @@ export default async function globalSetup(): Promise<void> {
   runForge(
     AUTH_FORGE_DIR,
     [
-      ...["auth", "client", "add", CLIENT_SLUG, "--tests", "--id", CLIENT_ID, "--name", "Starter"],
+      ...["auth", "client", "add", CLIENT_SLUG, "--tests", "--id", CLIENT_ID, "--name", CLIENT_NAME],
       ...["--redirect-uri", `${STARTER_ORIGIN}/auth/callback`, "--post-logout-uri", `${STARTER_ORIGIN}/`],
     ],
     fixtures.AUTH_CLIENT_SECRET,

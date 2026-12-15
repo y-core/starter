@@ -71,7 +71,12 @@ integration.run = {
   globalSetup: "./tests/integration/auth/global.setup.ts",
   globalTeardown: "./tests/integration/auth/global.teardown.ts",
   // Each a TCP probe on its origin's port.
-  webServer: local.webServer.map((server) => ({ ...server, ...TEST_SERVER })),
+  // Each server's log lines carry its own prefix, so a reader can tell auth-forge's from starter's.
+  webServer: local.webServer.map((server) => ({
+    ...server,
+    ...TEST_SERVER,
+    name: server.port === Number(new URL(AUTH_ORIGIN).port) ? "auth-forge" : "starter",
+  })),
 };
 // feature:auth:end
 const AFTER_ORIGIN = { testIgnore: ORIGIN_SPEC, dependencies: ["origin"] };

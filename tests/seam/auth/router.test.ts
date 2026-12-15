@@ -1,8 +1,19 @@
 import { describe, expect, it } from "bun:test";
 
-import { AUTH_FRESH_STEP_UP_MS } from "@y-core/forge/auth";
+import { assets } from "@assets";
+import { AUTH_FRESH_STEP_UP_MS, AUTH_THEME_LINK_SCOPE } from "@y-core/forge/auth";
 import type { AuthBackChannelBinding } from "@y-core/forge/auth/relying";
-import { createFakeRateLimit, findTag, readAttribute, readAttributes } from "@y-core/forge/testing";
+import {
+  createFakeRateLimit,
+  findElement,
+  findElements,
+  findTag,
+  findTags,
+  readAttribute,
+  readAttributeValues,
+  readAttributes,
+  readInnerMarkup,
+} from "@y-core/forge/testing";
 
 import { RATELIMITS } from "../../../src/app/env.schema";
 import type { AppEnv } from "../../../src/app/types";
@@ -107,16 +118,7 @@ describe("GET /auth/signin", () => {
   });
 });
 
-describe("GET /auth/signin/popup and /auth/step-up", () => {
-  it("sends a popup sign-in to the same /authorize, with this client and its callback", async () => {
-    const { env } = createAuthEnv();
-    const res = await createVisitor(env).send("/auth/signin/popup");
-    const query = authorizeQuery(res.headers.get("location"));
-
-    expect(res.status).toBe(302);
-    expect([query.client_id, query.redirect_uri, query.code_challenge_method]).toEqual([CLIENT.clientId, `${SITE_ORIGIN}/auth/callback`, "S256"]);
-  });
-
+describe("GET /auth/step-up", () => {
   it("asks the auth host for a step-up no older than the window the admin guard holds, in seconds", async () => {
     const { env } = createAuthEnv();
     const res = await createVisitor(env).send("/auth/step-up");
@@ -165,7 +167,7 @@ describe("GET /auth/callback — the round trip", () => {
     const res = await visitor.signIn("/auth/signin", { state: "not-the-state-this-browser-holds" });
 
     expect(res.status).toBe(400);
-    expect(await res.text()).toBe("Bad Request");
+    expect(readInnerMarkup(findElement(await res.text(), "h1"))).toBe("Sign-in didn&#39;t finish");
     expect(issuer.calls).toEqual([]);
   });
 
@@ -174,7 +176,7 @@ describe("GET /auth/callback — the round trip", () => {
     const res = await visitor.signIn("/auth/signin", { iss: "https://elsewhere.example.test" });
 
     expect(res.status).toBe(400);
-    expect(await res.text()).toBe("Bad Request");
+    expect(readInnerMarkup(findElement(await res.text(), "h1"))).toBe("Sign-in didn&#39;t finish");
     expect(issuer.calls).toEqual([]);
   });
 
@@ -184,7 +186,7 @@ describe("GET /auth/callback — the round trip", () => {
     const res = await visitor.signIn();
 
     expect(res.status).toBe(400);
-    expect(await res.text()).toBe("Bad Request");
+    expect(readInnerMarkup(findElement(await res.text(), "h1"))).toBe("Sign-in didn&#39;t finish");
     expect(issuer.sessions.size).toBe(0);
   });
 
@@ -194,8 +196,22 @@ describe("GET /auth/callback — the round trip", () => {
     const res = await visitor.signIn();
 
     expect(res.status).toBe(503);
-    expect(await res.text()).toBe("Service Unavailable");
+    expect(readInnerMarkup(findElement(await res.text(), "h1"))).toBe("Sign-in is unavailable");
     expect((await visitor.send("/admin/backups")).headers.get("location")).toBe("/auth/signin?next=%2Fadmin%2Fbackups");
+  });
+
+  it("renders forge's failure page through this app's shell, its stylesheet and theme, with forge's <main> the page's only one", async () => {
+    const { visitor, issuer } = signedInEnv();
+    issuer.state.faults.token = "invalid_grant";
+    const html = await (await visitor.signIn()).text();
+
+    expect(findElements(html, "main").map((main) => [readAttribute(main, "id"), readAttribute(main, "data-slot")])).toEqual([
+      ["auth-signin-failure", "auth-layout"],
+    ]);
+    expect(findTag(html, 'id="main-content"')).toBe('<div id="main-content" class="flex min-h-0 flex-1 flex-col">');
+    expect(readAttribute(html, "href", 'rel="stylesheet"')).toBe(assets.path("css/main.css"));
+    expect(findTags(html, 'data-scope="theme"')).toHaveLength(1);
+    expect(findElement(html, "title")).toBe("<title>Sign-in didn&#39;t finish — Forge Studio</title>");
   });
 
   it("answers 503 when the auth host refuses this client's secret", async () => {
@@ -207,19 +223,52 @@ describe("GET /auth/callback — the round trip", () => {
 });
 
 describe("POST /auth/signout", () => {
-  it("revokes this app's child session and sends the browser on to the auth host's sign-out, returning to SITE_ORIGIN's home", async () => {
-    const { visitor, issuer } = signedInEnv();
-    await visitor.signIn();
-    const _csrf = await visitor.signOutToken();
-    const before = issuer.calls.length;
-    const res = await visitor.signOut({ _csrf });
-    const target = new URL(res.headers.get("location") ?? "");
+  async function signedInWithToken(role = "member") {
+    const signed = signedInEnv(role);
+    await signed.visitor.signIn();
+    const _csrf = await signed.visitor.signOutToken();
+    return { ...signed, _csrf, before: signed.issuer.calls.length };
+  }
+
+  function postSignOut(visitor: ReturnType<typeof createVisitor>, _csrf: string, headers: Record<string, string> = {}) {
+    return visitor.send("/auth/signout", {
+      method: "POST",
+      headers: { Origin: SITE_ORIGIN, "content-type": "application/x-www-form-urlencoded", ...headers },
+      body: new URLSearchParams({ _csrf }).toString(),
+    });
+  }
+
+  it("revokes the parent session over the back channel and answers an htmx request with a refresh in place", async () => {
+    const { visitor, issuer, _csrf, before } = await signedInWithToken();
+    const res = await postSignOut(visitor, _csrf, { "HX-Request": "true" });
+    const revokes = issuer.calls.slice(before).filter((call) => call.method === "revoke");
+
+    expect(res.status).toBe(204);
+    expect(res.headers.get("hx-refresh")).toBe("true");
+    expect(res.headers.get("location")).toBeNull();
+    expect(revokes.map((call) => [call.input.clientId, call.input.scope])).toEqual([[CLIENT.clientId, "parent"]]);
+    expect(issuer.sessions.size).toBe(0);
+  });
+
+  it("answers a plain form with a 303 back to the same-origin page it was posted from, never to the auth host", async () => {
+    const { visitor, issuer, _csrf, before } = await signedInWithToken();
+    const res = await postSignOut(visitor, _csrf, { Referer: `${SITE_ORIGIN}/showcase?tab=a` });
 
     expect(res.status).toBe(303);
-    expect(`${target.origin}${target.pathname}`).toBe(`${ISSUER}/signout`);
-    expect(Object.fromEntries(target.searchParams)).toEqual({ client_id: CLIENT.clientId, post_logout_redirect_uri: `${SITE_ORIGIN}/` });
-    expect(issuer.calls.slice(before).map((call) => call.method)).toEqual(["resolve", "revoke"]);
+    expect(res.headers.get("location")).toBe("/showcase?tab=a");
+    expect(issuer.calls.slice(before).map((call) => [call.method, "scope" in call.input ? call.input.scope : undefined])).toEqual([
+      ["resolve", undefined],
+      ["revoke", "parent"],
+    ]);
     expect(issuer.sessions.size).toBe(0);
+  });
+
+  it("lands a plain form whose Referer names another origin on the home page", async () => {
+    const { visitor, _csrf } = await signedInWithToken();
+    const res = await postSignOut(visitor, _csrf, { Referer: "https://attacker.example/phish" });
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/");
   });
 
   it("draws on the sign-in routes' budget, so a spent contact budget does not hold a visitor signed in", async () => {
@@ -298,47 +347,110 @@ describe("POST /auth/signout", () => {
 });
 
 describe("the Account menu an identity decides", () => {
+  const PAGE = "/?tab=a";
+  const NEXT = encodeURIComponent(PAGE);
+
   function itemHidden(html: string, href: string): boolean {
     const tag = findTag(html, `href="${href}"`);
     if (tag === "") throw new Error(`nav item for ${href} is not in the rendered page at all`);
     return "hidden" in readAttributes(tag);
   }
 
-  function accountLink(html: string): string {
-    return readAttribute(findTag(html, 'data-ref="account"'), "href");
-  }
-
   function signoutForm(html: string): string {
     return findTag(html, 'action="/auth/signout"');
   }
 
-  async function homeAs(role: "anonymous" | "member" | "admin"): Promise<string> {
+  async function pageAs(role: "anonymous" | "member" | "admin", path = PAGE): Promise<string> {
     const { visitor } = signedInEnv(role === "admin" ? "admin" : "member");
     if (role !== "anonymous") await visitor.signIn();
-    const res = await visitor.send("/");
+    const res = await visitor.send(path);
     expect(res.status).toBe(200);
     return res.text();
   }
 
-  it("offers an anonymous visitor Sign in, and hides their account and the backups", async () => {
-    const html = await homeAs("anonymous");
+  it("offers an anonymous visitor a sign-in and a sign-up link, each returning to the page being viewed", async () => {
+    const html = await pageAs("anonymous");
 
-    expect([itemHidden(html, "/auth/signin"), itemHidden(html, "/admin/backups")]).toEqual([false, true]);
-    expect([findTag(html, 'data-ref="account"'), signoutForm(html)]).toEqual(["", ""]);
+    expect([...new Set(readAttributeValues(html, "href", `data-scope="${AUTH_THEME_LINK_SCOPE}"`))]).toEqual([
+      `/auth/signin?next=${NEXT}`,
+      `/auth/signup?next=${NEXT}`,
+    ]);
   });
 
-  it("offers a signed-in member their account on the auth host and a sign-out, and hides Sign in and the backups", async () => {
-    const html = await homeAs("member");
+  it("renders each link as a menu link row in the Account menu and as a Button link in the bar, each carrying the theme-link scope", async () => {
+    const html = await pageAs("anonymous");
+    const links = [...findElements(html, "a", 'data-ref="auth-signin"'), ...findElements(html, "a", 'data-ref="auth-signup"')].map((link) => {
+      const { class: _class, ...attributes } = readAttributes(link);
+      return { ...attributes, label: readInnerMarkup(link) };
+    });
+    const row = (ref: string, href: string, label: string) => ({
+      role: "menuitem",
+      "data-slot": "menu-link-item",
+      href,
+      "data-ref": ref,
+      "data-scope": AUTH_THEME_LINK_SCOPE,
+      label,
+    });
+    const button = (ref: string, href: string, label: string) => ({
+      "data-slot": "button",
+      href,
+      "data-ref": ref,
+      "data-scope": AUTH_THEME_LINK_SCOPE,
+      label,
+    });
 
-    expect([itemHidden(html, "/auth/signin"), itemHidden(html, "/admin/backups")]).toEqual([true, true]);
-    expect(accountLink(html)).toBe(ACCOUNT_URL);
+    expect(links).toEqual([
+      row("auth-signin", `/auth/signin?next=${NEXT}`, "Sign in"),
+      button("auth-signin", `/auth/signin?next=${NEXT}`, "Sign in"),
+      row("auth-signup", `/auth/signup?next=${NEXT}`, "Sign up"),
+      button("auth-signup", `/auth/signup?next=${NEXT}`, "Sign up"),
+    ]);
+  });
+
+  it("returns a sign-in started on the home page to the home page", async () => {
+    const html = await pageAs("anonymous", "/");
+
+    expect(readAttribute(findTag(html, 'data-ref="auth-signin"'), "href")).toBe("/auth/signin?next=%2F");
+  });
+
+  it("returns a sign-in or sign-up offered on a failed callback to the home page, never to the spent callback", async () => {
+    const { visitor, issuer } = signedInEnv();
+    issuer.state.faults.token = "invalid_grant";
+    const html = await (await visitor.signIn("/auth/signin?next=%2Fshowcase")).text();
+
+    expect([...new Set(readAttributeValues(html, "href", `data-scope="${AUTH_THEME_LINK_SCOPE}"`))]).toEqual([
+      "/auth/signin?next=%2F",
+      "/auth/signup?next=%2F",
+    ]);
+  });
+
+  it("hides the account, the backups and the sign-out from an anonymous visitor", async () => {
+    const html = await pageAs("anonymous");
+
+    expect(findTag(html, 'data-ref="account"')).toBe("");
+    expect(itemHidden(html, "/admin/backups")).toBe(true);
+    expect(signoutForm(html)).toBe("");
+  });
+
+  it("offers a signed-in member their account in a new tab and a sign-out, with no sign-in or sign-up link and no backups", async () => {
+    const html = await pageAs("member");
+    const account = findTag(html, 'data-ref="account"');
+
+    expect([findTag(html, 'data-ref="auth-signin"'), findTag(html, 'data-ref="auth-signup"')]).toEqual(["", ""]);
+    expect(itemHidden(html, "/admin/backups")).toBe(true);
+    expect([readAttribute(account, "href"), readAttribute(account, "target"), readAttribute(account, "rel")]).toEqual([
+      ACCOUNT_URL,
+      "_blank",
+      "noopener",
+    ]);
+    expect(readAttributeValues(html, "role", 'data-ref="account"')).toEqual(["menuitem"]);
     expect([readAttribute(signoutForm(html), "method"), readAttribute(signoutForm(html), "action")]).toEqual(["post", "/auth/signout"]);
   });
 
   it("offers an administrator the backups beside their account", async () => {
-    const html = await homeAs("admin");
+    const html = await pageAs("admin");
 
-    expect([itemHidden(html, "/auth/signin"), itemHidden(html, "/admin/backups")]).toEqual([true, false]);
-    expect(accountLink(html)).toBe(ACCOUNT_URL);
+    expect(itemHidden(html, "/admin/backups")).toBe(false);
+    expect(readAttribute(findTag(html, 'data-ref="account"'), "href")).toBe(ACCOUNT_URL);
   });
 });

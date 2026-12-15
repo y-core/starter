@@ -1,4 +1,11 @@
 export const content = {
+  menu: { signin: "Sign in", signup: "Sign up" },
+  stepUp: {
+    figure: "403",
+    title: "Confirm it's you",
+    description: "This page needs a recent confirmation of your identity. You confirm it at the account service and come straight back here.",
+    actionLabel: "Confirm it's you",
+  },
   forbidden: {
     figure: "403",
     title: "Administrators only",

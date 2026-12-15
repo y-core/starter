@@ -16,7 +16,7 @@ import {
   findTag,
   findTags,
 } from "@y-core/forge/testing";
-import { TONES } from "@y-core/forge/ui/contracts";
+import { LABEL_DEFAULTS, TONES } from "@y-core/forge/ui/contracts";
 import { Flash } from "@y-core/forge/ui/server";
 
 import { TOAST_CYCLE_SCOPE } from "../../../src/showcase/model/toast-contract";
@@ -782,5 +782,61 @@ describe("the UI-feature demos", () => {
       "data-island-state": "{&quot;duration&quot;:5000}",
     });
     expect(findElement(container, "div", 'data-slot="toast-description"')).toBe('<div data-slot="toast-description" class="text-sm">Saved.</div>');
+  });
+});
+
+describe("the share and print demos", () => {
+  it("draws the sample URL as one labeled QR image on the catalog page, with no client scope", async () => {
+    const body = await bodyOf("qr-code");
+    expect(pageOf("qr-code")).toBe("index");
+    expect(findTags(body, 'data-slot="qr-code"').map((tag) => readAttributes(tag))).toEqual([
+      { "data-slot": "qr-code", role: "img", "aria-label": "QR code for https://example.com/showcase/ui", viewBox: "0 0 37 37" },
+    ]);
+    expect(findElements(body, "path").length).toBe(1);
+    expect(findTags(body, "data-scope")).toEqual([]);
+  });
+
+  it("copies the shown sample from both buttons, the second speaking its own outcome", async () => {
+    const body = await bodyOf("copy-button");
+    expect(pageOf("copy-button")).toBe("interactive");
+    expect(readInnerMarkup(findElement(body, "code", 'class="self-center'))).toBe("bun add @y-core/forge");
+    expect(findTags(body, 'data-slot="copy-button"').map((tag) => readAttributes(tag))).toEqual(
+      [LABEL_DEFAULTS.copyButtonCopied, "Command copied"].map((copied) => ({
+        type: "button",
+        "data-slot": "copy-button",
+        "data-scope": "copy-button",
+        "data-copy-value": "bun add @y-core/forge",
+        "data-copy-copied": copied,
+        "data-copy-failed": LABEL_DEFAULTS.copyButtonFailed,
+        "data-on-click": "copy",
+      })),
+    );
+    expect(findElements(body, "button").map((button) => readInnerMarkup(button))).toEqual([LABEL_DEFAULTS.copyButton, "Copy command"]);
+  });
+
+  it("saves the sample as one plain-text file under its own name", async () => {
+    const body = await bodyOf("download-button");
+    expect(pageOf("download-button")).toBe("interactive");
+    expect(findTags(body, 'data-slot="download-button"').map((tag) => readAttributes(tag))).toEqual([
+      {
+        type: "button",
+        "data-slot": "download-button",
+        "data-scope": "download-button",
+        "data-download-value": "Saved by DownloadButton from a blob: URL, with no server round trip.\n",
+        "data-download-filename": "showcase-sample.txt",
+        "data-download-type": "text/plain;charset=utf-8",
+        "data-download-started": LABEL_DEFAULTS.downloadButtonStarted,
+        "data-download-failed": LABEL_DEFAULTS.downloadButtonFailed,
+        "data-on-click": "download",
+      },
+    ]);
+  });
+
+  it("renders one print button, wired to the print scope", async () => {
+    const body = await bodyOf("print-button");
+    expect(pageOf("print-button")).toBe("interactive");
+    expect(findTags(body, 'data-slot="print-button"').map((tag) => readAttributes(tag))).toEqual([
+      { type: "button", "data-slot": "print-button", "data-scope": "print-button", "data-on-click": "print" },
+    ]);
   });
 });

@@ -106,10 +106,10 @@
       "vars": {
         "APP_KEY_ACTIVE": "A",
         // feature:auth:begin
-        // The auth host's own `forge cf dev --port 8788 --origin https://auth.localhost:8788`. The client id
-        // is minted per developer by `forge auth client add`, so each sets it in `.forge/settings.json`'s
-        // `dev.vars`; this placeholder only satisfies the declaration.
-        "AUTH_ISSUER": "https://auth.localhost:8788",
+        // `bun run dev` serves auth-forge on port 8786 at this origin, or at the `dev.vars` one in
+        // `.forge/settings.json`. The client id is minted per developer by `forge auth client add`, so each
+        // sets it in `dev.vars`; this placeholder only satisfies the declaration.
+        "AUTH_ISSUER": "https://auth.localhost:8786",
         "AUTH_CLIENT_ID": "00000000-0000-4000-8000-000000000000",
         // feature:auth:end
         "EMAIL_FROM": "hello@yourdomain.com", // feature:email

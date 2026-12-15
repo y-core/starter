@@ -12,7 +12,12 @@ import { Layout } from "../views/layout";
 /** Creates the one document shell this app registers, wrapping every mount's content in the site chrome. */
 export function createAppShell(primaryNav: AppPrimaryNav): PageShell<AppEnv> {
   return async (c, content, slot) => (
-    <Layout ctx={await renderContext(c, configStore.get(c.env), primaryNav)} meta={slot.meta} primaryNav={primaryNav} homeHref={routes.home.href()}>
+    <Layout
+      ctx={await renderContext(c, configStore.get(c.env), primaryNav)}
+      meta={slot.meta}
+      primaryNav={primaryNav}
+      homeHref={routes.home.href()}
+      contentOwnsMain={slot.mount === "auth"}>
       {content}
     </Layout>
   );

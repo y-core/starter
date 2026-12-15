@@ -901,6 +901,40 @@ export const DEMO_COVERAGE: readonly CoverageDemo[] = [
     axes: [{ axis: "redirect", value: "post", marker: { kind: "pattern", source: '<form[^>]*method="post"[^>]*action="/showcase/ui/api/flash"' } }],
   },
   {
+    name: "QrCode",
+    barrel: "core",
+    section: "qr-code",
+    where: "QrCodeSection",
+    axes: [{ axis: "label", value: "aria-label", marker: { kind: "pattern", source: 'data-slot="qr-code" role="img" aria-label="[^"]+"' } }],
+  },
+  {
+    name: "CopyButton",
+    barrel: "core",
+    section: "copy-button",
+    where: "CopyButtonSection",
+    axes: [
+      { axis: "scope", value: "copy-button", marker: { kind: "attr", name: "data-scope", value: "copy-button" } },
+      { axis: "copiedMessage", value: "custom", marker: { kind: "attr", name: "data-copy-copied", value: "Command copied" } },
+    ],
+  },
+  {
+    name: "DownloadButton",
+    barrel: "core",
+    section: "download-button",
+    where: "DownloadButtonSection",
+    axes: [
+      { axis: "scope", value: "download-button", marker: { kind: "attr", name: "data-scope", value: "download-button" } },
+      { axis: "filename", value: "txt", marker: { kind: "attr", name: "data-download-filename", value: "showcase-sample.txt" } },
+    ],
+  },
+  {
+    name: "PrintButton",
+    barrel: "core",
+    section: "print-button",
+    where: "PrintButtonSection",
+    axes: [{ axis: "scope", value: "print-button", marker: { kind: "attr", name: "data-scope", value: "print-button" } }],
+  },
+  {
     name: "Resumable",
     barrel: "server",
     section: "resumable",

@@ -96,6 +96,10 @@ export const SECTIONS: { id: string; label: string; group: ShowcaseGroup; page: 
   { id: "nav-drawer", label: "Nav drawer", group: "Behavior", page: "runtime" },
   { id: "after-transitions", label: "registerAfterTransitions", group: "Behavior", page: "runtime" },
   { id: "tone-surface", label: "resolveToneSurfaceClasses", group: "Primitives", page: "index" },
+  { id: "qr-code", label: "QrCode", group: "Primitives", page: "index" },
+  { id: "copy-button", label: "CopyButton", group: "Interaction & Overlay", page: "interactive" },
+  { id: "download-button", label: "DownloadButton", group: "Interaction & Overlay", page: "interactive" },
+  { id: "print-button", label: "PrintButton", group: "Interaction & Overlay", page: "interactive" },
 ];
 
 interface CatalogSectionProps {

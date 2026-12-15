@@ -61,12 +61,13 @@ export const features = defineFeatures({
     // feature:turnstile:end
     // feature:auth:begin
     auth: {
-      directories: ["src/auth/", "tests/unit/auth/", "tests/seam/auth/", "tests/workerd/auth/", "tests/integration/auth/"],
+      directories: ["src/auth/", "tests/unit/auth/", "tests/seam/auth/", "tests/browser/auth/", "tests/workerd/auth/", "tests/integration/auth/"],
       files: ["config/auth-forge.ts"],
       scripts: ["test:integration"],
       seams: [
         "src/worker.ts",
         "playwright.config.ts",
+        "scripts/dev.ts",
         "src/app/config.ts",
         "src/app/types.ts",
         "src/client/main.ts",

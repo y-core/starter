@@ -9,6 +9,8 @@ export const SEEDED_USERS = {
   admin: { email: "admin@example.com", admin: true, role: "admin" },
   member: { email: "member@example.com", admin: false, role: "member" },
   doomed: { email: "doomed@example.com", admin: false, role: "member" },
+  // auth-forge mails one account at most five live codes, so the journeys after the role cases sign in with an account of their own.
+  traveler: { email: "traveler@example.com", admin: false, role: "member" },
 } as const;
 
 export type SeededUser = keyof typeof SEEDED_USERS;

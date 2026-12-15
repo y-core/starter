@@ -19,6 +19,9 @@ export const relyingLimitPolicy = { binding: "AUTH_RATE_LIMITER" } satisfies Rat
 
 const resolveSessionRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(configStore.get(env).security.appKey);
 
+/** The query parameter the relying routes read the same-origin return-to from, handed to the kit as its `returnParam`. */
+export const RETURN_TO_PARAM = "next";
+
 // The auth host holds what can be revoked, so the cookie carries only this app's own session token.
 /** The signed session every auth guard and route reads. */
 export const authSessionGuard: SessionMiddleware = createAnonymousSession<AppEnv>({ storage: "cookie", ring: resolveSessionRing });
@@ -39,8 +42,12 @@ export function createAuthKit(env: AppEnv, logger?: Logger): AuthKit {
     // match the URIs registered for the client behind any proxy.
     publicOrigin: config.site.url.origin,
     routes: authRelyingRouteMap,
+    returnParam: RETURN_TO_PARAM,
+    // The account page is the auth host's, so this app's page stays where it was.
+    nav: { account: { newTab: true } },
     origin: originPolicy,
     rateLimit: relyingLimitPolicy,
+    signOut: { global: "back-channel" },
     deletions: {
       db: (e) => createD1Client(e.DB, logger === undefined ? {} : { logger }),
       // No table here holds a `user_id`, so neither a deletion nor a pruned feed leaves rows to remove

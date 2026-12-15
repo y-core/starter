@@ -12,6 +12,12 @@ its own: every ruling is in the canon, or in a comment at the code it governs.
 
 ---
 
+<!-- feature:auth:begin -->
+
+**Clone auth-forge beside starter first:** `bun run dev` starts it too, as [Signing in](#signing-in) explains.
+
+<!-- feature:auth:end -->
+
 ## Getting started, behind devctl
 
 ```sh
@@ -151,10 +157,12 @@ site key, `1x00000000000000000000AA`, or set the keys of a widget of your own.
 This app holds no accounts: it signs its visitors in at the auth host named by `AUTH_ISSUER`, over the
 `AUTH` service binding to that host's `AuthBackChannel` entrypoint, forge's central mode
 (`AUTH_CENTRAL.md` §1). Under `bun run dev` the binding reaches `auth-forge-dev`, the auth host's dev
-Worker, which must run on the same machine: Wrangler's dev registry is a local directory. Accounts, passkeys and the first administrator are claimed
-on the auth host; `/admin/backups` here admits a user whose grant on this client carries the `admin`
-role, which the auth host's client members page assigns. Signing out here is global: it ends this app's
-session and sends the visitor to the auth host's sign-out, where confirming ends that session too.
+Worker, which must run on the same machine: Wrangler's dev registry is a local directory, so `bun run dev`
+starts it first, as [the integration playbook's What runs where](tests/integration/auth/README.md#what-runs-where)
+describes. Accounts, passkeys and the first administrator are claimed on the auth host; "Sign in" and
+"Sign up" leave this page for the auth host's and come back to it when done. `/admin/backups` here admits a user whose grant
+on this client carries the `admin` role, which the auth host's client members page assigns. Signing out here is
+global and in place: it ends this app's session and, over the binding, the auth host's.
 <!-- feature:auth:end -->
 
 ## Deploying

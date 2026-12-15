@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
-import { AUTH_FRESH_STEP_UP_MS } from "@y-core/forge/auth";
-import { createFakeRateLimit, findElement, issueTestCsrfToken, readAttribute, readInnerMarkup } from "@y-core/forge/testing";
+import { AUTH_FRESH_STEP_UP_MS, AUTH_THEME_LINK_SCOPE } from "@y-core/forge/auth";
+import { createFakeRateLimit, findElement, findTag, issueTestCsrfToken, readAttribute, readInnerMarkup } from "@y-core/forge/testing";
 
 import { RATELIMITS } from "../../../src/app/env.schema";
 import { APP_KEY } from "../../env";
@@ -93,7 +93,7 @@ describe("GET /admin/backups — who is admitted", () => {
 });
 
 describe("the admin pages' fresh step-up", () => {
-  async function postAs(stepUpAgeMs: number): Promise<Response> {
+  async function postAs(stepUpAgeMs: number, headers: Record<string, string> = {}): Promise<Response> {
     const { visitor, issuer } = await signedIn("admin");
     const navToken = await visitor.signOutToken();
     const subject = atob((navToken.split(".")[0] ?? "").replaceAll("-", "+").replaceAll("_", "/")).split("|")[2] ?? "";
@@ -101,16 +101,36 @@ describe("the admin pages' fresh step-up", () => {
     issuer.state.stepUpAt = Date.now() - stepUpAgeMs;
     return visitor.send(BACKUPS_PATH, {
       method: "POST",
-      headers: { Origin: SITE_ORIGIN, "content-type": "application/x-www-form-urlencoded" },
+      headers: { Origin: SITE_ORIGIN, "content-type": "application/x-www-form-urlencoded", ...headers },
       body: new URLSearchParams({ _csrf }).toString(),
     });
   }
 
-  it("sends an administrator whose step-up is older than the window to step up again, on a mutation", async () => {
+  it("answers a mutation from an administrator whose step-up is older than the window with the Confirm it's you page and 403", async () => {
     const res = await postAs(AUTH_FRESH_STEP_UP_MS + 1_000);
+    const html = await res.text();
 
-    expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/auth/step-up");
+    expect(res.status).toBe(403);
+    expect(res.headers.get("location")).toBeNull();
+    expect(findElement(html, "title")).toBe("<title>Confirm it&#39;s you — Forge Studio</title>");
+    expect(readAttribute(findTag(html, 'name="robots"'), "content")).toBe("noindex");
+    expect(readInnerMarkup(findElement(html, "h1"))).toBe("Confirm it&#39;s you");
+  });
+
+  it("links its Confirm it's you button to the full-page step-up returning to the admin page, carrying the theme-link scope", async () => {
+    const html = await (await postAs(AUTH_FRESH_STEP_UP_MS + 1_000)).text();
+    const link = findElement(html, "a", 'data-ref="auth-step-up"');
+
+    expect([readAttribute(link, "href"), readInnerMarkup(link)]).toEqual(["/auth/step-up?next=%2Fadmin%2Fbackups", "Confirm it&#39;s you"]);
+    expect(readAttribute(link, "data-scope")).toBe(AUTH_THEME_LINK_SCOPE);
+  });
+
+  it("answers a stale-stepped htmx mutation with 204 and an HX-Redirect to the step-up, returning to the page it was sent from", async () => {
+    const res = await postAs(AUTH_FRESH_STEP_UP_MS + 1_000, { "HX-Request": "true", "HX-Current-URL": `${SITE_ORIGIN}${BACKUPS_PATH}` });
+
+    expect(res.status).toBe(204);
+    expect(res.headers.get("hx-redirect")).toBe("/auth/step-up?next=%2Fadmin%2Fbackups");
+    expect(await res.text()).toBe("");
   });
 
   it("lets a mutation from an administrator who stepped up inside the window past the guard, to the page's own 404", async () => {

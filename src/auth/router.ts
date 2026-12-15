@@ -5,15 +5,16 @@ import { createController } from "@y-core/forge/router";
 import type { AppEnv, AppNavContribution } from "../app/types";
 import type { AuthKit } from "./app/auth";
 import { backupsController } from "./controllers/backups";
-import { adminPageRouteMap, authRelyingRouteMap } from "./routes";
+import { AUTH_MENU_SLOTS, createAuthMenuState } from "./controllers/menu";
+import { adminPageRouteMap } from "./routes";
 
-/** Mounts the kit's relying routes, signing out globally, and the backups page. */
+/** Mounts the kit's relying routes, signing out globally over the back channel, and the backups page. */
 export function registerAuth(app: Forge<AppEnv>, kit: AuthKit): void {
   kit.register(app);
   app.map(adminPageRouteMap.backups, createController(adminPageRouteMap.backups, { actions: { list: backupsController } }));
 }
 
-/** The auth slice's Account menu on the primary navbar, whose account link and sign-out the kit's `nav` renders. */
+/** The auth slice's Account menu on the primary navbar: sign-in and sign-up links, or the account page, the backups and the kit's sign-out. */
 export function createAuthAccountNav(kit: AuthKit): AppNavContribution<string> {
   return {
     items: [
@@ -21,7 +22,8 @@ export function createAuthAccountNav(kit: AuthKit): AppNavContribution<string> {
         key: "account",
         label: "Account",
         items: [
-          { label: "Sign in", href: "authSignin", filters: [AUTH_NAV_FILTERS.anonymous] },
+          { slot: AUTH_MENU_SLOTS.signin, filters: [AUTH_NAV_FILTERS.anonymous] },
+          { slot: AUTH_MENU_SLOTS.signup, filters: [AUTH_NAV_FILTERS.anonymous] },
           { slot: AUTH_NAV_ACCOUNT_SLOT, filters: [AUTH_NAV_FILTERS.signedIn] },
           // `admin` is the grant's role on this client, so a plain member is never offered a 403.
           { label: "Backups", href: "adminBackups", filters: [AUTH_NAV_FILTERS.admin] },
@@ -29,9 +31,9 @@ export function createAuthAccountNav(kit: AuthKit): AppNavContribution<string> {
         ],
       },
     ],
-    hrefs: { authSignin: authRelyingRouteMap.signin.href(), adminBackups: adminPageRouteMap.backups.list.href() },
-    // The sign-out token every page carries is minted here, making each page identity-dependent with no
-    // `Vary`: add `Vary: Cookie` with any cache.
-    state: kit.nav,
+    hrefs: { adminBackups: adminPageRouteMap.backups.list.href() },
+    // The sign-out token every page carries and the sign-in links' return-to are minted here, making each page
+    // identity- and URL-dependent with no `Vary`: add `Vary: Cookie` with any cache.
+    state: createAuthMenuState(kit),
   };
 }

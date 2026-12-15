@@ -8,8 +8,10 @@ import {
   buildRequest,
   captureLogs,
   findElement,
+  findElements,
   createFakeExecutionContext,
   findTag,
+  readInnerMarkup,
 } from "@y-core/forge/testing";
 
 import { securityHeaders } from "../../src/app/config";
@@ -103,9 +105,8 @@ describe("GET /* (404 catch-all)", () => {
 
   it("includes a 'Return home' link pointing to /", async () => {
     const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
-    const link = findElement(await res.text(), "a", 'data-slot="button"');
+    const link = findElements(await res.text(), "a", 'data-slot="button"').find((a) => readInnerMarkup(a) === "Return home") ?? "";
     expect(readAttribute(link, "href")).toBe("/");
-    expect(link.endsWith(">Return home</a>")).toBe(true);
   });
 
   it("includes required security headers on the 404 response", async () => {

@@ -39,8 +39,8 @@ tier fails. `verify:scheduled` belongs to the release command and the daily cron
 change.
 
 Use `oxlint` (not `eslint`), `bun fmt` (not `prettier` or `oxfmt`), `bun check` (not `tsc`), and the hand-written `.types/` stubs — never
-`bun-types`, which overrides DOM's `fetch` type. `bun run dev` builds assets and starts `forge cf dev`; `bun run build:assets` is the production
-asset build.
+`bun-types`, which overrides DOM's `fetch` type. `bun run dev` (`scripts/dev.ts`) starts the Workers the app's bindings reach, then builds
+assets and starts `forge cf dev`, passing it any flags after `--`; `bun run build:assets` is the production asset build.
 
 **`@y-core/forge` is the released tarball `bun i` installs, and nothing else.** To work on forge and this app together, `bun run dev:forge` packs
 `/src/forge` as it would publish and extracts it over `node_modules/@y-core/forge`, and syncs nothing where `/src/forge` is absent, as in a

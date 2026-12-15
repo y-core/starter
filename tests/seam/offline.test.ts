@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { readAttribute, findElement, readInnerMarkup, findTag } from "@y-core/forge/testing";
+import { readAttribute, findElement, findElements, readInnerMarkup, findTag } from "@y-core/forge/testing";
 
 import { app } from "./app";
 import { createMinimumEnv } from "./bindings";
@@ -17,9 +17,8 @@ describe("GET /offline", () => {
 
   it("links its Return home button to /", async () => {
     const res = await app.request("/offline", {}, MINIMUM_ENV);
-    const link = findElement(await res.text(), "a", 'data-slot="button"');
+    const link = findElements(await res.text(), "a", 'data-slot="button"').find((a) => readInnerMarkup(a) === "Return home") ?? "";
     expect(readAttribute(link, "href")).toBe("/");
-    expect(readInnerMarkup(link)).toBe("Return home");
   });
 
   it("asks crawlers not to index it", async () => {

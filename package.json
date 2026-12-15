@@ -22,7 +22,7 @@
     "db:seed": "forge db seed apply",
     "db:status": "forge db migrate status",
     "db:types": "forge db types",
-    "dev": "bun run build:assets && forge cf dev",
+    "dev": "bun scripts/dev.ts",
     "dev:forge": "test -d /src/forge || { echo \"dev:forge: /src/forge is not available — nothing synced\" >&2; exit 0; }; bun run /src/forge/src/tooling/dev/sync.ts",
     "fix": "forge verify --fix",
     "gen:env": "forge cf gen env",

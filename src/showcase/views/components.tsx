@@ -18,7 +18,9 @@ import {
   Carousel,
   CheckboxGroup,
   Collapsible,
+  CopyButton,
   Dialog,
+  DownloadButton,
   Drawer,
   EmptyState,
   Field,
@@ -38,7 +40,9 @@ import {
   OtpInput,
   Pagination,
   Popover,
+  PrintButton,
   Progress,
+  QrCode,
   RadioGroup,
   ScrollArea,
   Select,
@@ -66,7 +70,15 @@ import { FlashContainer, Resumable } from "@y-core/forge/ui/server";
 
 import { SHOWCASE_PATHS } from "../model/paths";
 import { SHOW_SCOPES } from "../model/scope-contract";
-import { ALERT_DIALOG, ALERT_DRAWER, DISABLED_TAB, TONE_SURFACE_NOTE } from "../model/showcase.content";
+import {
+  ALERT_DIALOG,
+  ALERT_DRAWER,
+  COPY_SAMPLE,
+  DISABLED_TAB,
+  DOWNLOAD_SAMPLE,
+  QR_CODE_SAMPLE,
+  TONE_SURFACE_NOTE,
+} from "../model/showcase.content";
 import { TOAST_CYCLE_DURATION, TOAST_CYCLE_SCOPE } from "../model/toast-contract";
 import type { ShowcaseData, TurnstileDemoOptions } from "../model/types";
 import { CatalogNote, CatalogPurpose, CatalogSection, CatalogStack, SECTIONS } from "./catalog";
@@ -1141,6 +1153,16 @@ const ToggleSection: FC = () => (
   </CatalogSection>
 );
 
+const QrCodeSection: FC = () => (
+  <CatalogSection id='qr-code' title='QrCode'>
+    <CatalogNote>
+      Encoded and drawn on the server as one SVG path, dark on a light plate in either theme. The <code>label</code> is what a screen reader
+      announces in place of the image.
+    </CatalogNote>
+    <QrCode value={QR_CODE_SAMPLE.value} label={QR_CODE_SAMPLE.label} />
+  </CatalogSection>
+);
+
 const SURFACE_APPEARANCES = ["solid", "soft", "outline"] as const;
 
 const ToneSurfaceSection: FC = () => (
@@ -1200,6 +1222,36 @@ const AccordionSection: FC = () => {
     </CatalogSection>
   );
 };
+
+const CopyButtonSection: FC = () => (
+  <CatalogSection id='copy-button' title='CopyButton'>
+    <CatalogNote>
+      Writes its <code>value</code> to the clipboard and speaks the outcome through the layout's <code>Announcer</code>. It is hidden in print.
+    </CatalogNote>
+    <code class='self-center font-mono text-sm text-foreground'>{COPY_SAMPLE.value}</code>
+    <CopyButton value={COPY_SAMPLE.value} />
+    <CopyButton value={COPY_SAMPLE.value} tone='primary' appearance='solid' copiedMessage={COPY_SAMPLE.copied}>
+      {COPY_SAMPLE.label}
+    </CopyButton>
+  </CatalogSection>
+);
+
+const DownloadButtonSection: FC = () => (
+  <CatalogSection id='download-button' title='DownloadButton'>
+    <CatalogNote>
+      Saves its <code>value</code> as <code>{DOWNLOAD_SAMPLE.filename}</code> through a temporary <code>blob:</code> link, and speaks the outcome
+      through the layout's <code>Announcer</code>. It is hidden in print.
+    </CatalogNote>
+    <DownloadButton value={DOWNLOAD_SAMPLE.value} filename={DOWNLOAD_SAMPLE.filename} />
+  </CatalogSection>
+);
+
+const PrintButtonSection: FC = () => (
+  <CatalogSection id='print-button' title='PrintButton'>
+    <CatalogNote>Opens the browser's print dialog for this page. Like the copy and download buttons, it is hidden in print.</CatalogNote>
+    <PrintButton />
+  </CatalogSection>
+);
 
 const DialogSection: FC = () => (
   <CatalogSection id='dialog' title='Dialog'>
@@ -1824,6 +1876,7 @@ const IndexBody: FC<PageBodyProps> = () => (
     <KbdSection />
     <LinkSection />
     <PaginationSection />
+    <QrCodeSection />
     <StatSection />
     <StatusSection />
     <StepsSection />
@@ -1858,11 +1911,14 @@ const InteractiveBody: FC<PageBodyProps> = () => (
   <div class='space-y-10'>
     <AlertSection />
     <CarouselSection />
+    <CopyButtonSection />
     <DialogSection />
+    <DownloadButtonSection />
     <DrawerSection />
     <MenuSection />
     <NumberFieldSection />
     <PopoverSection />
+    <PrintButtonSection />
     <SliderSection />
     <TabsSection />
     <ToastCatalog />

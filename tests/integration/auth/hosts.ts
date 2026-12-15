@@ -26,5 +26,8 @@ export const STARTER_ORIGIN = "https://starter.localhost:8791";
 /** The client's slug on auth-forge. */
 export const CLIENT_SLUG = "starter";
 
+/** The name the global setup registers starter's client under, which auth-forge's pages show the visitor. */
+export const CLIENT_NAME = "Starter";
+
 /** The file recording the last TOTP step each account spent this run; reset per run. */
 export const SPENT_STEPS = join(ROOT, ".wrangler", "integration-totp.json");

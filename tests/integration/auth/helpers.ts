@@ -78,9 +78,10 @@ export async function submitOnceArmed(page: Page, name: string): Promise<void> {
   await submit.click();
 }
 
-async function confirmCode(page: Page, label: string, code: string): Promise<void> {
+/** Fills `label` with `code` and submits the verify page's Verify code. */
+export async function confirmCode(page: Page, label: string, code: string): Promise<void> {
   await page.getByLabel(label).fill(code);
-  await submitOnceArmed(page, "Confirm");
+  await submitOnceArmed(page, "Verify code");
 }
 
 /** Submits `email` on the form `page` shows under `button`, and confirms the code it mails. */
@@ -89,7 +90,7 @@ export async function confirmMailedCode(page: Page, email: string, button: strin
   await page.getByLabel("Email address").fill(email);
   await submitOnceArmed(page, button);
   await expect(page).toHaveURL(/\/auth\/verify(\?|$)/);
-  await confirmCode(page, "Verification code", await readNewCode(page, email, seen));
+  await confirmCode(page, "Emailed code", await readNewCode(page, email, seen));
 }
 
 function readSpentSteps(): Record<string, number> {
@@ -111,14 +112,39 @@ export async function nextTotpCode(uri: string, email: string): Promise<string> 
   return (await deriveTotpCodes(uri, step * STEP_MS)).current;
 }
 
-/** Signs `user` in from the auth-forge sign-in form `page` shows: the mailed code, then the seeded authenticator app's. */
-export async function signIn(page: Page, user: SeededUser): Promise<void> {
+/** Enrolls the account `email` just verified: the authenticator app it must hold, then a recovery-code set marked saved, short of its Continue. */
+export async function enrollNewAccount(page: Page, email: string): Promise<void> {
+  await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/enroll/totp`));
+  await page.getByRole("button", { name: "Set up authenticator app" }).click();
+  const secret = (await page.getByRole("button", { name: "Copy key" }).getAttribute("data-copy-value")) ?? "";
+  const uri = `otpauth://totp/app?secret=${secret}`;
+  await page.getByLabel("Enter the 6-digit code from the app").fill(await nextTotpCode(uri, email));
+  await submitOnceArmed(page, "Confirm the code");
+  await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/verify`));
+  await confirmCode(page, "Authenticator app code", await nextTotpCode(uri, email));
+  await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/account/recovery-codes`));
+  await page.getByRole("button", { name: "Generate recovery codes" }).click();
+  await page.getByLabel("I have saved my recovery codes").check();
+}
+
+/** Submits `user`'s sign-in on the auth-forge sign-in form `page` shows: the mailed code, then the seeded authenticator app's. */
+export async function submitSignIn(page: Page, user: SeededUser): Promise<void> {
   const { email } = SEEDED_USERS[user];
   await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/signin`));
-  await confirmMailedCode(page, email, "Sign in");
+  await confirmMailedCode(page, email, "Send a code");
+  await confirmAppCode(page, email);
+}
+
+/** Confirms the seeded authenticator app's code for `email` on the verify page `page` shows. */
+export async function confirmAppCode(page: Page, email: string): Promise<void> {
   // The second factor replaces the form in place on the same URL, so this waits for its prompt before filling the field.
-  await expect(page.getByText("Enter the current code from your authenticator app.")).toBeVisible();
-  await confirmCode(page, "Verification code", await nextTotpCode(SEEDED_TOTP_URI, email));
+  await expect(page.getByText("Open your authenticator app and enter the code it shows")).toBeVisible();
+  await confirmCode(page, "Authenticator app code", await nextTotpCode(SEEDED_TOTP_URI, email));
+}
+
+/** Signs `user` in as `submitSignIn` does, waiting until the page has left the verify step. */
+export async function signIn(page: Page, user: SeededUser): Promise<void> {
+  await submitSignIn(page, user);
   await expect(page).not.toHaveURL(/\/auth\/verify(\?|$)/);
 }
 
