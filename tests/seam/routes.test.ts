@@ -6,20 +6,20 @@ import type { AppEnv } from "../../src/app/types";
 import { HEALTH_SECRET } from "../env";
 import { app } from "./app";
 import { createMinimumEnv } from "./bindings";
-import { PRODUCTION_CSP, cspNonce, normalizedCsp } from "./headers";
+import { productionCsp, cspNonce, normalizedCsp } from "./headers";
 
-const MINIMUM_ENV = createMinimumEnv();
+const minimumEnv = createMinimumEnv();
 
 describe("GET /api/health", () => {
   it("answers liveness alone, naming no check", async () => {
-    const response = await app.request("/api/health", {}, MINIMUM_ENV);
+    const response = await app.request("/api/health", {}, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true });
   });
 
   it("refuses to serve with a 500 when an APP_KEY slot is too uniform for the key ring to import", async () => {
-    const weakRing = { ...MINIMUM_ENV, APP_KEY_A: "ab".repeat(32) } as AppEnv;
+    const weakRing = { ...minimumEnv, APP_KEY_A: "ab".repeat(32) } as AppEnv;
 
     const response = await app.request("/api/health", {}, weakRing);
 
@@ -27,30 +27,30 @@ describe("GET /api/health", () => {
   });
 
   it("includes required security headers", async () => {
-    const response = await app.request("/api/health", {}, MINIMUM_ENV);
+    const response = await app.request("/api/health", {}, minimumEnv);
 
-    expect(normalizedCsp(response)).toBe(PRODUCTION_CSP);
+    expect(normalizedCsp(response)).toBe(productionCsp);
     expect(response.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
   });
 
   it("includes a fresh 128-bit nonce in the CSP header on each response", async () => {
-    const first = cspNonce(await app.request("/api/health", {}, MINIMUM_ENV));
-    const second = cspNonce(await app.request("/api/health", {}, MINIMUM_ENV));
+    const first = cspNonce(await app.request("/api/health", {}, minimumEnv));
+    const second = cspNonce(await app.request("/api/health", {}, minimumEnv));
 
     expect([first, second].map((nonce) => nonce?.replace(/^[A-Za-z0-9_-]{22}$/, "<nonce>"))).toEqual(["<nonce>", "<nonce>"]);
     expect(first === second).toBe(false);
   });
 
   it("admits no inline script by hash outside dev", async () => {
-    const response = await app.request("/api/health", {}, MINIMUM_ENV);
+    const response = await app.request("/api/health", {}, minimumEnv);
 
-    expect(normalizedCsp(response)).toBe(PRODUCTION_CSP);
+    expect(normalizedCsp(response)).toBe(productionCsp);
   });
 
   it("returns Cache-Control: no-store", async () => {
-    const response = await app.request("/api/health", {}, MINIMUM_ENV);
+    const response = await app.request("/api/health", {}, minimumEnv);
 
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
@@ -86,17 +86,17 @@ describe("GET /api/health/deep", () => {
 
 describe("GET /", () => {
   it("renders the home page", async () => {
-    const res = await app.request("/", {}, MINIMUM_ENV);
+    const res = await app.request("/", {}, minimumEnv);
     expect(res.status).toBe(200);
     expect(findElement(await res.text(), "title")).toBe("<title>Forge Studio</title>");
   });
 });
 
-const LOGS_ENV = { ...MINIMUM_ENV, LOGS_KV: createFakeKV() } as unknown as AppEnv;
+const logsEnv = { ...minimumEnv, LOGS_KV: createFakeKV() } as unknown as AppEnv;
 
 describe("GET /logs — the production entry", () => {
   it("serves no log viewer outside a forge cf dev build, answering the app's not-found page", async () => {
-    const res = await app.request("/logs", {}, LOGS_ENV);
+    const res = await app.request("/logs", {}, logsEnv);
     const text = await res.text();
     expect(res.status).toBe(404);
     expect(findElement(text, "title")).toBe("<title>Page not found — Forge Studio</title>");
@@ -104,7 +104,7 @@ describe("GET /logs — the production entry", () => {
   });
 
   it("serves no HTMX partial either", async () => {
-    const res = await app.request("/logs", { headers: { "HX-Request": "true" } }, LOGS_ENV);
+    const res = await app.request("/logs", { headers: { "HX-Request": "true" } }, logsEnv);
     expect(res.status).toBe(404);
   });
 });

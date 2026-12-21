@@ -7,7 +7,7 @@ import { CONFIG_ENV } from "../../env";
 export const ISSUER = CONFIG_ENV.AUTH_ISSUER ?? "";
 
 /** The auth host's account page the kit links to, naming this client so the page offers the way back. */
-export const ACCOUNT_URL = `${ISSUER}/account?client=${CONFIG_ENV.AUTH_CLIENT_ID ?? ""}`;
+export const accountUrl = `${ISSUER}/account?client=${CONFIG_ENV.AUTH_CLIENT_ID ?? ""}`;
 
 /** Forge's fake back channel, admitting this app's fixture client credentials. */
 export function createAuthHost(options: Partial<FakeAuthBackChannelOptions> = {}): FakeAuthBackChannel {

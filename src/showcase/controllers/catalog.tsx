@@ -18,14 +18,14 @@ import type { ShowcasePage } from "../views/types";
 
 const showcaseFlash = createFlash<AppEnv>({ ring: resolveCsrfRing, name: "show-flash", path: SHOWCASE_PATHS.index });
 
-const PAGE_ACTIONS: Partial<Record<ShowcasePage, string>> = {
+const pageActions: Partial<Record<ShowcasePage, string>> = {
   htmx: showcaseRouteMap.api.flash.href(),
   turnstile: showcaseRouteMap.api.turnstileVerify.href(),
 };
 
 /** Creates the controller for one catalog page, rendered inside this app's shell with any flash the last redirect left and a token for its form. */
 export function createCatalogController(page: ShowcasePage) {
-  const action = PAGE_ACTIONS[page];
+  const action = pageActions[page];
   return definePage(showcaseRouteMap[page], {
     loader: async (c) => ({
       turnstile: loadTurnstileOptions(c.url.searchParams),

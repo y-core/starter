@@ -4,10 +4,10 @@ import type { AppEnv } from "../../src/app/types";
 import { app } from "./app";
 import { SITE_ORIGIN, createMinimumEnv } from "./bindings";
 
-const MINIMUM_ENV = createMinimumEnv();
+const minimumEnv = createMinimumEnv();
 
 function envWith(overrides: Record<string, string>): AppEnv {
-  return { ...MINIMUM_ENV, ...overrides } as unknown as AppEnv;
+  return { ...minimumEnv, ...overrides } as unknown as AppEnv;
 }
 
 const DISALLOW_ALL = "User-agent: *\nDisallow: /\n";
@@ -23,7 +23,7 @@ function urlset(...locs: string[]): string {
 
 describe("GET /robots.txt", () => {
   it("refuses every crawler by default, as plain text", async () => {
-    const res = await app.request("/robots.txt", {}, MINIMUM_ENV);
+    const res = await app.request("/robots.txt", {}, minimumEnv);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
     expect(await res.text()).toBe(DISALLOW_ALL);
@@ -56,14 +56,14 @@ describe("GET /robots.txt", () => {
   });
 
   it("carries the global chain's nosniff header", async () => {
-    const res = await app.request("/robots.txt", {}, MINIMUM_ENV);
+    const res = await app.request("/robots.txt", {}, minimumEnv);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
   });
 });
 
 describe("GET /sitemap.xml", () => {
   it("lists only the home page, leaving out the API, the offline page and both site files, as XML", async () => {
-    const res = await app.request("/sitemap.xml", {}, MINIMUM_ENV);
+    const res = await app.request("/sitemap.xml", {}, minimumEnv);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/xml; charset=utf-8");
     expect(await res.text()).toBe(urlset("https://example.com/"));

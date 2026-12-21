@@ -9,7 +9,7 @@ import { loadReportArtwork } from "../../../src/showcase/services/report-artwork
 
 const MARK = { width: 40, height: 40, paths: [{ commands: [{ op: "rect", x: 0, y: 0, width: 40, height: 40 }], fill: [0, 0, 0] }] };
 
-const CHART = new Uint8Array(readFileSync("src/showcase/assets/report-chart.png"));
+const chartPng = new Uint8Array(readFileSync("src/showcase/assets/report-chart.png"));
 
 const MARK_PATH = "/assets/marks/report-mark.json";
 const CHART_PATH = "/assets/img/report-chart.png";
@@ -22,7 +22,7 @@ function contextServing(files: BuiltFiles) {
   });
 }
 
-const BUILT: BuiltFiles = { [MARK_PATH]: JSON.stringify(MARK), [CHART_PATH]: CHART };
+const builtFiles: BuiltFiles = { [MARK_PATH]: JSON.stringify(MARK), [CHART_PATH]: chartPng };
 
 const messageOf = async (files: BuiltFiles) => {
   const loaded = await loadReportArtwork(contextServing(files));
@@ -31,28 +31,28 @@ const messageOf = async (files: BuiltFiles) => {
 
 describe("loadReportArtwork", () => {
   it("answers the checked mark and the decoded chart the asset build wrote", async () => {
-    const chart = await createPdfImage(CHART);
+    const chart = await createPdfImage(chartPng);
     if (!chart.ok) throw new Error(chart.error.message);
-    expect(await loadReportArtwork(contextServing(BUILT))).toEqual({ ok: true, data: { mark: MARK, chart: chart.data } });
+    expect(await loadReportArtwork(contextServing(builtFiles))).toEqual({ ok: true, data: { mark: MARK, chart: chart.data } });
   });
 
   it("fails naming the asset the build did not serve", async () => {
-    expect(await messageOf({ [CHART_PATH]: CHART })).toBe("the report cannot load marks/report-mark.json: 404");
+    expect(await messageOf({ [CHART_PATH]: chartPng })).toBe("the report cannot load marks/report-mark.json: 404");
   });
 
   it("fails with a SyntaxError on a mark that is not JSON", async () => {
-    const loaded = await loadReportArtwork(contextServing({ ...BUILT, [MARK_PATH]: "not json" }));
+    const loaded = await loadReportArtwork(contextServing({ ...builtFiles, [MARK_PATH]: "not json" }));
     expect(loaded.ok ? null : loaded.error.name).toBe("SyntaxError");
   });
 
   it("fails on a mark whose JSON is not artwork", async () => {
-    expect(await messageOf({ ...BUILT, [MARK_PATH]: JSON.stringify({ width: 40 }) })).toBe(
+    expect(await messageOf({ ...builtFiles, [MARK_PATH]: JSON.stringify({ width: 40 }) })).toBe(
       "the report mark cannot be drawn: the artwork is malformed at height",
     );
   });
 
   it("fails on a chart that is neither a PNG nor a JPEG", async () => {
-    expect(await messageOf({ ...BUILT, [CHART_PATH]: "GIF89a" })).toBe(
+    expect(await messageOf({ ...builtFiles, [CHART_PATH]: "GIF89a" })).toBe(
       "the report chart cannot embed: the bytes begin with neither a PNG nor a JPEG signature; those are the two this engine embeds",
     );
   });

@@ -33,7 +33,7 @@ export function lazyRetryAttempt(attempt: number): string {
 }
 
 /** The line the retry anchor shows once an attempt finally resolves. @internal */
-export const LAZY_RETRY_LOADED = `Loaded on attempt ${LAZY_RETRY_FAILURES + 1}, after ${LAZY_RETRY_FAILURES} rejections.`;
+export const lazyRetryLoaded = `Loaded on attempt ${LAZY_RETRY_FAILURES + 1}, after ${LAZY_RETRY_FAILURES} rejections.`;
 
 /** The rows the deferred module builds — the payload that is absent until it arrives. @internal */
 export const LAZY_PANEL_ROWS: readonly { readonly name: string; readonly cost: string }[] = [

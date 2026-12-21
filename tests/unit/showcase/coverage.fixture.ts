@@ -4,22 +4,19 @@ const SECTION_TAG = /<section(?: id="([^"]+)")?[^>]*>|<\/section>/g;
 const SLOT_ATTR = /data-slot="([^"]*)"/g;
 const CLASS_ATTR = /class="([^"]*)"/g;
 
-/** How a demo's presence is detected inside a section body. @internal */
-export type CoverageMarker =
+type CoverageMarker =
   | { kind: "attr"; name: string; value: string }
   | { kind: "slot"; token: string }
   | { kind: "class"; token: string }
   | { kind: "pattern"; source: string };
 
-/** One axis of a component the catalog is expected to demonstrate. @internal */
-export interface CoverageAxis {
+interface CoverageAxis {
   axis: string;
   value: string;
   marker: CoverageMarker;
 }
 
-/** One component the catalog is expected to demonstrate, and the axes it must show. @internal */
-export interface CoverageDemo {
+interface CoverageDemo {
   name: string;
   barrel: CoverageBarrel | "extra";
   /** The catalog section that demonstrates it, or `PAGE_WIDE` for a component the shell or the app layout mounts. */
@@ -41,16 +38,14 @@ export interface CoverageGap {
   owner: string;
 }
 
-/** What {@link coverageReport} reads the catalog from. @internal */
-export interface CoverageReportOptions {
+interface CoverageReportOptions {
   /** One rendered page per entry; every section id renders on exactly one of them. */
   html: readonly string[];
   sectionIds: readonly string[];
   demos: readonly CoverageDemo[];
 }
 
-/** A demo whose component the page shell or the app layout mounts, so it sits outside every catalog section. @internal */
-export const PAGE_WIDE = "*";
+const PAGE_WIDE = "*";
 
 const MISSING_FILE = "tests/unit/showcase/coverage-missing.fixture.ts";
 const COMPONENTS_FILE = "src/showcase/views/components.tsx";
@@ -141,7 +136,7 @@ function markerPhrase(marker: CoverageMarker): string {
 export function explainGap(key: string, demos: readonly CoverageDemo[]): string {
   const [head, tail] = key.split("#");
   const demo = demos.find((candidate) => demoKey(candidate) === head);
-  if (!demo) return `${key} is not a key DEMO_COVERAGE can produce.`;
+  if (!demo) return `${key} is not a key demoCoverage can produce.`;
 
   const removal = `delete "${key}" from COVERAGE_MISSING in ${MISSING_FILE}.`;
   if (tail === undefined) {
@@ -149,7 +144,7 @@ export function explainGap(key: string, demos: readonly CoverageDemo[]): string 
   }
 
   const axis = demo.axes.find((candidate) => axisKey(demo, candidate) === key);
-  if (!axis) return `${key} is not a key DEMO_COVERAGE can produce.`;
+  if (!axis) return `${key} is not a key demoCoverage can produce.`;
   const site = demo.section === PAGE_WIDE ? demo.where : `${demo.where} in ${COMPONENTS_FILE}`;
   return `${key} — ${site} renders no element with ${markerPhrase(axis.marker)}. Add one, then ${removal}`;
 }
@@ -188,7 +183,7 @@ function asChildLink(slot: string): CoverageAxis {
 }
 
 /** Every component the showcase owes a demo, and every axis that demo owes. @internal */
-export const DEMO_COVERAGE: readonly CoverageDemo[] = [
+export const demoCoverage: readonly CoverageDemo[] = [
   {
     name: "Accordion",
     barrel: "core",

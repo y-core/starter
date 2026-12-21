@@ -40,7 +40,7 @@ const textOn = (nodes: readonly PdfLayoutNode[], text: string): PdfLayoutText =>
   return found;
 };
 
-const SCHEDULE_TEXT = [
+const scheduleText = [
   "SCHEDULE A — SIGNATURES",
   ...SHOWCASE_AGREEMENT.schedule.paragraphs.map((paragraph) => paragraph.split(" ")[0] ?? ""),
   "For the provider",
@@ -75,7 +75,7 @@ describe("agreementPdf", () => {
     expect(textsOf(second)[0]?.text).toBe("SCHEDULE A — SIGNATURES");
     expect(
       textsOf(first)
-        .filter((node) => SCHEDULE_TEXT.some((text) => node.text.startsWith(text)))
+        .filter((node) => scheduleText.some((text) => node.text.startsWith(text)))
         .map((node) => node.text),
     ).toEqual([]);
   });
@@ -93,7 +93,7 @@ describe("agreementPdf", () => {
         }),
       );
     const holding = (pages: PdfLayoutNode[][]) =>
-      new Set(SCHEDULE_TEXT.slice(1).map((text) => pages.findIndex((page) => textsOf(page).some((node) => node.text.startsWith(text)))));
+      new Set(scheduleText.slice(1).map((text) => pages.findIndex((page) => textsOf(page).some((node) => node.text.startsWith(text)))));
     expect(holding(pagesOf(straddling(true)))).toEqual(new Set([0, 1]));
     expect(holding(pagesOf(straddling(false)))).toEqual(new Set([1]));
   });

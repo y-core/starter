@@ -10,9 +10,9 @@ import { deriveTotpCodes } from "@y-core/forge/testing/totp";
 import { serveTurnstileStandIn, TURNSTILE_STAND_IN_RENDERED } from "@y-core/forge/testing/turnstile";
 import { COPY_BUTTON_ATTRS, TURNSTILE } from "@y-core/forge/ui/contracts";
 
-import { ABSENT_REASON, AUTH_FORGE_DIR, AUTH_FORGE_PRESENT } from "../../../config/auth-forge";
-import { AUTH_ORIGIN, SPENT_STEPS } from "./hosts";
-import { SEEDED_TOTP_URI, SEEDED_USERS } from "./seeded";
+import { absentReason, authForgeDir, authForgePresent } from "../../../config/auth-forge";
+import { authOrigin, spentSteps } from "./hosts";
+import { seededTotpUri, SEEDED_USERS } from "./seeded";
 import type { SeededUser } from "./seeded";
 
 const STEP_MS = 30_000;
@@ -21,7 +21,7 @@ const STEP_MS = 30_000;
 export const test = base.extend<{ standIn: undefined }>({
   standIn: [
     async ({ context }, use) => {
-      if (!AUTH_FORGE_PRESENT) throw new Error(ABSENT_REASON);
+      if (!authForgePresent) throw new Error(absentReason);
       await serveTurnstileStandIn(context);
       await use(undefined);
     },
@@ -46,13 +46,13 @@ let mailboxToken: Promise<string> | undefined;
 
 async function readMailboxToken(): Promise<string> {
   // auth-forge's committed fixture, read from its checkout so the two never disagree.
-  const module = (await import(join(AUTH_FORGE_DIR, "src", "app", "secrets.fixtures.ts"))) as { fixtures: { DEV_MAILBOX_TOKEN: string } };
+  const module = (await import(join(authForgeDir, "src", "app", "secrets.fixtures.ts"))) as { fixtures: { DEV_MAILBOX_TOKEN: string } };
   return module.fixtures.DEV_MAILBOX_TOKEN;
 }
 
 async function readMail(page: Page, email: string): Promise<readonly DevMailboxMessage[]> {
   mailboxToken ??= readMailboxToken();
-  const res = await page.request.get(`${AUTH_ORIGIN}/__dev/mail`, {
+  const res = await page.request.get(`${authOrigin}/__dev/mail`, {
     params: { to: email },
     headers: { authorization: `Bearer ${await mailboxToken}` },
   });
@@ -98,7 +98,7 @@ export async function confirmMailedCode(page: Page, email: string, button: strin
 
 function readSpentSteps(): Record<string, number> {
   try {
-    return JSON.parse(readFileSync(SPENT_STEPS, "utf8")) as Record<string, number>;
+    return JSON.parse(readFileSync(spentSteps, "utf8")) as Record<string, number>;
   } catch {
     return {};
   }
@@ -111,22 +111,22 @@ export async function nextTotpCode(uri: string, email: string): Promise<string> 
   const early = (step - 1) * STEP_MS - Date.now();
   if (early > 0) await new Promise((settle) => setTimeout(settle, early + 50));
   // On disk, not in memory: Playwright replaces the worker after a failure, and a code is refused as a replay within its step.
-  writeFileSync(SPENT_STEPS, JSON.stringify({ ...spent, [email]: step }));
+  writeFileSync(spentSteps, JSON.stringify({ ...spent, [email]: step }));
   return (await deriveTotpCodes(uri, step * STEP_MS)).current;
 }
 
 /** Enrolls the account just verified: the authenticator app it must hold, then a recovery-code set marked saved, short of its Continue. */
 export async function enrollNewAccount(page: Page): Promise<void> {
-  await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/enroll/totp`));
+  await expect(page).toHaveURL(startsWith(`${authOrigin}/auth/enroll/totp`));
   await page.getByRole("button", { name: "Set up authenticator app" }).click();
   const secret = (await page.getByRole("button", { name: "Copy key" }).getAttribute(COPY_BUTTON_ATTRS.value)) ?? "";
   // Read a step ahead: enrollment takes this step and verification the next, each within one step of the clock when submitted.
   const codes = await deriveTotpCodes(`otpauth://totp/app?secret=${secret}`, Date.now() + STEP_MS);
   await page.getByLabel("Enter the 6-digit code from the app").fill(codes.previous);
   await submitOnceArmed(page, "Confirm the code");
-  await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/verify`));
+  await expect(page).toHaveURL(startsWith(`${authOrigin}/auth/verify`));
   await confirmCode(page, "Authenticator app code", codes.current);
-  await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/account/recovery-codes`));
+  await expect(page).toHaveURL(startsWith(`${authOrigin}/account/recovery-codes`));
   await page.getByRole("button", { name: "Generate recovery codes" }).click();
   await page.getByLabel("I have saved my recovery codes").check();
 }
@@ -134,11 +134,11 @@ export async function enrollNewAccount(page: Page): Promise<void> {
 /** Submits `user`'s sign-in on the auth-forge sign-in form `page` shows: the mailed code, then the seeded authenticator app's. */
 export async function submitSignIn(page: Page, user: SeededUser): Promise<void> {
   const { email } = SEEDED_USERS[user];
-  await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/signin`));
+  await expect(page).toHaveURL(startsWith(`${authOrigin}/auth/signin`));
   await confirmMailedCode(page, email, "Send a code");
   // The second factor replaces the form in place on the same URL, so this waits for its prompt before filling the field.
   await expect(page.getByText("Open your authenticator app and enter the code it shows")).toBeVisible();
-  await confirmCode(page, "Authenticator app code", await nextTotpCode(SEEDED_TOTP_URI, email));
+  await confirmCode(page, "Authenticator app code", await nextTotpCode(seededTotpUri, email));
 }
 
 /** Signs `user` in as `submitSignIn` does, waiting until the page has left the verify step. */
@@ -154,12 +154,12 @@ export function stopAuthForge(): void {
     .filter((entry) => /^\d+$/.test(entry))
     .find((pid) => {
       try {
-        return readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll("\0", " ").includes(`--origin ${AUTH_ORIGIN}`);
+        return readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll("\0", " ").includes(`--origin ${authOrigin}`);
       } catch {
         return false;
       }
     });
-  if (served === undefined) throw new Error(`stopAuthForge: no process serves ${AUTH_ORIGIN}`);
+  if (served === undefined) throw new Error(`stopAuthForge: no process serves ${authOrigin}`);
   // `stat`'s fifth field, counted after the parenthesised command name, which may itself hold spaces.
   const group = Number(readFileSync(`/proc/${served}/stat`, "utf8").split(") ")[1]?.split(" ")[2]);
   if (!Number.isInteger(group) || group <= 0) throw new Error(`stopAuthForge: no process group for pid ${served}`);

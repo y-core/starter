@@ -5,6 +5,7 @@ import {
   createCrossEngineProjects,
   readPlaywrightServers,
   readTestServer,
+  isPlaywrightProbe,
   isProjectOnlyRun,
   isWorkerdOnlyRun,
   createWorkerdProject,
@@ -12,8 +13,8 @@ import {
 } from "@y-core/forge/tooling/playwright";
 // feature:auth:begin
 
-import { AUTH_FORGE_DIR, AUTH_FORGE_PRESENT } from "./config/auth-forge";
-import { AUTH_ORIGIN, STARTER_ORIGIN } from "./tests/integration/auth/hosts";
+import { authForgeDir, authForgePresent } from "./config/auth-forge";
+import { authOrigin, STARTER_ORIGIN } from "./tests/integration/auth/hosts";
 // feature:auth:end
 
 const { maxClients, compat } = readPlaywrightServers(process.env);
@@ -31,7 +32,9 @@ const TEST_SERVER = {
 };
 
 const INTEGRATION = "integration";
-const INTEGRATION_ONLY = isProjectOnlyRun(process.argv, INTEGRATION);
+const integrationOnly = isProjectOnlyRun(process.argv, INTEGRATION);
+// The gate's reachability probe takes the integration run too, since only it declares that run's setup and teardown.
+const integrationRun = integrationOnly || isPlaywrightProbe(process.env);
 
 /** The integration projects the slices add, and the servers and setup a run of that project alone starts. */
 const integration: { projects: Project[]; run: Pick<PlaywrightTestConfig, "globalSetup" | "globalTeardown" | "webServer"> } = {
@@ -48,9 +51,9 @@ function serveOn(origin: string, root?: string): string {
 // auth-forge first: starter's `AUTH` binding finds it over wrangler's dev registry, and two wranglers booting at once collide.
 const local = enableLocalOrigins(
   process.env,
-  INTEGRATION_ONLY && AUTH_FORGE_PRESENT
+  integrationOnly && authForgePresent
     ? [
-        { origin: AUTH_ORIGIN, command: serveOn(AUTH_ORIGIN, AUTH_FORGE_DIR), cwd: AUTH_FORGE_DIR },
+        { origin: authOrigin, command: serveOn(authOrigin, authForgeDir), cwd: authForgeDir },
         { origin: STARTER_ORIGIN, command: serveOn(STARTER_ORIGIN) },
       ]
     : [],
@@ -75,7 +78,7 @@ integration.run = {
   webServer: local.webServer.map((server) => ({
     ...server,
     ...TEST_SERVER,
-    name: server.port === Number(new URL(AUTH_ORIGIN).port) ? "auth-forge" : "starter",
+    name: server.port === Number(new URL(authOrigin).port) ? "auth-forge" : "starter",
   })),
 };
 // feature:auth:end
@@ -100,7 +103,7 @@ export default defineConfig({
   // integration run starts what its slices name instead.
   ...(isWorkerdOnlyRun(process.argv)
     ? {}
-    : INTEGRATION_ONLY
+    : integrationRun
       ? integration.run
       : {
           webServer: {

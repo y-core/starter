@@ -15,11 +15,11 @@ import { reportPdf } from "../../../src/showcase/views/report-pdf";
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = createMinimumEnv();
+const minimumEnv = createMinimumEnv();
 
 const PDF_URL = "https://example.com/showcase/pdf";
 
-const fetchPdf = () => app.request(PDF_URL, {}, MINIMUM_ENV);
+const fetchPdf = () => app.request(PDF_URL, {}, minimumEnv);
 
 const bytesOf = async (res: Response) => new Uint8Array(await res.arrayBuffer());
 
@@ -129,9 +129,9 @@ const chartBytes = new Uint8Array(readFileSync("src/showcase/assets/report-chart
 
 const BUILT_ASSETS = { "/assets/marks/report-mark.json": markJson, "/assets/img/report-chart.png": chartBytes };
 
-const REPORT_ENV = { ...MINIMUM_ENV, ASSETS: createFakeAssetsFetcher(BUILT_ASSETS) } as unknown as AppEnv;
+const reportEnv = { ...minimumEnv, ASSETS: createFakeAssetsFetcher(BUILT_ASSETS) } as unknown as AppEnv;
 
-const fetchReport = (env: AppEnv = REPORT_ENV) => app.request(REPORT_URL, {}, env);
+const fetchReport = (env: AppEnv = reportEnv) => app.request(REPORT_URL, {}, env);
 
 const servedReport = async () => {
   const chart = await createPdfImage(chartBytes);
@@ -168,14 +168,14 @@ describe("GET /showcase/pdf/report", () => {
   });
 
   it("answers the HTML error page rather than a PDF when the asset build's mark is missing", async () => {
-    const res = await fetchReport(MINIMUM_ENV);
+    const res = await fetchReport(minimumEnv);
     expect(res.status).toBe(500);
     expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
   });
 
   it("answers the HTML error page rather than a PDF when the asset build's mark is not artwork", async () => {
     const notArtwork = { ...BUILT_ASSETS, "/assets/marks/report-mark.json": JSON.stringify({ width: 40 }) };
-    const env = { ...MINIMUM_ENV, ASSETS: createFakeAssetsFetcher(notArtwork) };
+    const env = { ...minimumEnv, ASSETS: createFakeAssetsFetcher(notArtwork) };
     const res = await fetchReport(env as unknown as AppEnv);
     expect([res.status, res.headers.get("content-type")]).toEqual([500, "text/html; charset=utf-8"]);
   });
@@ -243,7 +243,7 @@ describe("the served report document", () => {
   });
 });
 
-const fetchAgreement = () => app.request("https://example.com/showcase/pdf/agreement", {}, MINIMUM_ENV);
+const fetchAgreement = () => app.request("https://example.com/showcase/pdf/agreement", {}, minimumEnv);
 
 describe("GET /showcase/pdf/agreement", () => {
   it("serves the agreement inline as application/pdf under its referenced filename", async () => {

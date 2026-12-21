@@ -1,8 +1,7 @@
 import { createAutosave } from "@y-core/forge/render/markdown/editor/client";
 import type { Autosave, AutosaveTimers } from "@y-core/forge/render/markdown/editor/client";
 
-/** What the draft autosave reads the draft from, writes each save to, and runs its timers on. @internal */
-export interface DraftAutosaveOptions {
+interface DraftAutosaveOptions {
   read: () => string;
   status: { textContent: string | null };
   timers: AutosaveTimers;

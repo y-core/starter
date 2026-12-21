@@ -14,8 +14,7 @@ import { authRelyingRouteMap } from "../routes";
 
 // A sign-in or a step-up spends a call going out and another at the callback, after the auth host has
 // already issued a code, so these navigations draw on `AUTH_RATE_LIMITER`, never on `RATE_LIMITER`'s strict one.
-/** The relying routes' budget — sign-ins, callback, step-up and sign-out — keyed by caller alone. */
-export const relyingLimitPolicy = { binding: "AUTH_RATE_LIMITER" } satisfies RateLimitOptions<AppEnv>;
+const relyingLimitPolicy = { binding: "AUTH_RATE_LIMITER" } satisfies RateLimitOptions<AppEnv>;
 
 const resolveSessionRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(configStore.get(env).security.appKey);
 

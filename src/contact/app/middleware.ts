@@ -8,7 +8,7 @@ import { isSafeMethod, requireFormContentType } from "@y-core/forge/security";
 
 import { originPolicy } from "../../app/config";
 import type { AppCsrfScope, AppEnv } from "../../app/types";
-import { rateLimitPolicy } from "../../rate-limit/mod";
+import { rateLimitPolicy } from "../../rate-limit/app/middleware";
 import { contactRouteMap } from "../routes";
 
 const REFUSAL_MESSAGES = {
@@ -17,8 +17,7 @@ const REFUSAL_MESSAGES = {
   refused: "We could not accept this message. Please reload the page and try again.",
 } as const;
 
-/** Refuses a mutation that did not come from htmx, whose fragment responses are unusable to any other client. */
-export const htmxOnlyGuard: Middleware = (context, next) => {
+const htmxOnlyGuard: Middleware = (context, next) => {
   const c = getAppContext<AppEnv>(context);
   return isSafeMethod(c.method) || isHxRequest(c) ? next() : new Response("Forbidden", { status: 403 });
 };

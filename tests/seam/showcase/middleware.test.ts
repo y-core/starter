@@ -11,7 +11,7 @@ import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
 import { createShowcaseEnv } from "./env";
 
-const ENV = createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() });
+const showcaseEnv = createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() });
 
 const POSTS = {
   flash: SHOWCASE_PATHS.api.flash,
@@ -35,7 +35,7 @@ const answerOf = async (path: string, headers: Record<string, string>) => {
         ...headers,
       },
     },
-    ENV,
+    showcaseEnv,
   );
   return { status: res.status, body: await res.text() };
 };
@@ -172,7 +172,7 @@ describe("a wrong method on the showcase POSTs", () => {
               "X-CSRF-Token": await issueTestCsrfToken(APP_KEY, path),
             },
           },
-          ENV,
+          showcaseEnv,
         );
         return [name, res.status];
       }),

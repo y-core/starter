@@ -12,7 +12,7 @@ export function cspNonce(res: Response): string | null {
 }
 
 /** The production policy every response carries, nonce normalized: forge's defaults, with script, connect and frame sources widened to the kept widgets and form actions to the kept form targets. */
-export const PRODUCTION_CSP = [
+export const productionCsp = [
   "default-src 'self'",
   ["script-src 'self' 'nonce-N'", ...WIDGET_ORIGINS].join(" "),
   "style-src 'self'",

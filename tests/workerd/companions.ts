@@ -1,7 +1,6 @@
 import type { ServeWorkerOptions } from "@y-core/forge/testing/harness";
 
-/** The workers every spec serves beside the app, one per service binding `wrangler.jsonc` declares. */
-export const COMPANIONS: { config: string }[] = [];
+const COMPANIONS: { config: string }[] = [];
 COMPANIONS.push({ config: "tests/workerd/auth/issuer/wrangler.jsonc" }); // feature:auth
 
 /** What every spec serves the app with: its companions, over https. */

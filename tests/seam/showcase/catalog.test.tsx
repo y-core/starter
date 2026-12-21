@@ -7,7 +7,7 @@ import { APP_KEY } from "../../env";
 import { app } from "../app";
 import { createShowcaseEnv } from "./env";
 
-const MINIMUM_ENV = createShowcaseEnv();
+const minimumEnv = createShowcaseEnv();
 
 const NOINDEX = '<meta name="robots" content="noindex">';
 // `aria-live="off"` is the one value that declares no live region, so it is not a marker.
@@ -58,7 +58,7 @@ describe("catalog pages", () => {
   for (const { path, label, needs } of CATALOG_PAGES) {
     describe(path, () => {
       it("answers 200 inside this app's shell, titled after the page and kept out of the index", async () => {
-        const res = await app.request(path, {}, MINIMUM_ENV);
+        const res = await app.request(path, {}, minimumEnv);
         const text = await res.text();
 
         expect(res.status).toBe(200);
@@ -67,7 +67,7 @@ describe("catalog pages", () => {
       });
 
       it("heads the page with its label and states what it needs beneath", async () => {
-        const text = await (await app.request(path, {}, MINIMUM_ENV)).text();
+        const text = await (await app.request(path, {}, minimumEnv)).text();
         const heading = findElement(text, "h1");
 
         expect(readInnerMarkup(heading)).toBe(`UI Component Showcase — ${label}`);
@@ -75,7 +75,7 @@ describe("catalog pages", () => {
       });
 
       it("speaks only through the layout's Announcer, one polite region and one assertive", async () => {
-        const text = await (await app.request(path, {}, MINIMUM_ENV)).text();
+        const text = await (await app.request(path, {}, minimumEnv)).text();
         const pair = ['aria-live="polite"', 'aria-live="assertive"'];
 
         expect(liveMarkers(text)).toEqual(pair);
@@ -83,7 +83,7 @@ describe("catalog pages", () => {
       });
 
       it("leaves the flash container visual, never a live region of its own", async () => {
-        const text = await (await app.request(path, {}, MINIMUM_ENV)).text();
+        const text = await (await app.request(path, {}, minimumEnv)).text();
         const container = findTag(text, 'id="flash-container"');
 
         expect(readAttribute(container, "data-slot")).toBe("toast-container");
@@ -102,7 +102,7 @@ describe("the Flash band's createFlash action", () => {
     app.request(
       FLASH_URL,
       { method: "POST", body: "", headers: { ...FORM_POST, ...CALLER, "X-CSRF-Token": await flashToken(), ...headers } },
-      MINIMUM_ENV,
+      minimumEnv,
     );
   const flashCookies = (res: Response) => res.headers.getSetCookie().filter((header) => header.startsWith("show-flash="));
 
@@ -115,7 +115,7 @@ describe("the Flash band's createFlash action", () => {
 
   it("hands the message to the next page's FlashContainer once, and clears the cookie as it reads", async () => {
     const pair = ((await post()).headers.getSetCookie().find((header) => header.startsWith("show-flash=")) ?? "").split(";")[0] ?? "";
-    const res = await app.request("https://example.com/showcase/ui/htmx", { headers: { cookie: pair } }, MINIMUM_ENV);
+    const res = await app.request("https://example.com/showcase/ui/htmx", { headers: { cookie: pair } }, minimumEnv);
     const container = findElement(await res.text(), "section", 'id="flash-container"');
 
     expect(readInnerMarkup(findElement(container, "div", 'data-slot="toast-description"'))).toBe(
@@ -140,7 +140,7 @@ describe("the Flash band's createFlash action", () => {
     const res = await app.request(
       FLASH_URL,
       { method: "POST", body: "{}", headers: { ...FORM_POST, ...CALLER, "Content-Type": "application/json" } },
-      MINIMUM_ENV,
+      minimumEnv,
     );
     expect([res.status, await res.text(), flashCookies(res)]).toEqual([415, "Unsupported Media Type", []]);
   });
@@ -149,7 +149,7 @@ describe("the Flash band's createFlash action", () => {
     const res = await app.request(
       FLASH_URL,
       { method: "POST", body: "{}", headers: { ...FORM_POST, ...CALLER, "X-CSRF-Token": await flashToken(), "Content-Type": "application/json" } },
-      MINIMUM_ENV,
+      minimumEnv,
     );
     expect([res.status, await res.text(), flashCookies(res)]).toEqual([415, "Unsupported Media Type", []]);
   });
@@ -158,24 +158,24 @@ describe("the Flash band's createFlash action", () => {
     const res = await app.request(
       FLASH_URL,
       { method: "POST", body: "", headers: { ...FORM_POST, "X-CSRF-Token": await flashToken() } },
-      MINIMUM_ENV,
+      minimumEnv,
     );
     expect([res.status, await res.text(), flashCookies(res)]).toEqual([503, "Service Unavailable", []]);
   });
 
   it("refuses a post carrying no CSRF token with 403, writing no flash", async () => {
-    const res = await app.request(FLASH_URL, { method: "POST", body: "", headers: { ...FORM_POST, ...CALLER } }, MINIMUM_ENV);
+    const res = await app.request(FLASH_URL, { method: "POST", body: "", headers: { ...FORM_POST, ...CALLER } }, minimumEnv);
     expect([res.status, flashCookies(res)]).toEqual([403, []]);
   });
 
   it("accepts the token the HTMX page's flash form carries, sent as the form field", async () => {
-    const page = await (await app.request("https://example.com/showcase/ui/htmx", {}, MINIMUM_ENV)).text();
+    const page = await (await app.request("https://example.com/showcase/ui/htmx", {}, minimumEnv)).text();
     const token = readAttribute(findElement(page, "form", 'action="/showcase/ui/api/flash"'), "value", `name="${CSRF_FIELD_DEFAULT}"`);
 
     const res = await app.request(
       FLASH_URL,
       { method: "POST", body: new URLSearchParams({ [CSRF_FIELD_DEFAULT]: token }).toString(), headers: { ...FORM_POST, ...CALLER } },
-      MINIMUM_ENV,
+      minimumEnv,
     );
 
     expect([res.status, flashCookies(res).length]).toEqual([303, 1]);

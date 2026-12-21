@@ -42,8 +42,7 @@ export async function resolveShowcaseWebhooks(c: AppContext<AppEnv>): Promise<Sh
 
 // The live preview posts on every pause in typing, so its budget is its own binding's looser window
 // rather than the strict `RATE_LIMITER`.
-/** The showcase POSTs' budget on `SHOWCASE_RATE_LIMITER`, keyed `<ip>:<route pattern>`. */
-export const showcaseLimitPolicy = {
+const showcaseLimitPolicy = {
   binding: "SHOWCASE_RATE_LIMITER",
   keySuffix: deriveRouteKeySuffix,
   methods: ["POST"],

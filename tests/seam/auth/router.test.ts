@@ -22,7 +22,7 @@ import { CONFIG_ENV } from "../../env";
 import { createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
-import { ACCOUNT_URL, ISSUER, createAuthHost } from "./host";
+import { accountUrl, ISSUER, createAuthHost } from "./host";
 import { VISITOR_IP, createAuthEnv, createVisitor } from "./visitor";
 
 const CLIENT = { clientId: CONFIG_ENV.AUTH_CLIENT_ID, clientSecret: CONFIG_ENV.AUTH_CLIENT_SECRET };
@@ -468,7 +468,7 @@ describe("the Account menu an identity decides", () => {
     expect([findTag(html, 'data-ref="auth-signin"'), findTag(html, 'data-ref="auth-signup"')]).toEqual(["", ""]);
     expect(itemHidden(html, "/admin/backups")).toBe(true);
     expect([readAttribute(account, "href"), readAttribute(account, "target"), readAttribute(account, "rel")]).toEqual([
-      ACCOUNT_URL,
+      accountUrl,
       "_blank",
       "noopener",
     ]);
@@ -480,6 +480,6 @@ describe("the Account menu an identity decides", () => {
     const html = await pageAs("admin");
 
     expect(itemHidden(html, "/admin/backups")).toBe(false);
-    expect(readAttribute(findTag(html, 'data-ref="account"'), "href")).toBe(ACCOUNT_URL);
+    expect(readAttribute(findTag(html, 'data-ref="account"'), "href")).toBe(accountUrl);
   });
 });

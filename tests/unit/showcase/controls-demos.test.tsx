@@ -9,7 +9,7 @@ import { deriveFieldId } from "@y-core/forge/ui/core";
 import type { ControlsDemoState } from "../../../src/showcase/model/types";
 import { SECTIONS } from "../../../src/showcase/views/catalog";
 import { ControlsDemos } from "../../../src/showcase/views/controls-demos";
-import { DEMO_COVERAGE, sectionBodies } from "./coverage.fixture";
+import { demoCoverage, sectionBodies } from "./coverage.fixture";
 
 const html = await render(<ControlsDemos />);
 const bodies = sectionBodies(html);
@@ -90,14 +90,16 @@ describe("ControlsDemos", () => {
   });
 
   it("binds each controls variant's slotted control to its field", () => {
-    const unbound = DEMO_COVERAGE.filter((demo) => demo.barrel === "controls").flatMap((demo) =>
-      demo.axes.flatMap(({ marker }) => {
-        if (marker.kind !== "pattern") return [];
-        const slot = marker.source.split('"')[1] ?? "";
-        const fields = readAttributeValues(body(demo.section), "data-field", `data-slot="${slot}"`);
-        return fields.includes(BOUND_FIELD[demo.section] ?? "") ? [] : [`${demo.section}: ${slot}`];
-      }),
-    );
+    const unbound = demoCoverage
+      .filter((demo) => demo.barrel === "controls")
+      .flatMap((demo) =>
+        demo.axes.flatMap(({ marker }) => {
+          if (marker.kind !== "pattern") return [];
+          const slot = marker.source.split('"')[1] ?? "";
+          const fields = readAttributeValues(body(demo.section), "data-field", `data-slot="${slot}"`);
+          return fields.includes(BOUND_FIELD[demo.section] ?? "") ? [] : [`${demo.section}: ${slot}`];
+        }),
+      );
 
     expect(unbound).toEqual([]);
     expect(Object.keys(BOUND_FIELD)).toHaveLength(12);

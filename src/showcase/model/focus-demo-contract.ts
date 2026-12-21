@@ -8,7 +8,7 @@ export const ROVING_GROUP_LABEL = "Mail folders";
 export const ROVING_ITEM_ATTR = "data-roving-item";
 
 /** The selector the roving-focus controller lists its items by. @internal */
-export const ROVING_ITEM_SELECTOR = `[${ROVING_ITEM_ATTR}]`;
+export const rovingItemSelector = `[${ROVING_ITEM_ATTR}]`;
 
 /** One item of the roving-focus demo, and which ring state it demonstrates. @internal */
 export interface RovingItem {

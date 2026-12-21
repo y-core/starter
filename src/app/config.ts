@@ -48,10 +48,7 @@ export const AppConfigSchema = v.object({
   ...ShowcaseConfigEntries, // feature:showcase
 });
 
-export const appConfig = {
-  site: { url: createEnvRef("SITE_ORIGIN"), indexable: createEnvRef("SITE_INDEXABLE") },
-  security: { appKey, healthSecret },
-};
+const appConfig = { site: { url: createEnvRef("SITE_ORIGIN"), indexable: createEnvRef("SITE_INDEXABLE") }, security: { appKey, healthSecret } };
 Object.assign(appConfig, authConfig); /* feature:auth */
 Object.assign(appConfig, databaseConfig); /* feature:db */
 Object.assign(appConfig, emailConfig); /* feature:email */

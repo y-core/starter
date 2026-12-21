@@ -7,7 +7,7 @@ import { createDraftAutosave } from "../../../src/showcase/client/markdown-autos
 
 const INITIAL = "Autosave starts when the editor loads.";
 
-function fakeTimers(): AutosaveTimers & { advance(ms: number): void } {
+function createFakeTimers(): AutosaveTimers & { advance(ms: number): void } {
   let clock = 0;
   let nextId = 1;
   const pending = new Map<number, { at: number; fn: () => void }>();
@@ -34,7 +34,7 @@ function fakeTimers(): AutosaveTimers & { advance(ms: number): void } {
 }
 
 function setup(draft = "# Draft") {
-  const timers = fakeTimers();
+  const timers = createFakeTimers();
   const status = { textContent: INITIAL as string | null };
   const saves: string[] = [];
   const autosave = createDraftAutosave({

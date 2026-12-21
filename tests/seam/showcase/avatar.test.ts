@@ -5,11 +5,11 @@ import { readAttribute } from "@y-core/forge/testing";
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = createMinimumEnv();
+const minimumEnv = createMinimumEnv();
 
 describe("avatar endpoint", () => {
   it("serves the portrait as SVG from this app, so the catalog never fetches a remote image", async () => {
-    const res = await app.request("/showcase/ui/api/avatar", {}, MINIMUM_ENV);
+    const res = await app.request("/showcase/ui/api/avatar", {}, minimumEnv);
     const body = await res.text();
 
     expect(res.status).toBe(200);
@@ -19,7 +19,7 @@ describe("avatar endpoint", () => {
   });
 
   it("sets no cache header, neither from the controller nor from this app's middleware", async () => {
-    const res = await app.request("/showcase/ui/api/avatar", {}, MINIMUM_ENV);
+    const res = await app.request("/showcase/ui/api/avatar", {}, minimumEnv);
 
     expect(res.headers.get("cache-control")).toBe(null);
   });

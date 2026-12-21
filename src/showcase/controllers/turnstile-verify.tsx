@@ -16,7 +16,7 @@ import { TurnstileVerdictFragment } from "../views/turnstile-demo";
 
 // The token is declared as well as dropped: a configured pipeline strips it before validation, and
 // an unconfigured one hands it to this schema, where a strict object would refuse the whole post.
-const TURNSTILE_VERIFY_SCHEMA = v.strictObject({ email: v.optional(v.string()), [TURNSTILE_FIELD_DEFAULT]: v.optional(v.string()) });
+const turnstileVerifySchema = v.strictObject({ email: v.optional(v.string()), [TURNSTILE_FIELD_DEFAULT]: v.optional(v.string()) });
 
 async function renderTurnstileVerdict(verdict: TurnstileVerdict): Promise<Response> {
   const body = await renderToString(<TurnstileVerdictFragment verdict={verdict} />);
@@ -28,7 +28,7 @@ export function createTurnstileVerifyController(
   secretKey?: ActionTurnstileOptions<AppEnv, RouteParams<typeof showcaseRouteMap.api.turnstileVerify>, AppConfig>["secretKey"],
 ) {
   return defineAction(showcaseRouteMap.api.turnstileVerify, {
-    schema: TURNSTILE_VERIFY_SCHEMA,
+    schema: turnstileVerifySchema,
     ...(secretKey === undefined ? {} : { turnstile: { action: TURNSTILE_VERIFY_ACTION, secretKey } }),
     // The one place a showcase departs from a real route: an app answers every guard the same way,
     // so a bot cannot read off which one spoke. Naming it is the whole point of this page.

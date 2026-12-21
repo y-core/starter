@@ -33,9 +33,9 @@ const pageOf = (id: string): ShowcasePage => SECTIONS.find((section) => section.
 const bodyOf = async (id: string) => sectionBodies(await page(pageOf(id))).get(id) ?? "";
 
 // Read off the manifest rather than spelled out, because the sprite path carries a content hash.
-const SPRITE = assets.path("svg/sprite.svg");
+const spritePath = assets.path("svg/sprite.svg");
 
-const RAIL_TOGGLE_REFS = [`${SPRITE}#icon-panel-open`, `${SPRITE}#icon-panel-close`];
+const railToggleRefs = [`${spritePath}#icon-panel-open`, `${spritePath}#icon-panel-close`];
 
 const badgeChips = (html: string) =>
   findElements(html, "span", 'data-slot="badge"').map((chip) => ({ tag: findTag(chip), label: readInnerMarkup(chip) }));
@@ -84,7 +84,7 @@ describe("ShowcaseContent", () => {
     const hrefs = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1] ?? "");
 
     expect(hrefs(pagesRail(out))).toEqual([
-      ...RAIL_TOGGLE_REFS,
+      ...railToggleRefs,
       "/showcase/ui",
       "/showcase/ui/interactive",
       "/showcase/ui/runtime",
@@ -95,7 +95,7 @@ describe("ShowcaseContent", () => {
 
     const anchors = hrefs(tocRail(out));
     expect(anchors.length).toBeGreaterThan(0);
-    expect(anchors.filter((href) => !href.startsWith("#"))).toEqual(RAIL_TOGGLE_REFS);
+    expect(anchors.filter((href) => !href.startsWith("#"))).toEqual(railToggleRefs);
   });
 
   it("links exactly the six showcase routes from the page rail, in page order, on every page", async () => {
@@ -104,7 +104,7 @@ describe("ShowcaseContent", () => {
       expect({ page: which, hrefs: hrefs(pagesRail(await page(which))) }).toEqual({
         page: which,
         hrefs: [
-          ...RAIL_TOGGLE_REFS,
+          ...railToggleRefs,
           "/showcase/ui",
           "/showcase/ui/interactive",
           "/showcase/ui/runtime",

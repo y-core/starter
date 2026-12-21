@@ -7,7 +7,7 @@ import { CSRF_FIELD_DEFAULT, issueTestCsrfToken, readCsrfSubject } from "@y-core
 import { deriveRecoveryCodes } from "@y-core/forge/testing/totp";
 import { serveTurnstileStandIn } from "@y-core/forge/testing/turnstile";
 
-import { AUTH_FORGE_DIR } from "../../../config/auth-forge";
+import { authForgeDir } from "../../../config/auth-forge";
 import { fixtures } from "../../../src/app/secrets.fixtures";
 import {
   confirmCode,
@@ -22,22 +22,22 @@ import {
   submitSignIn,
   test,
 } from "./helpers";
-import { AUTH_ORIGIN, CLIENT_NAME, CLIENT_SLUG, STARTER_ORIGIN } from "./hosts";
-import { SEEDED_TOTP_URI, SEEDED_USERS } from "./seeded";
+import { authOrigin, CLIENT_NAME, CLIENT_SLUG, STARTER_ORIGIN } from "./hosts";
+import { seededTotpUri, SEEDED_USERS } from "./seeded";
 
-const STARTER_DIR = fileURLToPath(new URL("../../../", import.meta.url));
-const BACKUPS = `${STARTER_ORIGIN}/admin/backups`;
-const SIGNIN = `${AUTH_ORIGIN}/auth/signin`;
-const HOME = `${STARTER_ORIGIN}/`;
+const starterDir = fileURLToPath(new URL("../../../", import.meta.url));
+const backupsUrl = `${STARTER_ORIGIN}/admin/backups`;
+const signinUrl = `${authOrigin}/auth/signin`;
+const homeUrl = `${STARTER_ORIGIN}/`;
 
 // Each case reads state an earlier one left on auth-forge and starter, and the last stops auth-forge, so they run in order in one worker.
 test.describe.configure({ mode: "default" });
 
 async function signInAtBackups(page: Page, user: keyof typeof SEEDED_USERS): Promise<number> {
-  await page.goto(BACKUPS);
-  const landed = page.waitForResponse(BACKUPS);
+  await page.goto(backupsUrl);
+  const landed = page.waitForResponse(backupsUrl);
   await signIn(page, user);
-  await expect(page).toHaveURL(BACKUPS);
+  await expect(page).toHaveURL(backupsUrl);
   return (await landed).status();
 }
 
@@ -48,7 +48,7 @@ function readDeletionCursor(): number {
       ...["d1", "execute", "DB", "--local", "--env", "test", "--persist-to", ".wrangler/test-state", "--json"],
       ...["--command", "SELECT last_seq FROM auth_deletion_cursor WHERE id = 1"],
     ],
-    { cwd: STARTER_DIR, encoding: "utf8" },
+    { cwd: starterDir, encoding: "utf8" },
   );
   const [result] = JSON.parse(out) as { results: { last_seq: number }[] }[];
   return result?.results[0]?.last_seq ?? 0;
@@ -125,18 +125,18 @@ function runAuthForgeSql(sql: string): void {
   execFileSync(
     "node_modules/.bin/wrangler",
     ["d1", "execute", "DB", "--local", "--env", "test", "--persist-to", ".wrangler/test-state", "--command", sql],
-    { cwd: AUTH_FORGE_DIR, encoding: "utf8" },
+    { cwd: authForgeDir, encoding: "utf8" },
   );
 }
 
 test("1. a sign-up through auth-forge's UI, with no grant on starter, ends at auth-forge's 403 You do not have access", async ({ page }) => {
   const email = "newcomer@example.com";
-  await page.goto(BACKUPS);
-  await expect(page).toHaveURL(startsWith(SIGNIN));
+  await page.goto(backupsUrl);
+  await expect(page).toHaveURL(startsWith(signinUrl));
   await page.getByRole("link", { name: "Create an account" }).click();
   await confirmMailedCode(page, email, "Create account");
   await enrollNewAccount(page);
-  const refused = page.waitForResponse((res) => res.url().startsWith(`${AUTH_ORIGIN}/authorize?`));
+  const refused = page.waitForResponse((res) => res.url().startsWith(`${authOrigin}/authorize?`));
   await page.getByRole("button", { name: "Continue", exact: true }).click();
 
   expect((await refused).status()).toBe(403);
@@ -156,7 +156,7 @@ test("3. a member on /admin/backups is refused with 403 Administrators only", as
 
 test("4. withdrawing the admin role on auth-forge mid-session refuses the next request, with no callback between", async ({ page }) => {
   expect(await signInAtBackups(page, "admin")).toBe(200);
-  runForge(AUTH_FORGE_DIR, ["auth", "client", "grant", CLIENT_SLUG, SEEDED_USERS.admin.email, "--role", "member", "--tests"]);
+  runForge(authForgeDir, ["auth", "client", "grant", CLIENT_SLUG, SEEDED_USERS.admin.email, "--role", "member", "--tests"]);
   const callbacks: string[] = [];
   page.on("request", (request) => {
     if (request.url().startsWith(`${STARTER_ORIGIN}/auth/callback`)) callbacks.push(request.url());
@@ -184,16 +184,16 @@ test("6. the navbar's sign-out ends starter's and auth-forge's sessions in place
   page,
 }) => {
   await signInAtBackups(page, "member");
-  await page.goto(HOME);
+  await page.goto(homeUrl);
   const navigations = recordNavigations(page);
   const nav = await openAccountMenu(page);
   await nav.getByRole("menuitem", { name: "Sign out" }).click();
 
   await expect(navbar(page).getByRole("menuitem", { name: "Sign in", includeHidden: true })).toBeAttached();
-  await expect(page).toHaveURL(HOME);
-  expect(navigations.every((seen) => seen === HOME)).toBe(true);
+  await expect(page).toHaveURL(homeUrl);
+  expect(navigations.every((seen) => seen === homeUrl)).toBe(true);
   await followFromMenu(page, "Sign in");
-  await expect(page).toHaveURL(startsWith(SIGNIN));
+  await expect(page).toHaveURL(startsWith(signinUrl));
   await expect(page.getByLabel("Email address")).toBeVisible();
 });
 
@@ -206,11 +206,11 @@ test("7. an account deleted on auth-forge is pulled by the scheduled run, which 
   const adminContext = await browser.newContext();
   await serveTurnstileStandIn(adminContext);
   const admin = await adminContext.newPage();
-  await admin.goto(SIGNIN);
+  await admin.goto(signinUrl);
   await signIn(admin, "admin");
-  await admin.goto(`${AUTH_ORIGIN}/admin/users`);
+  await admin.goto(`${authOrigin}/admin/users`);
   await admin.getByRole("row").filter({ hasText: SEEDED_USERS.doomed.email }).locator("[data-ref='admin-user-manage']").click();
-  const removed = admin.waitForResponse((res) => res.request().method() === "POST" && res.url().startsWith(`${AUTH_ORIGIN}/admin/users/`));
+  const removed = admin.waitForResponse((res) => res.request().method() === "POST" && res.url().startsWith(`${authOrigin}/admin/users/`));
   await admin.getByRole("button", { name: "Delete this account" }).click();
   expect((await removed).status()).toBe(204);
   await adminContext.close();
@@ -220,35 +220,35 @@ test("7. an account deleted on auth-forge is pulled by the scheduled run, which 
 
   expect(await scheduled.text()).toBe("ok");
   expect(readDeletionCursor()).toBeGreaterThan(before);
-  await page.goto(BACKUPS);
-  await expect(page).toHaveURL(startsWith(SIGNIN));
+  await page.goto(backupsUrl);
+  await expect(page).toHaveURL(startsWith(signinUrl));
 });
 
 test("8. the navbar's Sign in leaves for auth-forge's sign-in and returns to the page it left, signed in", async ({ page }) => {
-  await page.goto(HOME);
+  await page.goto(homeUrl);
   await followFromMenu(page, "Sign in");
 
   await submitSignIn(page, "member");
 
-  await expectSignedInAt(page, HOME);
+  await expectSignedInAt(page, homeUrl);
 });
 
 test("9. the navbar's Sign up leaves for auth-forge's sign-up, and the new account returns signed in to the page it left", async ({ page }) => {
   const email = "redirect-newcomer@example.com";
   // An invite-only client sends a new account to the access-denied page, as case 1 shows; an open one grants it `member`.
-  runForge(AUTH_FORGE_DIR, ["auth", "client", "update", CLIENT_SLUG, "--tests", "--policy", "open", "--default-role", "member", "--yes"]);
+  runForge(authForgeDir, ["auth", "client", "update", CLIENT_SLUG, "--tests", "--policy", "open", "--default-role", "member", "--yes"]);
   try {
-    await page.goto(HOME);
+    await page.goto(homeUrl);
     await followFromMenu(page, "Sign up");
-    await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/signup`));
+    await expect(page).toHaveURL(startsWith(`${authOrigin}/auth/signup`));
 
     await confirmMailedCode(page, email, "Create account");
     await enrollNewAccount(page);
     await page.getByRole("button", { name: "Continue", exact: true }).click();
 
-    await expectSignedInAt(page, HOME);
+    await expectSignedInAt(page, homeUrl);
   } finally {
-    runForge(AUTH_FORGE_DIR, ["auth", "client", "update", CLIENT_SLUG, "--tests", "--policy", "invite", "--yes"]);
+    runForge(authForgeDir, ["auth", "client", "update", CLIENT_SLUG, "--tests", "--policy", "invite", "--yes"]);
   }
 });
 
@@ -256,7 +256,7 @@ test("10. a stale-stepped administrator's change to /admin/backups is answered w
   page,
 }) => {
   // Case 4 withdrew the role.
-  runForge(AUTH_FORGE_DIR, ["auth", "client", "grant", CLIENT_SLUG, SEEDED_USERS.admin.email, "--role", "admin", "--tests"]);
+  runForge(authForgeDir, ["auth", "client", "grant", CLIENT_SLUG, SEEDED_USERS.admin.email, "--role", "admin", "--tests"]);
   expect(await signInAtBackups(page, "admin")).toBe(200);
   // workerd's clock cannot be moved, so the parent session's step-up is backdated past starter's 15-minute window.
   runAuthForgeSql(
@@ -265,7 +265,7 @@ test("10. a stale-stepped administrator's change to /admin/backups is answered w
   // Reading the list is not the change, so the page still answers; only a state-changing request is held to the window.
   expect((await page.reload())?.status()).toBe(200);
 
-  const stale = page.waitForResponse((res) => res.request().method() === "POST" && res.url() === BACKUPS);
+  const stale = page.waitForResponse((res) => res.request().method() === "POST" && res.url() === backupsUrl);
   await page.evaluate(
     ({ action, field, token }) => {
       const form = Object.assign(document.createElement("form"), { method: "post", action });
@@ -273,18 +273,18 @@ test("10. a stale-stepped administrator's change to /admin/backups is answered w
       document.body.appendChild(form);
       form.submit();
     },
-    { action: BACKUPS, field: CSRF_FIELD_DEFAULT, token: await mintCsrf(page, "/admin/backups") },
+    { action: backupsUrl, field: CSRF_FIELD_DEFAULT, token: await mintCsrf(page, "/admin/backups") },
   );
   expect((await stale).status()).toBe(403);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Confirm it's you");
   await page.getByRole("main").getByRole("link", { name: "Confirm it's you" }).click();
 
-  await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/verify`));
-  const landed = page.waitForRequest((req) => req.url() === BACKUPS && req.isNavigationRequest());
-  await confirmCode(page, "Authenticator app code", await nextTotpCode(SEEDED_TOTP_URI, SEEDED_USERS.admin.email));
+  await expect(page).toHaveURL(startsWith(`${authOrigin}/auth/verify`));
+  const landed = page.waitForRequest((req) => req.url() === backupsUrl && req.isNavigationRequest());
+  await confirmCode(page, "Authenticator app code", await nextTotpCode(seededTotpUri, SEEDED_USERS.admin.email));
 
   expect((await landed).method()).toBe("GET");
-  await expect(page).toHaveURL(BACKUPS);
+  await expect(page).toHaveURL(backupsUrl);
   await expect(page).toHaveTitle("Backups — Forge Studio");
 });
 
@@ -292,14 +292,14 @@ test("11. a signed-in member's Account link opens auth-forge's account page in a
   context,
   page,
 }) => {
-  await page.goto(HOME);
+  await page.goto(homeUrl);
   await followFromMenu(page, "Sign in");
   await submitSignIn(page, "traveler");
-  await expectSignedInAt(page, HOME);
+  await expectSignedInAt(page, homeUrl);
   const opened = context.waitForEvent("page");
   const answered = context.waitForEvent("response", (res) => {
     const url = new URL(res.url());
-    return url.origin === AUTH_ORIGIN && url.pathname === "/account";
+    return url.origin === authOrigin && url.pathname === "/account";
   });
   await navbar(page).getByRole("menuitem", { name: "Account" }).click();
   const tab = await opened;
@@ -310,17 +310,17 @@ test("11. a signed-in member's Account link opens auth-forge's account page in a
   await expect(back).toHaveText(`‹ Back to ${CLIENT_NAME}`);
   await expect(back).toHaveAttribute("href", STARTER_ORIGIN);
   await back.click();
-  await expectSignedInAt(tab, HOME);
-  await expect(page).toHaveURL(HOME);
+  await expectSignedInAt(tab, homeUrl);
+  await expect(page).toHaveURL(homeUrl);
 });
 
 test("12. a callback that fails answers 400 Sign-in didn't finish, whose Sign in again link returns to the page the sign-in matched, else home", async ({
   context,
   page,
 }) => {
-  await page.goto(HOME);
+  await page.goto(homeUrl);
   await followFromMenu(page, "Sign in");
-  await expect(page).toHaveURL(startsWith(SIGNIN));
+  await expect(page).toHaveURL(startsWith(signinUrl));
   const started = (await context.cookies(STARTER_ORIGIN)).map((cookie) => cookie.name);
   expect(started).toContain(SIGNIN_COOKIE);
   await context.clearCookies({ name: SIGNIN_COOKIE });
@@ -336,7 +336,7 @@ test("12. a callback that fails answers 400 Sign-in didn't finish, whose Sign in
   const again = page.getByRole("link", { name: "Sign in again", exact: true });
   await expect(again).toHaveAttribute("href", "/auth/signin");
   await again.click();
-  await expectSignedInAt(page, HOME);
+  await expectSignedInAt(page, homeUrl);
 
   // A refused code fails a sign-in the callback did match, started from /admin/backups.
   const spent = await page.goto(await tamperedCallback(page, "code"));
@@ -344,32 +344,32 @@ test("12. a callback that fails answers 400 Sign-in didn't finish, whose Sign in
   expect(spent?.status()).toBe(400);
   await expect(again).toHaveAttribute("href", "/auth/signin?next=%2Fadmin%2Fbackups");
   await again.click();
-  await expectSignedInAt(page, BACKUPS);
+  await expectSignedInAt(page, backupsUrl);
   await expect(page).toHaveTitle("Backups — Forge Studio");
 });
 
 test("13. a sign-in with a recovery code lands on auth-forge's factors page, whose Continue button returns to starter signed in", async ({
   page,
 }) => {
-  const [code] = await deriveRecoveryCodes(SEEDED_TOTP_URI);
-  await page.goto(HOME);
+  const [code] = await deriveRecoveryCodes(seededTotpUri);
+  await page.goto(homeUrl);
   await followFromMenu(page, "Sign in");
-  await expect(page).toHaveURL(startsWith(SIGNIN));
+  await expect(page).toHaveURL(startsWith(signinUrl));
   await confirmMailedCode(page, SEEDED_USERS.traveler.email, "Send a code");
   await page.getByRole("link", { name: "Use a recovery code instead", exact: true }).click();
   await expect(page.getByText("Enter one of your recovery codes.")).toBeVisible();
   await confirmCode(page, "Recovery code", code ?? "");
 
-  await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/account/factors`));
+  await expect(page).toHaveURL(startsWith(`${authOrigin}/account/factors`));
   await expect(page.getByText("You signed in with a recovery code", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: `Continue to ${CLIENT_NAME}`, exact: true }).click();
-  await expectSignedInAt(page, HOME);
+  await expectSignedInAt(page, homeUrl);
 });
 
 test("14. starter in dark mode under a light OS opens auth-forge's sign-in dark from its first paint", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await page.addInitScript(recordFirstPaint, { origin: AUTH_ORIGIN, path: "/auth/signin", key: FIRST_PAINT_KEY });
-  await page.goto(HOME);
+  await page.addInitScript(recordFirstPaint, { origin: authOrigin, path: "/auth/signin", key: FIRST_PAINT_KEY });
+  await page.goto(homeUrl);
   const root = page.locator("html");
   await expect(async () => {
     await page.locator("[data-on-click='cycleTheme']").click();
@@ -378,7 +378,7 @@ test("14. starter in dark mode under a light OS opens auth-forge's sign-in dark 
 
   await followFromMenu(page, "Sign in");
 
-  await expect(page).toHaveURL(startsWith(SIGNIN));
+  await expect(page).toHaveURL(startsWith(signinUrl));
   await expect(page.getByLabel("Email address")).toBeVisible();
   expect(await page.evaluate((key) => Reflect.get(window, key) as unknown, FIRST_PAINT_KEY)).toEqual({
     colorScheme: "dark",
@@ -391,19 +391,19 @@ test("14. starter in dark mode under a light OS opens auth-forge's sign-in dark 
 
 test("15. two tabs that start a sign-in at once both finish it, each back at the page it left", async ({ context, page }) => {
   const other = await context.newPage();
-  await page.goto(HOME);
+  await page.goto(homeUrl);
   await followFromMenu(page, "Sign in");
-  await expect(page).toHaveURL(startsWith(SIGNIN));
-  await other.goto(BACKUPS);
-  await expect(other).toHaveURL(startsWith(SIGNIN));
+  await expect(page).toHaveURL(startsWith(signinUrl));
+  await other.goto(backupsUrl);
+  await expect(other).toHaveURL(startsWith(signinUrl));
 
   await submitSignIn(page, "admin");
-  await expectSignedInAt(page, HOME);
+  await expectSignedInAt(page, homeUrl);
   // auth-forge recovers the stale form and forwards the session to its next: tests/seam/auth.test.ts, "a sign-in or sign-up form left open in a second tab".
   await other.getByLabel("Email address").fill(SEEDED_USERS.admin.email);
   await submitOnceArmed(other, "Send a code");
 
-  await expectSignedInAt(other, BACKUPS);
+  await expectSignedInAt(other, backupsUrl);
   await expect(other).toHaveTitle("Backups — Forge Studio");
 });
 
@@ -411,25 +411,25 @@ test("16. from auth-forge's account home, a subpage's up link returns to it, and
   context,
   page,
 }) => {
-  await page.goto(HOME);
+  await page.goto(homeUrl);
   await followFromMenu(page, "Sign in");
   await submitSignIn(page, "traveler");
-  await expectSignedInAt(page, HOME);
+  await expectSignedInAt(page, homeUrl);
   const opened = context.waitForEvent("page");
   await navbar(page).getByRole("menuitem", { name: "Account" }).click();
   const tab = await opened;
   await expect(tab.getByRole("heading", { level: 1 })).toHaveText("Your account");
 
   await tab.getByRole("link", { name: "Sessions", exact: true }).click();
-  await expect(tab).toHaveURL(startsWith(`${AUTH_ORIGIN}/account/sessions`));
+  await expect(tab).toHaveURL(startsWith(`${authOrigin}/account/sessions`));
   await expect(topLink(tab, "app")).toHaveCount(0);
   await topLink(tab, "up").click();
   // The up link names no client: the account home remembers the app from the visit that did.
-  await expect(tab).toHaveURL(`${AUTH_ORIGIN}/account`);
+  await expect(tab).toHaveURL(`${authOrigin}/account`);
   await expect(topLink(tab, "app")).toHaveText(`‹ Back to ${CLIENT_NAME}`);
   await topLink(tab, "app").click();
 
-  await expectSignedInAt(tab, HOME);
+  await expectSignedInAt(tab, homeUrl);
 });
 
 test("17. with auth-forge stopped, a signed-in visitor's guarded page answers 503 Sign-in is unavailable", async ({ page }) => {

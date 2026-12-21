@@ -7,29 +7,29 @@ import { showcaseRouteMap } from "../../../src/showcase/routes";
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = createMinimumEnv();
+const minimumEnv = createMinimumEnv();
 
 describe("the showcase mount", () => {
   it("routes every GET path the slice declares, so one declared and never mounted fails here", async () => {
     for (const path of listRoutePaths(showcaseRouteMap, { method: "GET" }).map((pattern) => createHref(pattern))) {
-      const { status } = await app.request(path, {}, MINIMUM_ENV);
+      const { status } = await app.request(path, {}, minimumEnv);
       expect([path, status === 404]).toEqual([path, false]);
     }
   });
 
   it("routes every POST path the slice declares", async () => {
     for (const path of listRoutePaths(showcaseRouteMap, { method: "POST" }).map((pattern) => createHref(pattern))) {
-      const { status } = await app.request(path, { method: "POST" }, MINIMUM_ENV);
+      const { status } = await app.request(path, { method: "POST" }, minimumEnv);
       expect([path, status === 404]).toEqual([path, false]);
     }
   });
 
   it("answers the catalog page itself, so the sweeps above are not passing on refusals alone", async () => {
-    expect((await app.request("/showcase/ui", {}, MINIMUM_ENV)).status).toBe(200);
+    expect((await app.request("/showcase/ui", {}, minimumEnv)).status).toBe(200);
   });
 
   it("carries this app's security headers onto a mounted page, which the slice inherits and does not set", async () => {
-    const res = await app.request("/showcase/ui", {}, MINIMUM_ENV);
+    const res = await app.request("/showcase/ui", {}, minimumEnv);
 
     expect(res.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
@@ -40,7 +40,7 @@ describe("the showcase mount", () => {
     const res = await app.request(
       "https://example.com/showcase/ui/api/turnstile-verify",
       { method: "POST", body: "email=ada@example.com", headers: { "Content-Type": "text/plain", "Sec-Fetch-Site": "same-origin" } },
-      MINIMUM_ENV,
+      minimumEnv,
     );
 
     expect(res.status).toBe(415);
@@ -100,14 +100,14 @@ function menuTree(html: string, id: string): MenuEntry[] {
 
 describe("the showcase nav entry", () => {
   it("leads the bar with the Forge Showcase menu, and the production bar carries no Logs or Uploads entry", async () => {
-    const labels = barLabels(await (await app.request("/", {}, MINIMUM_ENV)).text());
+    const labels = barLabels(await (await app.request("/", {}, minimumEnv)).text());
 
     expect(labels[0]).toBe("Forge Showcase");
     expect(labels.filter((label) => label === "Logs" || label === "Uploads")).toEqual([]);
   });
 
   it("nests UI, then Render with its PDF submenu, then Platform, inside the Forge Showcase menu, each entry resolving to its page", async () => {
-    const text = await (await app.request("/", {}, MINIMUM_ENV)).text();
+    const text = await (await app.request("/", {}, minimumEnv)).text();
 
     expect(menuTree(text, readAttribute(text, "commandfor", 'data-slot="menu-trigger"'))).toEqual([
       {
@@ -151,7 +151,7 @@ describe("the showcase nav entry", () => {
   });
 
   it("repeats every showcase link once in the collapsed disclosure twin", async () => {
-    const text = await (await app.request("/", {}, MINIMUM_ENV)).text();
+    const text = await (await app.request("/", {}, minimumEnv)).text();
 
     for (const href of ["/showcase/ui", "/showcase/ui/interactive", "/showcase/ui/theme", "/showcase/markdown", "/showcase/pdf"]) {
       expect([href, text.split(`href="${href}"`).length]).toEqual([href, 3]);

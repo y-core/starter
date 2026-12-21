@@ -3,10 +3,10 @@ import { fileURLToPath } from "node:url";
 
 import { experimental_readRawConfig } from "wrangler";
 
-const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 // Not forge's `parseWranglerConfig`: a `tooling` subpath is build-time only, refused under `tests/` (`forge-tooling-subpath-build-time-only`).
-const { rawConfig } = experimental_readRawConfig({ config: join(ROOT, "wrangler.jsonc") });
+const { rawConfig } = experimental_readRawConfig({ config: join(root, "wrangler.jsonc") });
 
 function testVar(name: string): string {
   const value: unknown = rawConfig.env?.["test"]?.vars?.[name];
@@ -15,10 +15,10 @@ function testVar(name: string): string {
 }
 
 /** auth-forge's origin: the issuer starter's `env.test` names. */
-export const AUTH_ORIGIN = testVar("AUTH_ISSUER");
+export const authOrigin = testVar("AUTH_ISSUER");
 
 /** starter's client id on auth-forge, as `env.test` presents it and the global setup registers it. */
-export const CLIENT_ID = testVar("AUTH_CLIENT_ID");
+export const clientId = testVar("AUTH_CLIENT_ID");
 
 /** starter's origin, on a host of its own. */
 export const STARTER_ORIGIN = "https://starter.localhost:8791";
@@ -30,4 +30,4 @@ export const CLIENT_SLUG = "starter";
 export const CLIENT_NAME = "Starter";
 
 /** The file recording the last TOTP step each account spent this run; reset per run. */
-export const SPENT_STEPS = join(ROOT, ".wrangler", "integration-totp.json");
+export const spentSteps = join(root, ".wrangler", "integration-totp.json");

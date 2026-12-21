@@ -7,7 +7,7 @@ import { RATELIMITS } from "../../../src/app/env.schema";
 import { APP_KEY } from "../../env";
 import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { SITE_ORIGIN } from "../bindings";
-import { ACCOUNT_URL } from "./host";
+import { accountUrl } from "./host";
 import { VISITOR_IP, createAuthEnv, createVisitor } from "./visitor";
 
 const BACKUPS_PATH = "/admin/backups";
@@ -49,7 +49,7 @@ describe("GET /admin/backups — who is admitted", () => {
     expect(res.status).toBe(403);
     expect(findElement(html, "title")).toBe("<title>Administrators only — Forge Studio</title>");
     expect(readInnerMarkup(findElement(html, "h1"))).toBe("Administrators only");
-    expect([readAttribute(link, "href"), readInnerMarkup(link)]).toEqual([ACCOUNT_URL, "Go to your account"]);
+    expect([readAttribute(link, "href"), readInnerMarkup(link)]).toEqual([accountUrl, "Go to your account"]);
     expect(findElement(html, "tr", 'data-ref="backup-row"')).toBe("");
   });
 

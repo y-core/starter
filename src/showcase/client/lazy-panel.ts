@@ -3,7 +3,7 @@ import {
   LAZY_DEMO_STATUS_REF,
   LAZY_PANEL_ROWS,
   LAZY_PANEL_TITLE,
-  LAZY_RETRY_LOADED,
+  lazyRetryLoaded,
   LAZY_RETRY_STATUS_REF,
 } from "../model/lazy-contract";
 
@@ -49,5 +49,5 @@ export function mountLazyPanel(el: Element): void {
 
 /** The same payload, for the anchor whose earlier attempts rejected. @internal */
 export function mountRetryPanel(el: Element): void {
-  mount(el, LAZY_RETRY_STATUS_REF, LAZY_RETRY_LOADED);
+  mount(el, LAZY_RETRY_STATUS_REF, lazyRetryLoaded);
 }

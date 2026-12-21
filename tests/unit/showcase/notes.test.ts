@@ -8,7 +8,7 @@ import { NOTES_KEPT, NOTES_SHOWN, NoteFormSchema, NotesQuerySchema } from "../..
 import { addNote, listNotes, noteIdsByTopic, notesByIds } from "../../../src/showcase/services/notes";
 
 const GUARD = "SELECT CASE WHEN changes() = 0 THEN abs(-9223372036854775808) END";
-const ROW = (id: string, body: string) => ({ id, topic: "idea", body, created_at: 1_795_348_800_000 });
+const createNoteRow = (id: string, body: string) => ({ id, topic: "idea", body, created_at: 1_795_348_800_000 });
 
 describe("noteIdsByTopic and notesByIds", () => {
   it("bind the topic and limit, and the key array, as parameters", () => {
@@ -27,7 +27,7 @@ describe("listNotes", () => {
   it("reads the ids, then every row in one statement, keeping the ids' order and skipping a row that is gone", async () => {
     const db = createFakeD1((sql) => {
       if (sql.startsWith("SELECT id FROM")) return [{ id: "c" }, { id: "b" }, { id: "a" }];
-      return [ROW("a", "First"), ROW("c", "Third")];
+      return [createNoteRow("a", "First"), createNoteRow("c", "Third")];
     });
 
     const listed = await listNotes(createD1Client(db), "idea");

@@ -7,14 +7,14 @@ import { createMinimumEnv } from "../bindings";
 
 const PAGE_URL = "https://example.com/showcase/platform/context";
 
-const MINIMUM_ENV = createMinimumEnv();
+const minimumEnv = createMinimumEnv();
 
 const factOf = (main: string, label: string) => new RegExp(`<dt[^>]*>${label}</dt>\\s*<dd[^>]*>([^<]*)</dd>`).exec(main)?.[1];
 
 const recordsOf = (main: string) => findElements(main, "li", "data-log-record");
 
 async function mainOf(url: string): Promise<string> {
-  const res = await app.request(url, {}, MINIMUM_ENV);
+  const res = await app.request(url, {}, minimumEnv);
   expect(res.status).toBe(200);
   return findElement(await res.text(), "main");
 }
@@ -36,7 +36,7 @@ describe("GET /showcase/platform/context", () => {
   });
 
   it("shows the handler's one record with its email masked and the demo address nowhere on the page", async () => {
-    const res = await app.request(PAGE_URL, {}, MINIMUM_ENV);
+    const res = await app.request(PAGE_URL, {}, minimumEnv);
     const html = await res.text();
     const records = recordsOf(findElement(html, "main"));
 

@@ -5,7 +5,7 @@ import type { ExtendableEventLike, ServiceWorkerScope } from "@y-core/forge/asse
 import { createFakeCacheStorage } from "@y-core/forge/testing";
 
 const ORIGIN = "https://app.example.com";
-const BUILT_WORKER = new URL("../../public/sw.js", import.meta.url).href;
+const builtWorkerUrl = new URL("../../public/sw.js", import.meta.url).href;
 
 const NativeSelf = globalThis.self;
 
@@ -32,7 +32,7 @@ async function installBuiltWorker(): Promise<void> {
     },
   };
   Object.assign(globalThis, { self: scope });
-  await import(BUILT_WORKER);
+  await import(builtWorkerUrl);
   await dispatchLifecycle("install");
 }
 

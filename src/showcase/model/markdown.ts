@@ -17,12 +17,12 @@ import type { ElementRule, HtmlSchema, MarkdownNodeHandlers } from "@y-core/forg
 import type { Result } from "@y-core/forge/result";
 import { createFormMultilineText, v } from "@y-core/forge/validation";
 
-import { resolveWikiPage, SHOWCASE_SYNTAX } from "./markdown-syntax";
+import { resolveWikiPage, showcaseSyntax } from "./markdown-syntax";
 import type { ShowcaseTaskList, WikiPages } from "./types";
 
 const SVG_URL_TAGS = new Set(["use", "pattern"]);
 
-const SVG_ELEMENTS: Readonly<Record<string, ElementRule>> = Object.fromEntries(
+const svgElements: Readonly<Record<string, ElementRule>> = Object.fromEntries(
   SVG_TAGS.filter((tag) => tag !== "a").map((tag): [string, ElementRule] => [
     tag,
     { attributes: ["id", ...(SVG_ATTRIBUTES[tag] ?? [])], ...(SVG_URL_TAGS.has(tag) ? { urls: ["href", "xlink:href"] } : {}) },
@@ -40,7 +40,7 @@ const SCHEMA: HtmlSchema = {
     a: { ...MARKDOWN_ELEMENTS.a, patterns: { class: /^(wiki-link|data-footnote-backref)$/ } },
     img: { ...MARKDOWN_ELEMENTS.img, requires: ["src"] },
     aside: { attributes: ["class"], patterns: { class: /^callout callout-(note|tip|warning)$/ } },
-    ...SVG_ELEMENTS,
+    ...svgElements,
     svgA: { tag: "a", attributes: ["id", ...(SVG_ATTRIBUTES.a ?? [])], urls: ["href", "xlink:href"] },
   },
 };
@@ -102,17 +102,17 @@ const RENDER_OPTIONS = { schema: SCHEMA, links: { rel: "nofollow noopener" }, he
 
 /** Renders a showcase markdown source through the page's allowlist, resolving wiki links against `pages`. @public */
 export function renderShowcaseMarkdown(source: string, pages: WikiPages): SafeHtml {
-  return markSafeHtml(renderMarkdownHtml(parseMarkdown(source, SHOWCASE_SYNTAX), { ...RENDER_OPTIONS, handlers: createHandlers(pages) }));
+  return markSafeHtml(renderMarkdownHtml(parseMarkdown(source, showcaseSyntax), { ...RENDER_OPTIONS, handlers: createHandlers(pages) }));
 }
 
 /** Renders a showcase markdown source as the CodeMirror viewport's `html` rendering, each top-level block anchored to its source line. @public */
 export function renderShowcaseViewportHtml(source: string, pages: WikiPages): string {
-  return renderMarkdownHtml(parseMarkdown(source, SHOWCASE_SYNTAX), { ...RENDER_OPTIONS, handlers: createHandlers(pages), lineAnchors: true });
+  return renderMarkdownHtml(parseMarkdown(source, showcaseSyntax), { ...RENDER_OPTIONS, handlers: createHandlers(pages), lineAnchors: true });
 }
 
 /** Renders a showcase markdown source with each task box a `task` field, counting the boxes and the ticked ones. @public */
 export function renderShowcaseTasks(source: string, pages: WikiPages): ShowcaseTaskList {
-  const document = parseMarkdown(source, SHOWCASE_SYNTAX);
+  const document = parseMarkdown(source, showcaseSyntax);
   const tasks = listTasks(document);
   return {
     source,
@@ -124,7 +124,7 @@ export function renderShowcaseTasks(source: string, pages: WikiPages): ShowcaseT
 
 /** Ticks the task boxes on `ticked` lines and unticks every other, or fails with the lines that hold no box. @public */
 export function tickShowcaseTasks(source: string, ticked: readonly number[]): Result<string, readonly number[]> {
-  return setTasks(source, parseMarkdown(source, SHOWCASE_SYNTAX), new Set(ticked));
+  return setTasks(source, parseMarkdown(source, showcaseSyntax), new Set(ticked));
 }
 
 /** The longest source the preview action accepts. @public */

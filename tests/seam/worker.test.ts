@@ -20,9 +20,9 @@ import { routes } from "../../src/routes";
 import { createWorker, createWorkerModule } from "../../src/worker";
 import { app, worker } from "./app";
 import { SITE_ORIGIN, createMinimumEnv } from "./bindings";
-import { PRODUCTION_CSP, normalizedCsp } from "./headers";
+import { productionCsp, normalizedCsp } from "./headers";
 
-const MINIMUM_ENV = createMinimumEnv();
+const minimumEnv = createMinimumEnv();
 
 const NOT_FOUND_HEADING =
   '<h1 data-slot="empty-state-title" class="font-semibold font-serif text-4xl text-balance text-foreground">Page not found</h1>';
@@ -33,7 +33,7 @@ describe("the worker module", () => {
   });
 
   it("serves a request through the named app", async () => {
-    const res = await worker.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), MINIMUM_ENV, createFakeExecutionContext());
+    const res = await worker.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), minimumEnv, createFakeExecutionContext());
     expect(res.status).toBe(200);
   });
 
@@ -50,23 +50,23 @@ describe("the worker module", () => {
 
 describe("GET /", () => {
   it("returns 200 status", async () => {
-    const res = await app.request("/", {}, MINIMUM_ENV);
+    const res = await app.request("/", {}, minimumEnv);
     expect(res.status).toBe(200);
   });
 
   it("returns text/html content-type", async () => {
-    const res = await app.request("/", {}, MINIMUM_ENV);
+    const res = await app.request("/", {}, minimumEnv);
     expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
   });
 
   it("includes the page title", async () => {
-    const res = await app.request("/", {}, MINIMUM_ENV);
+    const res = await app.request("/", {}, minimumEnv);
     const text = await res.text();
     expect(findElement(text, "title")).toBe("<title>Forge Studio</title>");
   });
 
   it("includes a JSON-LD script tag", async () => {
-    const res = await app.request("/", {}, MINIMUM_ENV);
+    const res = await app.request("/", {}, minimumEnv);
     const text = await res.text();
     const script = findTag(text, 'type="application/ld+json"');
     expect(readAttribute(script, "nonce")).toMatch(/^[A-Za-z0-9_-]{22}$/);
@@ -74,15 +74,15 @@ describe("GET /", () => {
   });
 
   it("includes required security headers", async () => {
-    const res = await app.request("/", {}, MINIMUM_ENV);
-    expect(normalizedCsp(res)).toBe(PRODUCTION_CSP);
+    const res = await app.request("/", {}, minimumEnv);
+    expect(normalizedCsp(res)).toBe(productionCsp);
     expect(res.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
   });
 
   it("includes the hero section", async () => {
-    const res = await app.request("/", {}, MINIMUM_ENV);
+    const res = await app.request("/", {}, minimumEnv);
     const hero = findElement(await res.text(), "section", 'id="home"');
     expect(findTag(hero)).toBe(
       '<section id="home" class="mx-auto grid max-w-7xl items-center gap-12 px-6 py-16 lg:grid-cols-2 lg:px-10 lg:py-24">',
@@ -93,47 +93,47 @@ describe("GET /", () => {
 
 describe("GET /* (404 catch-all)", () => {
   it("returns 404 status when ASSETS returns 404", async () => {
-    const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
+    const res = await app.request("/unknown-page", {}, minimumEnv);
     expect(res.status).toBe(404);
   });
 
   it("renders the 'Page not found' heading", async () => {
-    const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
+    const res = await app.request("/unknown-page", {}, minimumEnv);
     const text = await res.text();
     expect(findElement(text, "h1")).toBe(NOT_FOUND_HEADING);
   });
 
   it("includes a 'Return home' link pointing to /", async () => {
-    const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
+    const res = await app.request("/unknown-page", {}, minimumEnv);
     const link = findElements(await res.text(), "a", 'data-slot="button"').find((a) => readInnerMarkup(a) === "Return home") ?? "";
     expect(readAttribute(link, "href")).toBe("/");
   });
 
   it("includes required security headers on the 404 response", async () => {
-    const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
-    expect(normalizedCsp(res)).toBe(PRODUCTION_CSP);
+    const res = await app.request("/unknown-page", {}, minimumEnv);
+    expect(normalizedCsp(res)).toBe(productionCsp);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
   it("renders the same page when the ASSETS binding is absent", async () => {
-    const res = await app.request("/unknown-page", {}, { ...MINIMUM_ENV, ASSETS: undefined } as unknown as AppEnv);
+    const res = await app.request("/unknown-page", {}, { ...minimumEnv, ASSETS: undefined } as unknown as AppEnv);
     expect(res.status).toBe(404);
     expect(findElement(await res.text(), "h1")).toBe(NOT_FOUND_HEADING);
   });
 
   it("refuses a token-less non-GET to an unmatched URL with 403, since the app's CSRF policy covers every path", async () => {
-    const res = await app.request("/unknown-page", { method: "PUT" }, MINIMUM_ENV);
+    const res = await app.request("/unknown-page", { method: "PUT" }, minimumEnv);
     expect(res.status).toBe(403);
   });
 
   it("never echoes the request path", async () => {
-    const res = await app.request("/unknown-page-echo-probe", {}, MINIMUM_ENV);
+    const res = await app.request("/unknown-page-echo-probe", {}, minimumEnv);
     expect(await res.text()).not.toContain("unknown-page-echo-probe");
   });
 
   it("answers a wrong method on a registered URL exactly as it answers an unregistered URL, so a prober learns no URL", async () => {
-    const mismatch = await app.request(routes.health.href(), { method: "DELETE" }, MINIMUM_ENV);
-    const unregistered = await app.request("/no-such-url", { method: "DELETE" }, MINIMUM_ENV);
+    const mismatch = await app.request(routes.health.href(), { method: "DELETE" }, minimumEnv);
+    const unregistered = await app.request("/no-such-url", { method: "DELETE" }, minimumEnv);
 
     // The per-request CSP nonce is the one byte-level difference a prober can already see on any
     // two responses, so it is normalized out rather than weakening the comparison to a substring.
@@ -162,7 +162,7 @@ describe("an unhandled error", () => {
   );
 
   it("renders forge's error page with the app stylesheet and the request id to quote", async () => {
-    const res = await throwingApp.request(throwingRouteMap.boom.href(), {}, MINIMUM_ENV);
+    const res = await throwingApp.request(throwingRouteMap.boom.href(), {}, minimumEnv);
     const body = await res.text();
 
     expect(res.status).toBe(500);
@@ -174,7 +174,7 @@ describe("an unhandled error", () => {
 
   it("logs one Unhandled error, carrying the request id, through the app's channels", async () => {
     const mark = capture.records.length;
-    const res = await throwingApp.request(throwingRouteMap.boom.href(), {}, MINIMUM_ENV);
+    const res = await throwingApp.request(throwingRouteMap.boom.href(), {}, minimumEnv);
     const requestId = res.headers.get("x-request-id");
     const errors = capture.records.slice(mark).filter((record) => record.level === "error");
 
@@ -191,7 +191,7 @@ describe("an unhandled error", () => {
 // After the chain rather than in a group (`UPGRADING.md` §6a), so this is the one spec that sees it.
 describe("CORS on /api/*", () => {
   const preflight = (origin: string) =>
-    app.request("/api/contact", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST" } }, MINIMUM_ENV);
+    app.request("/api/contact", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST" } }, minimumEnv);
 
   it("answers a preflight from the site's origin with 204, allowing that origin", async () => {
     const res = await preflight(SITE_ORIGIN);

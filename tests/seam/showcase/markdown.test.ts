@@ -8,7 +8,7 @@ import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { createShowcaseEnv } from "./env";
 
-const MINIMUM_ENV = createShowcaseEnv();
+const minimumEnv = createShowcaseEnv();
 
 const CALLER = { "CF-Connecting-IP": "203.0.113.1" };
 
@@ -21,7 +21,7 @@ const NOINDEX = '<meta name="robots" content="noindex">';
 const URLENCODED = { "Content-Type": "application/x-www-form-urlencoded" };
 
 const postTo = (url: string, body: BodyInit, headers: Record<string, string> = {}) =>
-  app.request(url, { method: "POST", body, headers: { "Sec-Fetch-Site": "same-origin", ...CALLER, ...headers } }, MINIMUM_ENV);
+  app.request(url, { method: "POST", body, headers: { "Sec-Fetch-Site": "same-origin", ...CALLER, ...headers } }, minimumEnv);
 
 const post = (body: BodyInit, headers: Record<string, string> = {}) => postTo(PREVIEW_URL, body, headers);
 
@@ -46,11 +46,11 @@ const refusal = (field: string) =>
     `<p>Please correct the following fields.</p><ul class="mt-2 list-disc ps-5"><li>${field}</li></ul>`,
   );
 
-const pagePreview = async () => findElement(await (await app.request(PAGE_URL, {}, MINIMUM_ENV)).text(), "div", 'id="show-markdown-preview"');
+const pagePreview = async () => findElement(await (await app.request(PAGE_URL, {}, minimumEnv)).text(), "div", 'id="show-markdown-preview"');
 
 describe("the markdown page", () => {
   it("answers 200 inside this app's shell, titled Markdown and kept out of the index", async () => {
-    const res = await app.request(PAGE_URL, {}, MINIMUM_ENV);
+    const res = await app.request(PAGE_URL, {}, minimumEnv);
     const text = await res.text();
 
     expect(res.status).toBe(200);
@@ -85,7 +85,7 @@ describe("the markdown page", () => {
   });
 
   it("emits no live script element anywhere on the page, though the sample carries two", async () => {
-    expect(await (await app.request(PAGE_URL, {}, MINIMUM_ENV)).text()).not.toContain("<script>alert");
+    expect(await (await app.request(PAGE_URL, {}, minimumEnv)).text()).not.toContain("<script>alert");
   });
 
   it("prints the sample's raw script as escaped text in the preview", async () => {
@@ -187,7 +187,7 @@ describe("the markdown preview action's guards", () => {
   });
 
   it("refuses a post carrying no Fetch Metadata with 403, failing closed", async () => {
-    const res = await app.request(PREVIEW_URL, { method: "POST", body: form({ source: "a" }), headers: CALLER }, MINIMUM_ENV);
+    const res = await app.request(PREVIEW_URL, { method: "POST", body: form({ source: "a" }), headers: CALLER }, minimumEnv);
     expect(await answer(res)).toEqual({ status: 403, body: "Forbidden" });
   });
 
@@ -195,14 +195,14 @@ describe("the markdown preview action's guards", () => {
     const res = await app.request(
       PREVIEW_URL,
       { method: "POST", body: form({ source: "a" }), headers: { "Sec-Fetch-Site": "same-origin" } },
-      MINIMUM_ENV,
+      minimumEnv,
     );
     expect(await answer(res)).toEqual({ status: 503, body: "Service Unavailable" });
   });
 
   it("refuses a post the limiter has no budget for with 429", async () => {
     const env = {
-      ...MINIMUM_ENV,
+      ...minimumEnv,
       SHOWCASE_RATE_LIMITER: await createSpentLimiter(`${CALLER["CF-Connecting-IP"]}:${new URL(PREVIEW_URL).pathname}`),
     } as unknown as AppEnv;
     const res = await app.request(
@@ -216,7 +216,7 @@ describe("the markdown preview action's guards", () => {
   it("spends the showcase limiter under <ip>:<route pattern>, never RATE_LIMITER", async () => {
     const showcase = createAdmittingLimiter();
     const shared = createAdmittingLimiter();
-    const env = { ...MINIMUM_ENV, SHOWCASE_RATE_LIMITER: showcase, RATE_LIMITER: shared } as unknown as AppEnv;
+    const env = { ...minimumEnv, SHOWCASE_RATE_LIMITER: showcase, RATE_LIMITER: shared } as unknown as AppEnv;
 
     const res = await app.request(
       PREVIEW_URL,
@@ -228,7 +228,7 @@ describe("the markdown preview action's guards", () => {
   });
 
   it("answers 503 when SHOWCASE_RATE_LIMITER is absent, though the shared RATE_LIMITER is bound", async () => {
-    const { SHOWCASE_RATE_LIMITER: _absent, ...rest } = MINIMUM_ENV as unknown as Record<string, unknown>;
+    const { SHOWCASE_RATE_LIMITER: _absent, ...rest } = minimumEnv as unknown as Record<string, unknown>;
     const env = { ...rest, RATE_LIMITER: createAdmittingLimiter() } as unknown as AppEnv;
 
     const res = await app.request(
@@ -314,7 +314,7 @@ describe("the markdown task action's guards", () => {
   });
 
   it("refuses a post carrying no Fetch Metadata with 403, failing closed", async () => {
-    const res = await app.request(TASKS_URL, { method: "POST", body: form({ source: "a" }), headers: CALLER }, MINIMUM_ENV);
+    const res = await app.request(TASKS_URL, { method: "POST", body: form({ source: "a" }), headers: CALLER }, minimumEnv);
     expect(await answer(res)).toEqual({ status: 403, body: "Forbidden" });
   });
 
@@ -322,7 +322,7 @@ describe("the markdown task action's guards", () => {
     const res = await app.request(
       TASKS_URL,
       { method: "POST", body: form({ source: "a" }), headers: { "Sec-Fetch-Site": "same-origin" } },
-      MINIMUM_ENV,
+      minimumEnv,
     );
     expect(await answer(res)).toEqual({ status: 503, body: "Service Unavailable" });
   });

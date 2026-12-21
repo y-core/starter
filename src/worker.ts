@@ -13,17 +13,23 @@ import { configStore, resolveCsrfRing, securityHeaders } from "./app/config";
 import { registerMiddleware } from "./app/middleware";
 import type { AppCsrfScope, AppEnv, AppLogChannels, AppPrimaryNav } from "./app/types";
 // feature:auth:begin
-import { createAuthAccountNav, createAuthKit, createAuthMiddleware, createAuthRefusalPages, registerAuth } from "./auth/mod";
+import { createAuthKit } from "./auth/app/auth";
+import { createAuthMiddleware } from "./auth/app/middleware";
+import { createAuthRefusalPages } from "./auth/controllers/refusal";
+import { createAuthAccountNav, registerAuth } from "./auth/router";
 // feature:auth:end
-import { contactCsrf, contactHome, contactNav, createContactMiddleware, registerContact } from "./contact/mod"; /* feature:contact */
+import { contactCsrf, createContactMiddleware } from "./contact/app/middleware"; /* feature:contact */
+import { contactHome, contactNav, registerContact } from "./contact/router"; /* feature:contact */
 import type { HomeContribution } from "./controllers/home";
 import { notFoundController } from "./controllers/not-found";
 import { createAppShell } from "./controllers/shell";
-import { createDatabaseMiddleware, databaseHealth } from "./db/mod"; /* feature:db */
-import { createRateLimitMiddleware } from "./rate-limit/mod"; /* feature:rate-limit */
+import { databaseHealth } from "./db/app/db"; /* feature:db */
+import { createDatabaseMiddleware } from "./db/app/middleware"; /* feature:db */
+import { createRateLimitMiddleware } from "./rate-limit/app/middleware"; /* feature:rate-limit */
 import { registerRoutes } from "./router";
 import { routes } from "./routes";
-import { createShowcaseMiddleware, registerShowcase, showcaseCsrf, showcaseNav } from "./showcase/mod"; /* feature:showcase */
+import { createShowcaseMiddleware, showcaseCsrf } from "./showcase/app/middleware"; /* feature:showcase */
+import { registerShowcase, showcaseNav } from "./showcase/router"; /* feature:showcase */
 
 const productionChannels: AppLogChannels = (env) =>
   env.LOGS_KV ? [createConsoleChannel(), createKvLogChannel(env.LOGS_KV)] : [createConsoleChannel()];

@@ -10,7 +10,7 @@ import {
   showcaseCategoryItems,
   showcaseSearch,
   showcaseTablePage,
-  TABLE_PAGES,
+  tablePages,
 } from "../../../src/showcase/model/fragments";
 
 describe("showcaseSearch", () => {
@@ -46,7 +46,7 @@ describe("showcaseTablePage", () => {
   });
 
   it("answers the last page's remaining row, with no next page", () => {
-    expect(showcaseTablePage(TABLE_PAGES)).toEqual({
+    expect(showcaseTablePage(tablePages)).toEqual({
       page: 4,
       pages: 4,
       rows: [{ id: 19, name: "ToggleGroup", category: "Action" }],

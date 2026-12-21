@@ -13,4 +13,4 @@ const BORDER: AcceptedContrastRow = {
 };
 
 /** Every pair no criterion binds, with this app's `--border` replacing the inherited one. @public */
-export const ACCEPTED: readonly AcceptedContrastRow[] = [BORDER, ...ACCEPTED_CONTRAST.filter((row) => row.token !== BORDER.token)];
+export const accepted: readonly AcceptedContrastRow[] = [BORDER, ...ACCEPTED_CONTRAST.filter((row) => row.token !== BORDER.token)];

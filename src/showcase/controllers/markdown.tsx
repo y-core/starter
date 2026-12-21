@@ -19,7 +19,7 @@ import type { WikiPages } from "../model/types";
 import { showcaseRouteMap } from "../routes";
 import { MarkdownDemo, MarkdownTasksFields } from "../views/markdown-demo";
 
-const WIKI_PAGES: WikiPages = {
+const wikiPages: WikiPages = {
   components: showcaseRouteMap.index.href(),
   "theme customizer": showcaseRouteMap.theme.href(),
   markdown: showcaseRouteMap.markdown.href(),
@@ -29,9 +29,9 @@ const WIKI_PAGES: WikiPages = {
 export const markdownController = definePage(showcaseRouteMap.markdown, {
   loader: () => ({
     source: MARKDOWN_SAMPLE,
-    preview: renderShowcaseMarkdown(MARKDOWN_SAMPLE, WIKI_PAGES),
-    tasks: renderShowcaseTasks(MARKDOWN_TASK_SAMPLE, WIKI_PAGES),
-    pages: WIKI_PAGES,
+    preview: renderShowcaseMarkdown(MARKDOWN_SAMPLE, wikiPages),
+    tasks: renderShowcaseTasks(MARKDOWN_TASK_SAMPLE, wikiPages),
+    pages: wikiPages,
   }),
   view: (c, _config, state) =>
     renderShell(c, <MarkdownDemo data={state.data} />, { mount: "showcase", page: "markdown", meta: { title: "Markdown", robots: "noindex" } }),
@@ -41,7 +41,7 @@ export const markdownController = definePage(showcaseRouteMap.markdown, {
 export function createMarkdownPreviewController() {
   return defineAction(showcaseRouteMap.api.markdownPreview, {
     schema: MarkdownPreviewSchema,
-    handle: (data) => createFragmentResponse(renderShowcaseMarkdown(data.source, WIKI_PAGES)),
+    handle: (data) => createFragmentResponse(renderShowcaseMarkdown(data.source, wikiPages)),
   });
 }
 
@@ -52,13 +52,13 @@ export function createMarkdownTasksController() {
     handle: async (data) => {
       const ticked = tickShowcaseTasks(data.source, data.task);
       if (ticked.ok)
-        return createFragmentResponse(await renderToString(<MarkdownTasksFields tasks={renderShowcaseTasks(ticked.data, WIKI_PAGES)} />));
+        return createFragmentResponse(await renderToString(<MarkdownTasksFields tasks={renderShowcaseTasks(ticked.data, wikiPages)} />));
       const body = await renderToString(
         <>
           <Alert tone='destructive'>
             <Alert.Description>No task box on line {ticked.error.join(", ")}.</Alert.Description>
           </Alert>
-          <MarkdownTasksFields tasks={renderShowcaseTasks(data.source, WIKI_PAGES)} />
+          <MarkdownTasksFields tasks={renderShowcaseTasks(data.source, wikiPages)} />
         </>,
       );
       return createFragmentResponse(body, 409);

@@ -11,8 +11,7 @@ import type { AppEnv, AppNavContribution } from "../app/types";
 import { logsRoutes } from "../routes";
 
 // Open to every request, because the route carries no auth guard and only `forge cf dev` builds mount it.
-/** The log viewer, whose loader returns a rendered `Response` for every path, so the view passes it straight through. */
-export const logsController = definePage(logsRoutes.logs, {
+const logsController = definePage(logsRoutes.logs, {
   loader: (c, _config) =>
     loadLogViewer(c, { channel: (cc) => createKvLogChannel(cc.env.LOGS_KV), access: () => true, icon: CoreIcon, basePath: logsRoutes.logs.href() }),
   view: (_c, _cfg, state) => state.data,

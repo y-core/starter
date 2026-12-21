@@ -8,7 +8,7 @@ import { configStore, resolveCsrfRing } from "./config";
 import { RATELIMITS } from "./env.schema";
 import type { AppCsrfScope, AppEnv, AppLogChannels } from "./types";
 
-const LOG_REDACTION = defineLogRedaction({
+const logRedaction = defineLogRedaction({
   also: ["name", "phone", "message", "code", "sentto", "recipient", "ipaddress", "clientip", "connectingip", "forwardedfor"],
 });
 
@@ -31,7 +31,7 @@ export function registerMiddleware(
     // distrust because the same code behind a bare proxy would let a caller forge them.
     trustCfHeaders: true,
     rateLimits: RATELIMITS,
-    logging: { channels: (c) => logChannels(c.env), bindings: (c) => ({ requestId: requestIdCtx.getOptional(c) }), redact: LOG_REDACTION },
+    logging: { channels: (c) => logChannels(c.env), bindings: (c) => ({ requestId: requestIdCtx.getOptional(c) }), redact: logRedaction },
     securityHeaders: security,
     csrf: {
       ring: resolveCsrfRing,

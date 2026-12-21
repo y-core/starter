@@ -18,13 +18,13 @@ import { APP_KEY, CONFIG_ENV } from "../../env";
 import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
-import { PRODUCTION_CSP, normalizedCsp } from "../headers";
+import { productionCsp, normalizedCsp } from "../headers";
 
 const DEV_HOSTNAME = "elsewhere.example";
 
-const BASE_TEST_CONFIG: AppConfig = configStore.get({ SITE_ORIGIN, ...CONFIG_ENV });
+const baseTestConfig: AppConfig = configStore.get({ SITE_ORIGIN, ...CONFIG_ENV });
 
-const VALID_FORM = new URLSearchParams({
+const validForm = new URLSearchParams({
   name: "Jane Example",
   email: "jane@example.com",
   phone: "+1 555 012 3456",
@@ -32,8 +32,8 @@ const VALID_FORM = new URLSearchParams({
 });
 
 // Used for tests that need to pass Turnstile verification
-const VALID_FORM_WITH_TOKEN = new URLSearchParams(VALID_FORM);
-VALID_FORM_WITH_TOKEN.set("cf-turnstile-response", "test-token");
+const validFormWithToken = new URLSearchParams(validForm);
+validFormWithToken.set("cf-turnstile-response", "test-token");
 
 const HTMX_HEADERS = { "content-type": "application/x-www-form-urlencoded", "HX-Request": "true" };
 
@@ -53,7 +53,7 @@ function refusedPanel(message: string): string {
   return `<div data-announce-failure="${message}"><div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-destructive)] [--tone-fg:var(--color-destructive-foreground)] [--tone-text:var(--color-destructive-text)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft-border:var(--color-status-danger-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-announce-failure="${message}"><p>${message}</p></div></div>`;
 }
 
-const MINIMUM_ENV = {
+const minimumEnv = {
   ...createMinimumEnv(),
   // Present because an absent `RATE_LIMITER` is a 503 on the production entry rather than a skipped
   // guard; the cases that judge the limiter replace it.
@@ -88,7 +88,7 @@ function postHeaders(): Record<string, string> {
   return { ...HTMX_HEADERS, "X-CSRF-Token": _csrfToken, Origin: SITE_ORIGIN, "CF-Connecting-IP": CALLER_IP };
 }
 
-async function submitWith(mail: MailTransport, form = VALID_FORM_WITH_TOKEN, logger?: Logger): Promise<Response> {
+async function submitWith(mail: MailTransport, form = validFormWithToken, logger?: Logger): Promise<Response> {
   const savedFetch = globalThis.fetch;
   globalThis.fetch = async (url, ...args) => {
     if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "example.com", action: "contact" }));
@@ -98,7 +98,7 @@ async function submitWith(mail: MailTransport, form = VALID_FORM_WITH_TOKEN, log
     const request = buildRequest("/api/contact", { baseUrl: SITE_ORIGIN, method: "POST", headers: HTMX_HEADERS, body: form.toString() });
     const c = createTestContext<AppEnv, AppConfig>(request, {
       env: CONFIG_ENV as unknown as AppEnv,
-      config: BASE_TEST_CONFIG,
+      config: baseTestConfig,
       ...(logger === undefined ? {} : { logger }),
     });
     return await createContactAction(() => mail)(c);
@@ -109,11 +109,7 @@ async function submitWith(mail: MailTransport, form = VALID_FORM_WITH_TOKEN, log
 
 describe("POST /api/contact", () => {
   it("returns the success fragment for a valid form", async () => {
-    const response = await app.request(
-      "/api/contact",
-      { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
-      MINIMUM_ENV,
-    );
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() }, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
@@ -123,23 +119,23 @@ describe("POST /api/contact", () => {
     // Three fields are broken; the refusal names one. That is `abortEarly`, not an omission.
     const body = new URLSearchParams({ name: "", email: "not-an-email", phone: "", message: "Too short", "cf-turnstile-response": "test-token" });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("name"));
   });
 
   it("includes required security headers", async () => {
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: VALID_FORM.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: validForm.toString() }, minimumEnv);
 
-    expect(normalizedCsp(response)).toBe(PRODUCTION_CSP);
+    expect(normalizedCsp(response)).toBe(productionCsp);
     expect(response.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
 });
 
 describe("POST /api/contact — the message it delivers", () => {
-  async function deliveredMessage(form = VALID_FORM_WITH_TOKEN) {
+  async function deliveredMessage(form = validFormWithToken) {
     const mail = createRecordingMailTransport();
     const res = await submitWith(mail, form);
     expect(mail.sent).toHaveLength(1);
@@ -168,7 +164,7 @@ describe("POST /api/contact — the message it delivers", () => {
   });
 
   it("escapes a hostile name and message in the mail's HTML body", async () => {
-    const hostile = new URLSearchParams(VALID_FORM_WITH_TOKEN);
+    const hostile = new URLSearchParams(validFormWithToken);
     hostile.set("name", "<script>alert(1)</script>");
     hostile.set("message", "<img src=x onerror=alert(1)> and more text here");
     expect((await deliveredMessage(hostile)).message?.html).toBe(
@@ -184,8 +180,8 @@ describe("POST /api/contact — the htmx-only, CSRF-token and origin guards", ()
   it("returns 403 when HX-Request header is absent", async () => {
     const response = await app.request(
       "/api/contact",
-      { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", Origin: SITE_ORIGIN }, body: VALID_FORM.toString() },
-      MINIMUM_ENV,
+      { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", Origin: SITE_ORIGIN }, body: validForm.toString() },
+      minimumEnv,
     );
 
     expect(response.status).toBe(403);
@@ -198,9 +194,9 @@ describe("POST /api/contact — the htmx-only, CSRF-token and origin guards", ()
       {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded", "HX-Request": "false", Origin: SITE_ORIGIN },
-        body: VALID_FORM.toString(),
+        body: validForm.toString(),
       },
-      MINIMUM_ENV,
+      minimumEnv,
     );
 
     expect(response.status).toBe(403);
@@ -209,7 +205,7 @@ describe("POST /api/contact — the htmx-only, CSRF-token and origin guards", ()
 
   it("returns 403 when X-CSRF-Token header is absent", async () => {
     const headers = { ...HTMX_HEADERS, Origin: SITE_ORIGIN, "CF-Connecting-IP": CALLER_IP }; // no X-CSRF-Token
-    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers, body: validForm.toString() }, minimumEnv);
 
     expect(response.status).toBe(403);
     expect(await response.text()).toBe(refusedPanel(REFUSED));
@@ -221,9 +217,9 @@ describe("POST /api/contact — the htmx-only, CSRF-token and origin guards", ()
       {
         method: "POST",
         headers: { ...HTMX_HEADERS, "X-CSRF-Token": "invalid-forged-token", Origin: SITE_ORIGIN, "CF-Connecting-IP": CALLER_IP },
-        body: VALID_FORM.toString(),
+        body: validForm.toString(),
       },
-      MINIMUM_ENV,
+      minimumEnv,
     );
 
     expect(response.status).toBe(403);
@@ -233,8 +229,8 @@ describe("POST /api/contact — the htmx-only, CSRF-token and origin guards", ()
   it("returns 403 when Origin is not in the allow-list", async () => {
     const response = await app.request(
       "/api/contact",
-      { method: "POST", headers: { ...HTMX_HEADERS, "X-CSRF-Token": _csrfToken, Origin: "https://evil.com" }, body: VALID_FORM.toString() },
-      MINIMUM_ENV,
+      { method: "POST", headers: { ...HTMX_HEADERS, "X-CSRF-Token": _csrfToken, Origin: "https://evil.com" }, body: validForm.toString() },
+      minimumEnv,
     );
 
     expect(response.status).toBe(403);
@@ -243,7 +239,7 @@ describe("POST /api/contact — the htmx-only, CSRF-token and origin guards", ()
 
   it("returns 403 when the request carries neither Origin nor Sec-Fetch-Site", async () => {
     const headers = { ...HTMX_HEADERS, "X-CSRF-Token": _csrfToken, "CF-Connecting-IP": CALLER_IP };
-    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers, body: validForm.toString() }, minimumEnv);
 
     expect(response.status).toBe(403);
     expect(await response.text()).toBe(refusedPanel(REFUSED));
@@ -259,7 +255,7 @@ describe("POST /api/contact — malformed requests", () => {
         headers: { "content-type": "application/json", "HX-Request": "true", Origin: SITE_ORIGIN },
         body: JSON.stringify({ name: "Jane", email: "jane@example.com", message: "Hello there." }),
       },
-      MINIMUM_ENV,
+      minimumEnv,
     );
 
     expect(response.status).toBe(415);
@@ -267,7 +263,7 @@ describe("POST /api/contact — malformed requests", () => {
   });
 
   it("returns 415 for a request with no body", async () => {
-    const response = await app.request("/api/contact", { method: "POST", headers: { "HX-Request": "true", Origin: SITE_ORIGIN } }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: { "HX-Request": "true", Origin: SITE_ORIGIN } }, minimumEnv);
 
     expect(response.status).toBe(415);
   });
@@ -275,7 +271,7 @@ describe("POST /api/contact — malformed requests", () => {
 
 describe("POST /api/contact — the form body cap", () => {
   function formOfBytes(bytes: number, fields: Record<string, string> = {}): string {
-    const form = new URLSearchParams({ ...Object.fromEntries(VALID_FORM_WITH_TOKEN), ...fields, message: "" });
+    const form = new URLSearchParams({ ...Object.fromEntries(validFormWithToken), ...fields, message: "" });
     form.set("message", "a".repeat(bytes - form.toString().length));
     return form.toString();
   }
@@ -285,7 +281,7 @@ describe("POST /api/contact — the form body cap", () => {
 
   it("refuses a body one byte over the cap with 413 and the too-large fragment, under a header token", async () => {
     const body = formOfBytes(FORM_MAX_BYTES_DEFAULT + 1);
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body }, minimumEnv);
 
     expect(body.length).toBe(FORM_MAX_BYTES_DEFAULT + 1);
     expect(response.status).toBe(413);
@@ -294,7 +290,7 @@ describe("POST /api/contact — the form body cap", () => {
 
   it("admits a body of exactly the cap to validation, which refuses the overlong message with 422", async () => {
     const body = formOfBytes(FORM_MAX_BYTES_DEFAULT);
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body }, minimumEnv);
 
     expect(body.length).toBe(FORM_MAX_BYTES_DEFAULT);
     expect(response.status).toBe(422);
@@ -304,7 +300,7 @@ describe("POST /api/contact — the form body cap", () => {
   it("refuses a body one byte over the cap with 413 at the CSRF guard into the result panel, when the token rides in the body", async () => {
     const { "X-CSRF-Token": _header, ...headers } = postHeaders();
     const body = formOfBytes(FORM_MAX_BYTES_DEFAULT + 1, { [CSRF_FIELD_DEFAULT]: _csrfToken });
-    const response = await app.request("/api/contact", { method: "POST", headers, body }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers, body }, minimumEnv);
 
     expect(body.length).toBe(FORM_MAX_BYTES_DEFAULT + 1);
     expect(await refusalOf(response)).toEqual({
@@ -319,7 +315,7 @@ describe("POST /api/contact — the form body cap", () => {
   it("admits a body of exactly the cap past the CSRF guard to validation, when the token rides in the body", async () => {
     const { "X-CSRF-Token": _header, ...headers } = postHeaders();
     const body = formOfBytes(FORM_MAX_BYTES_DEFAULT, { [CSRF_FIELD_DEFAULT]: _csrfToken });
-    const response = await app.request("/api/contact", { method: "POST", headers, body }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers, body }, minimumEnv);
 
     expect(body.length).toBe(FORM_MAX_BYTES_DEFAULT);
     expect(response.status).toBe(422);
@@ -337,7 +333,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
@@ -352,7 +348,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("message"));
@@ -367,7 +363,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
@@ -382,7 +378,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("name"));
@@ -397,7 +393,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
@@ -412,7 +408,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
@@ -427,7 +423,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("message"));
@@ -442,7 +438,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
@@ -457,7 +453,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("phone"));
@@ -473,7 +469,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
@@ -489,7 +485,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("email"));
@@ -504,7 +500,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
@@ -519,7 +515,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("email"));
@@ -534,7 +530,7 @@ describe("POST /api/contact — boundary values", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("name"));
@@ -553,7 +549,7 @@ describe("POST /api/contact — XSS payloads", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
@@ -568,7 +564,7 @@ describe("POST /api/contact — XSS payloads", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("name"));
@@ -580,7 +576,7 @@ describe("POST /api/contact — Turnstile verification", () => {
     buildRequest("/api/contact", { baseUrl: SITE_ORIGIN, method: "POST", headers: HTMX_HEADERS, body: body.toString() });
 
   it("refuses with a guard-anonymous 422 when the cf-turnstile-response token is missing", async () => {
-    const c = createTestContext<AppEnv, AppConfig>(makeRequest(VALID_FORM), { env: CONFIG_ENV as unknown as AppEnv, config: BASE_TEST_CONFIG });
+    const c = createTestContext<AppEnv, AppConfig>(makeRequest(validForm), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
     const response = await contactAction(c);
 
     expect(response.status).toBe(422);
@@ -590,11 +586,11 @@ describe("POST /api/contact — Turnstile verification", () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () => new Response(JSON.stringify({ success: false }));
 
-    const body = new URLSearchParams(VALID_FORM);
+    const body = new URLSearchParams(validForm);
     body.set("cf-turnstile-response", "bad-token");
 
     try {
-      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: BASE_TEST_CONFIG });
+      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
       const response = await contactAction(c);
 
       expect(response.status).toBe(422);
@@ -604,7 +600,7 @@ describe("POST /api/contact — Turnstile verification", () => {
   });
 
   it("renders a guard refusal byte-identical to a validation refusal", async () => {
-    const c = createTestContext<AppEnv, AppConfig>(makeRequest(VALID_FORM), { env: CONFIG_ENV as unknown as AppEnv, config: BASE_TEST_CONFIG });
+    const c = createTestContext<AppEnv, AppConfig>(makeRequest(validForm), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
     const response = await contactAction(c);
 
     // `name` is the schema's first declared field — the guard names it whatever actually failed.
@@ -620,11 +616,11 @@ describe("POST /api/contact — Turnstile verification", () => {
       return new Response(null, { status: 202 });
     };
 
-    const body = new URLSearchParams(VALID_FORM);
+    const body = new URLSearchParams(validForm);
     body.set("cf-turnstile-response", "valid-token");
 
     try {
-      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: BASE_TEST_CONFIG });
+      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
       const response = await contactAction(c);
 
       expect(response.status).toBe(422);
@@ -635,7 +631,7 @@ describe("POST /api/contact — Turnstile verification", () => {
   });
 
   it("proceeds to success when Turnstile verification passes", async () => {
-    const body = new URLSearchParams(VALID_FORM);
+    const body = new URLSearchParams(validForm);
     body.set("cf-turnstile-response", "valid-token");
 
     const response = await submitWith(createRecordingMailTransport(), body);
@@ -646,7 +642,7 @@ describe("POST /api/contact — Turnstile verification", () => {
 });
 
 describe("POST /api/contact — Cloudflare's Turnstile testing secret", () => {
-  const TESTING_ENV = { ...MINIMUM_ENV, TURNSTILE_SECRET_KEY: TURNSTILE_TEST_KEYS.secret.pass } as unknown as AppEnv;
+  const TESTING_ENV = { ...minimumEnv, TURNSTILE_SECRET_KEY: TURNSTILE_TEST_KEYS.secret.pass } as unknown as AppEnv;
 
   it("fails the production entry with a 500 before calling siteverify", async () => {
     const originalFetch = globalThis.fetch;
@@ -659,7 +655,7 @@ describe("POST /api/contact — Cloudflare's Turnstile testing secret", () => {
     try {
       const response = await app.request(
         "/api/contact",
-        { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
+        { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() },
         TESTING_ENV,
       );
 
@@ -675,7 +671,7 @@ describe("POST /api/contact — rate limiting", () => {
   it("returns 429 when rate limit is exceeded", async () => {
     const response = await app.request(
       "/api/contact",
-      { method: "POST", headers: { ...postHeaders(), "CF-Connecting-IP": "1.2.3.4" }, body: VALID_FORM_WITH_TOKEN.toString() },
+      { method: "POST", headers: { ...postHeaders(), "CF-Connecting-IP": "1.2.3.4" }, body: validFormWithToken.toString() },
       limiterEnv(await createSpentLimiter("1.2.3.4")),
     );
 
@@ -684,10 +680,10 @@ describe("POST /api/contact — rate limiting", () => {
   });
 
   it("admits the window's limit of messages from one address and refuses the next", async () => {
-    const env = { ...MINIMUM_ENV, RATE_LIMITER: createFakeRateLimit({ ...RATELIMITS.RATE_LIMITER, now: () => 0 }) } as unknown as AppEnv;
+    const env = { ...minimumEnv, RATE_LIMITER: createFakeRateLimit({ ...RATELIMITS.RATE_LIMITER, now: () => 0 }) } as unknown as AppEnv;
     const statuses: number[] = [];
     for (let sent = 0; sent < RATELIMITS.RATE_LIMITER.limit + 1; sent++) {
-      const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() }, env);
+      const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() }, env);
       statuses.push(response.status);
     }
 
@@ -695,11 +691,11 @@ describe("POST /api/contact — rate limiting", () => {
   });
 
   it("returns 503 when the RATE_LIMITER binding is absent on the production entry", async () => {
-    const { RATE_LIMITER: _limiter, ...env } = MINIMUM_ENV as unknown as Record<string, unknown>;
+    const { RATE_LIMITER: _limiter, ...env } = minimumEnv as unknown as Record<string, unknown>;
 
     const response = await app.request(
       "/api/contact",
-      { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
+      { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() },
       env as unknown as AppEnv,
     );
 
@@ -713,7 +709,7 @@ const LIMITED = "Too many messages from here. Please wait a moment and try again
 const UNAVAILABLE = "Something went wrong. Please try again or contact us directly.";
 
 function limiterEnv(RATE_LIMITER: unknown): AppEnv {
-  return { ...MINIMUM_ENV, RATE_LIMITER } as unknown as AppEnv;
+  return { ...minimumEnv, RATE_LIMITER } as unknown as AppEnv;
 }
 
 async function refusalOf(response: Response) {
@@ -732,8 +728,8 @@ describe("POST /api/contact — refusals answered in the form's result panel", (
   it("swaps an origin refusal into #contact-result", async () => {
     const response = await app.request(
       "/api/contact",
-      { method: "POST", headers: { ...postHeaders(), ...FOREIGN }, body: VALID_FORM_WITH_TOKEN.toString() },
-      MINIMUM_ENV,
+      { method: "POST", headers: { ...postHeaders(), ...FOREIGN }, body: validFormWithToken.toString() },
+      minimumEnv,
     );
 
     expect(await refusalOf(response)).toEqual({
@@ -748,7 +744,7 @@ describe("POST /api/contact — refusals answered in the form's result panel", (
   it("swaps a spent budget into #contact-result, telling the browser to retry after the limiter's period", async () => {
     const response = await app.request(
       "/api/contact",
-      { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
+      { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() },
       limiterEnv(await createSpentLimiter(CALLER_IP)),
     );
 
@@ -762,10 +758,10 @@ describe("POST /api/contact — refusals answered in the form's result panel", (
   });
 
   it("swaps an absent limiter binding into #contact-result as 503", async () => {
-    const { RATE_LIMITER: _limiter, ...env } = MINIMUM_ENV as unknown as Record<string, unknown>;
+    const { RATE_LIMITER: _limiter, ...env } = minimumEnv as unknown as Record<string, unknown>;
     const response = await app.request(
       "/api/contact",
-      { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
+      { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() },
       env as unknown as AppEnv,
     );
 
@@ -781,7 +777,7 @@ describe("POST /api/contact — refusals answered in the form's result panel", (
   it("swaps a request carrying no CF-Connecting-IP into #contact-result as 503, never asking the limiter", async () => {
     const limiter = createAdmittingLimiter();
     const { "CF-Connecting-IP": _ip, ...headers } = postHeaders();
-    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiterEnv(limiter));
+    const response = await app.request("/api/contact", { method: "POST", headers, body: validFormWithToken.toString() }, limiterEnv(limiter));
 
     expect(await refusalOf(response)).toEqual({
       status: 503,
@@ -796,8 +792,8 @@ describe("POST /api/contact — refusals answered in the form's result panel", (
   it("swaps a CSRF refusal into #contact-result", async () => {
     const response = await app.request(
       "/api/contact",
-      { method: "POST", headers: { ...postHeaders(), "X-CSRF-Token": "invalid-forged-token" }, body: VALID_FORM_WITH_TOKEN.toString() },
-      MINIMUM_ENV,
+      { method: "POST", headers: { ...postHeaders(), "X-CSRF-Token": "invalid-forged-token" }, body: validFormWithToken.toString() },
+      minimumEnv,
     );
 
     expect(await refusalOf(response)).toEqual({
@@ -816,7 +812,7 @@ describe("POST /api/contact — the guard order: shape, origin, rate limit, then
     const { "X-CSRF-Token": _token, ...headers } = postHeaders();
     const response = await app.request(
       "/api/contact",
-      { method: "POST", headers: { ...headers, ...FOREIGN }, body: VALID_FORM_WITH_TOKEN.toString() },
+      { method: "POST", headers: { ...headers, ...FOREIGN }, body: validFormWithToken.toString() },
       limiterEnv(limiter),
     );
 
@@ -828,7 +824,7 @@ describe("POST /api/contact — the guard order: shape, origin, rate limit, then
   it("refuses a same-origin token-less post the limiter has no budget for with 429, before the CSRF check", async () => {
     const limiter = await createSpentLimiter(CALLER_IP);
     const { "X-CSRF-Token": _token, ...headers } = postHeaders();
-    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiterEnv(limiter));
+    const response = await app.request("/api/contact", { method: "POST", headers, body: validFormWithToken.toString() }, limiterEnv(limiter));
 
     expect(response.status).toBe(429);
     expect(await response.text()).toBe(refusedPanel(LIMITED));
@@ -838,7 +834,7 @@ describe("POST /api/contact — the guard order: shape, origin, rate limit, then
   it("refuses a same-origin token-less post the limiter admits with 403 at the CSRF check, having drawn on the caller's budget", async () => {
     const limiter = createAdmittingLimiter();
     const { "X-CSRF-Token": _token, ...headers } = postHeaders();
-    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiterEnv(limiter));
+    const response = await app.request("/api/contact", { method: "POST", headers, body: validFormWithToken.toString() }, limiterEnv(limiter));
 
     expect(await refusalOf(response)).toEqual({
       status: 403,
@@ -866,8 +862,8 @@ describe("POST /api/contact — the guard order: shape, origin, rate limit, then
     const { "HX-Request": _hx, ...headers } = postHeaders();
     const response = await app.request(
       "/api/contact",
-      { method: "POST", headers: { ...headers, ...FOREIGN }, body: VALID_FORM_WITH_TOKEN.toString() },
-      MINIMUM_ENV,
+      { method: "POST", headers: { ...headers, ...FOREIGN }, body: validFormWithToken.toString() },
+      minimumEnv,
     );
 
     expect(await refusalOf(response)).toEqual({ status: 403, retarget: null, reswap: null, retryAfter: null, body: "Forbidden" });
@@ -877,7 +873,7 @@ describe("POST /api/contact — the guard order: shape, origin, rate limit, then
     const limiter = createAdmittingLimiter();
     const response = await app.request(
       "/api/contact",
-      { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
+      { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() },
       limiterEnv(limiter),
     );
 
@@ -896,7 +892,7 @@ describe("POST /api/contact — body-read semantics", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
@@ -908,27 +904,27 @@ describe("POST /api/contact — body-read semantics", () => {
     body.append("email", "attacker@example.com");
     body.set("cf-turnstile-response", "test-token");
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("email"));
   });
 
   it("refuses an inherited name rather than letting it reach the parsed object", async () => {
-    const body = new URLSearchParams(VALID_FORM_WITH_TOKEN);
+    const body = new URLSearchParams(validFormWithToken);
     body.set("__proto__", "polluted");
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
   });
 
   it("refuses an undeclared field", async () => {
-    const body = new URLSearchParams(VALID_FORM_WITH_TOKEN);
+    const body = new URLSearchParams(validFormWithToken);
     body.set("role", "admin");
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("role"));
@@ -937,7 +933,7 @@ describe("POST /api/contact — body-read semantics", () => {
 
 describe("contact form — view ↔ schema contract", () => {
   it("renders exactly the fields the schema declares, plus the guard-consumed ones", async () => {
-    const res = await app.request("/", {}, MINIMUM_ENV);
+    const res = await app.request("/", {}, minimumEnv);
     const html = await res.text();
 
     const rendered = [...html.matchAll(/<(?:input|textarea)\b[^>]*\bname="([^"]*)"/g)].map((m) => m[1]);
@@ -958,7 +954,7 @@ describe("POST /api/contact — edge cases", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(EXPECTED_SUCCESS_HTML);
@@ -973,7 +969,7 @@ describe("POST /api/contact — edge cases", () => {
       "cf-turnstile-response": "test-token",
     });
 
-    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, MINIMUM_ENV);
+    const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
 
     expect(response.status).toBe(422);
     expect(await response.text()).toBe(refusal("phone"));
@@ -1011,11 +1007,7 @@ describe("POST /api/contact — email delivery failure", () => {
       return savedFetch(url, ...args);
     };
     try {
-      const res = await app.request(
-        "/api/contact",
-        { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
-        MINIMUM_ENV,
-      );
+      const res = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() }, minimumEnv);
 
       expect(res.status).toBe(500);
       expect(await res.text()).toBe(EXPECTED_EMAIL_ERROR_HTML);
@@ -1024,16 +1016,16 @@ describe("POST /api/contact — email delivery failure", () => {
     }
   });
 
-  const REJECTION = `no such mailbox: ${VALID_FORM_WITH_TOKEN.get("email")}`;
+  const REJECTION = `no such mailbox: ${validFormWithToken.get("email")}`;
 
   async function capturedDelivery(provider: () => Response, expectStatus: number): Promise<{ stored: string[]; streamed: string[] }> {
     const kv = createFakeKV();
     const capture = captureLogs();
     const logger = createLogger("test", { channels: [capture.channel, createKvLogChannel(kv)] });
     const fetchProvider: MailFetch = async () => provider();
-    const mail = createMailChannelsTransport({ ...BASE_TEST_CONFIG.email, senderName: "Forge Studio" }, { logger, fetch: fetchProvider });
+    const mail = createMailChannelsTransport({ ...baseTestConfig.email, senderName: "Forge Studio" }, { logger, fetch: fetchProvider });
 
-    const response = await submitWith(mail, VALID_FORM_WITH_TOKEN, logger);
+    const response = await submitWith(mail, validFormWithToken, logger);
     expect(response.status).toBe(expectStatus);
 
     const stored = await Promise.all((await kv.list()).keys.map(async (entry) => (await kv.get(entry.name, { type: "text" })) ?? ""));
@@ -1064,7 +1056,7 @@ describe("POST /api/contact — email delivery failure", () => {
 
     const everything = [...refused.stored, ...refused.streamed, ...accepted.stored, ...accepted.streamed].join("\n");
     for (const field of ["name", "phone", "message"] as const) {
-      expect(everything).not.toContain(VALID_FORM_WITH_TOKEN.get(field));
+      expect(everything).not.toContain(validFormWithToken.get(field));
     }
   });
 });

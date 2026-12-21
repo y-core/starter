@@ -5,19 +5,19 @@ import { readAttribute, readAttributes, findElement, readInnerMarkup, findTag } 
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = createMinimumEnv();
+const minimumEnv = createMinimumEnv();
 
 const NOINDEX = '<meta name="robots" content="noindex">';
 
 const THEME_PATH = "/showcase/ui/theme";
 
-const pageText = async (search = "") => (await app.request(`${THEME_PATH}${search}`, {}, MINIMUM_ENV)).text();
+const pageText = async (search = "") => (await app.request(`${THEME_PATH}${search}`, {}, minimumEnv)).text();
 
 const sliderValue = (html: string, field: string) => readAttribute(findTag(html, `data-field="${field}"`), "value");
 
 describe("the theme customizer page", () => {
   it("answers 200 inside this app's shell, titled Theme and kept out of the index", async () => {
-    const res = await app.request(THEME_PATH, {}, MINIMUM_ENV);
+    const res = await app.request(THEME_PATH, {}, minimumEnv);
     const text = await res.text();
 
     expect(res.status).toBe(200);
@@ -53,7 +53,7 @@ describe("the theme customizer page", () => {
   });
 
   it("clamps an out-of-range dial and falls back on an unparseable one rather than refusing the page", async () => {
-    const res = await app.request(`${THEME_PATH}?gc=99999&gh=abc`, {}, MINIMUM_ENV);
+    const res = await app.request(`${THEME_PATH}?gc=99999&gh=abc`, {}, minimumEnv);
     const text = await res.text();
 
     expect(res.status).toBe(200);
@@ -61,7 +61,7 @@ describe("the theme customizer page", () => {
   });
 
   it("offers a share URL on this app's own theme route, carrying every dial", async () => {
-    const res = await app.request(`${THEME_PATH}?gh=256&gc=45`, {}, MINIMUM_ENV);
+    const res = await app.request(`${THEME_PATH}?gh=256&gc=45`, {}, minimumEnv);
 
     expect(findElement(await res.text(), "code", "data-share-url")).toBe(
       "<code data-share-url>/showcase/ui/theme?ah=267&amp;ac=115&amp;gh=256&amp;gc=45&amp;r=10&amp;rf=10&amp;rb=16&amp;ch=40</code>",

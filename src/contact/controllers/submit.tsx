@@ -6,8 +6,8 @@ import { renderError, renderSuccess } from "@y-core/forge/render/htmx";
 import { renderToString } from "@y-core/forge/render/jsx";
 
 import { defineAction } from "../../app/handlers";
-import { mailChannelsMailer } from "../../email/mod";
-import type { Mailer } from "../../email/mod";
+import { mailChannelsMailer } from "../../email/services/mail";
+import type { Mailer } from "../../email/services/mail";
 import { CONTACT_TURNSTILE_ACTION, ContactSchema } from "../model/schema";
 import { contactRouteMap } from "../routes";
 import { composeEnquiry } from "../services/enquiry";

@@ -126,7 +126,7 @@ test("the retry panel reports each rejected load, then renders once an attempt r
 const ROVING_GROUP = "[data-ref='roving-demo']";
 const ROVING_LABELS = ["Inbox", "Drafts", "Sent", "Archive", "Spam", "Trash"];
 const DRAWER = "[data-ref='nav-drawer-demo']";
-const DRAWER_SUMMARY = `${DRAWER} > summary`;
+const drawerSummary = `${DRAWER} > summary`;
 
 async function openRuntime(page: Page) {
   await page.goto("/showcase/ui/runtime");
@@ -153,7 +153,7 @@ const isInert = (page: Page, selector: string) => page.locator(selector).evaluat
 const closeButton = (page: Page) => page.locator(DRAWER).getByRole("button", { name: "Close", exact: true });
 
 async function openDrawer(page: Page) {
-  await page.locator(DRAWER_SUMMARY).click();
+  await page.locator(drawerSummary).click();
   await expect(page.locator(DRAWER)).toHaveAttribute("open", "");
   await expect(closeButton(page)).toBeFocused();
 }
@@ -245,7 +245,7 @@ test("Escape closes the drawer, returns focus to its summary and releases the pa
   await page.keyboard.press("Escape");
 
   await expect(page.locator(DRAWER)).not.toHaveAttribute("open");
-  await expect(page.locator(DRAWER_SUMMARY)).toBeFocused();
+  await expect(page.locator(drawerSummary)).toBeFocused();
   await expect.poll(() => rootOverflow(page)).toBe("");
   await expect.poll(() => isInert(page, "#lazy")).toBe(false);
 });
@@ -257,7 +257,7 @@ test("Tab cycles between the summary and the last link while the drawer is open"
 
   await lastLink.focus();
   await page.keyboard.press("Tab");
-  await expect(page.locator(DRAWER_SUMMARY)).toBeFocused();
+  await expect(page.locator(drawerSummary)).toBeFocused();
 
   await page.keyboard.press("Shift+Tab");
   await expect(lastLink).toBeFocused();

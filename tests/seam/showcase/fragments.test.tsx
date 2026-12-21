@@ -16,14 +16,14 @@ import {
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = createMinimumEnv();
+const minimumEnv = createMinimumEnv();
 
 const refusedField = async (res: Response) => [res.status, readInnerMarkup(findElement(await res.text(), "li"))];
 
 const FRAGMENT_TYPE = "text/html; charset=utf-8";
 
 // Read off the manifest rather than spelled out, because the sprite path carries a content hash.
-const SPRITE = assets.path("svg/sprite.svg");
+const spritePath = assets.path("svg/sprite.svg");
 
 const PREVIEW_NEUTRAL_OUTLINE_SM =
   '<div id="show-preview-button" class="flex items-center justify-center rounded-box border border-border bg-muted p-8"><button type="button" data-slot="button" class="state-busy state-disabled inline-flex items-center justify-center gap-2 rounded-field border-field font-medium whitespace-nowrap focus-ring motion-safe:transition-colors h-control-sm px-3 text-sm [--tone:var(--color-foreground)] [--tone-fg:var(--color-background)] [--tone-text:var(--color-foreground)] [--tone-soft:var(--color-muted)] [--tone-soft-fg:var(--color-foreground)] [--tone-soft-border:var(--color-border)] bg-transparent [--focus-ring:var(--color-ring)] border-input text-foreground hover:bg-accent hover:text-accent-foreground">Preview</button></div>';
@@ -55,7 +55,7 @@ const TOAST_ERROR =
   '<div hx-swap-oob="beforeend:#flash-container"><div data-slot="toast" data-tone="destructive" data-appearance="soft" data-scope="toast" data-island-state="{&quot;duration&quot;:5000}" class="pointer-events-auto relative flex w-full items-start gap-3 rounded-box border-field py-4 ps-4 shadow-lg [--tone:var(--color-destructive)] [--tone-fg:var(--color-destructive-foreground)] [--tone-text:var(--color-destructive-text)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft-border:var(--color-status-danger-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)] pe-10"><div data-slot="toast-body" class="flex-1 space-y-1"><div data-slot="toast-title" class="text-sm leading-none font-semibold">Error</div><div data-slot="toast-description" class="text-sm">This is a error toast notification.</div></div><button type="button" data-slot="toast-close" aria-label="Dismiss notification" data-on-click="dismiss" class="absolute end-2 top-2 inline-flex size-8 items-center justify-center rounded-sm focus-ring hover:outline-1 hover:-outline-offset-1 hover:outline-current hover:outline-solid"><span aria-hidden="true" class="text-sm leading-none">×</span></button></div></div>';
 
 function get(path: string): Promise<Response> {
-  return app.request(path, {}, MINIMUM_ENV);
+  return app.request(path, {}, minimumEnv);
 }
 
 async function bodyOf(path: string): Promise<string> {
@@ -128,7 +128,7 @@ describe("validate fragment", () => {
   it("shows the error message for an invalid email", async () => {
     expect(withoutIcons(await bodyOf("/showcase/ui/api/validate?email=not-valid"))).toEqual({
       markup: VALIDATE_INVALID,
-      icons: [`${SPRITE}#icon-close`],
+      icons: [`${spritePath}#icon-close`],
     });
   });
 
@@ -199,13 +199,16 @@ describe("dependent fragment", () => {
   });
 
   it("defaults the category to fruit", async () => {
-    expect(withoutIcons(await bodyOf("/showcase/ui/api/dependent"))).toEqual({ markup: DEPENDENT_FRUIT, icons: [`${SPRITE}#icon-chevron-down`] });
+    expect(withoutIcons(await bodyOf("/showcase/ui/api/dependent"))).toEqual({
+      markup: DEPENDENT_FRUIT,
+      icons: [`${spritePath}#icon-chevron-down`],
+    });
   });
 
   it("renders the options of the category the query string names", async () => {
     expect(withoutIcons(await bodyOf("/showcase/ui/api/dependent?category=vegetable"))).toEqual({
       markup: DEPENDENT_VEGETABLE,
-      icons: [`${SPRITE}#icon-chevron-down`],
+      icons: [`${spritePath}#icon-chevron-down`],
     });
   });
 
@@ -351,7 +354,7 @@ describe("headers fragment", () => {
   const HX = { "HX-Request": "true", "HX-Target": "div#show-headers-result", "HX-Current-URL": "https://example.com/showcase/ui/htmx" };
 
   it("pushes the step's URL, fires the demo's event, and echoes the HX headers it was sent", async () => {
-    const res = await app.request("/showcase/ui/api/headers?step=2", { headers: HX }, MINIMUM_ENV);
+    const res = await app.request("/showcase/ui/api/headers?step=2", { headers: HX }, minimumEnv);
     expect([res.status, res.headers.get("HX-Push-Url"), res.headers.get("HX-Trigger"), await res.text()]).toEqual([
       200,
       "/showcase/ui/htmx?step=2",

@@ -7,8 +7,8 @@ const MAIN = "#main-content";
 const PAGES_RAIL = "#showcase-pages";
 const TOC_RAIL = "#showcase-toc";
 const TOC_SCOPE = "[data-scope='show-toc']";
-const PAGES_LINK = `nav[aria-label='Showcase pages'] > ${PAGES_RAIL} a[href^='/']`;
-const TOC_LINK = `nav[aria-label='On this page'] > ${TOC_RAIL} a[href^='#']`;
+const pagesRailLink = `nav[aria-label='Showcase pages'] > ${PAGES_RAIL} a[href^='/']`;
+const tocRailLink = `nav[aria-label='On this page'] > ${TOC_RAIL} a[href^='#']`;
 
 function focusedSlots(page: Page): Promise<string[]> {
   return page.evaluate(() => document.activeElement?.getAttribute("data-slot")?.split(" ") ?? []);
@@ -151,8 +151,8 @@ test.describe("the showcase's own filter island", () => {
 });
 
 const VALIDATE_PATH = "/showcase/ui/api/validate";
-const VALIDATE_FIELD = `${MAIN} #show-validate-field`;
-const VALIDATE_INPUT = `${VALIDATE_FIELD} input[name='email']`;
+const validateField = `${MAIN} #show-validate-field`;
+const validateInput = `${validateField} input[name='email']`;
 
 function recordValidateRequests(page: Page): string[] {
   const requested: string[] = [];
@@ -184,13 +184,13 @@ function validateFieldState(page: Page) {
       error: document.querySelector(`${field} [data-slot~='field-error']`)?.textContent?.trim() ?? null,
       errorIcons: document.querySelectorAll(`${field} [data-slot~='field-error'] [data-slot~='icon']`).length,
     }),
-    { field: VALIDATE_FIELD, input: VALIDATE_INPUT },
+    { field: validateField, input: validateInput },
   );
 }
 
 async function typeEmail(page: Page, value: string): Promise<void> {
-  await page.fill(VALIDATE_INPUT, value);
-  await page.locator(VALIDATE_INPUT).blur();
+  await page.fill(validateInput, value);
+  await page.locator(validateInput).blur();
 }
 
 test.describe("the showcase's inline-validation demo", () => {
@@ -275,7 +275,7 @@ test.describe("the showcase's htmx pattern demos", () => {
   });
 });
 
-const TURNSTILE_FORM = `${MAIN} form:has([data-scope='${TURNSTILE_SCOPE}'])`;
+const turnstileForm = `${MAIN} form:has([data-scope='${TURNSTILE_SCOPE}'])`;
 const TURNSTILE_FOCUS_FIELDS = ["turnstile-email", "turnstile-email-compact", "turnstile-email-flexible", "turnstile-email-resilient"];
 
 const FAKE_TURNSTILE_SCRIPT = `
@@ -345,7 +345,7 @@ test.describe("the showcase's Turnstile page", () => {
     await expect.poll(() => renderSignatures(page)).toEqual(["normal/execute", "normal/render"]);
     await expect.poll(async () => (await turnstileState(page)).fallbackHidden).toBe(true);
 
-    await page.focus(`${TURNSTILE_FORM} input[name='turnstile-email']`);
+    await page.focus(`${turnstileForm} input[name='turnstile-email']`);
 
     await expect.poll(() => renderSignatures(page)).toEqual(["normal/execute", "normal/render", "normal/render"]);
   });
@@ -354,7 +354,7 @@ test.describe("the showcase's Turnstile page", () => {
     await page.goto("/showcase/ui/turnstile");
 
     for (const name of TURNSTILE_FOCUS_FIELDS) {
-      await page.focus(`${TURNSTILE_FORM} input[name='${name}']`);
+      await page.focus(`${turnstileForm} input[name='${name}']`);
     }
 
     await expect
@@ -375,7 +375,7 @@ test.describe("the showcase's Turnstile page", () => {
           .map((el) => (el.getAttribute("data-ref") === widget ? "widget" : el.tagName === "BUTTON" ? "submit" : el.getAttribute("type")))
           .filter((name) => name === "widget" || name === "submit" || name === "email");
       },
-      [TURNSTILE_FORM, TURNSTILE.widget] as const,
+      [turnstileForm, TURNSTILE.widget] as const,
     );
 
     expect(order).toEqual(["email", "widget", "submit"]);
@@ -435,7 +435,7 @@ test.describe("the component catalog's rails", () => {
           outline: style.outlineStyle,
           shadow: style.boxShadow,
         };
-      }, PAGES_LINK);
+      }, pagesRailLink);
       if (focused?.inPagesRail === true) break;
     }
 
@@ -474,7 +474,7 @@ test.describe("the component catalog's rails", () => {
           allTocLinks: document.querySelectorAll(`${toc} a[href]`).length,
         };
       },
-      { pages: PAGES_RAIL, toc: TOC_RAIL, pagesLink: PAGES_LINK, tocLink: TOC_LINK, main: `${MAIN} h1` },
+      { pages: PAGES_RAIL, toc: TOC_RAIL, pagesLink: pagesRailLink, tocLink: tocRailLink, main: `${MAIN} h1` },
     );
 
     expect(layout.pagesX).toBeLessThan(layout.mainX);
@@ -504,7 +504,7 @@ test.describe("the component catalog's rails", () => {
             .filter((href) => document.querySelector(`${main} [id='${href.slice(1)}']`) === null),
         };
       },
-      { selector: TOC_LINK, main: MAIN },
+      { selector: tocRailLink, main: MAIN },
     );
 
     expect(state.total).toBeGreaterThan(0);
@@ -512,7 +512,7 @@ test.describe("the component catalog's rails", () => {
   });
 });
 
-const TOC_TOGGLE = `${TOC_SCOPE} [data-slot~='navbar-toggle']`;
+const tocToggle = `${TOC_SCOPE} [data-slot~='navbar-toggle']`;
 const HIT_TARGET_FLOOR = 32;
 
 test.describe("the table of contents as a column", () => {
@@ -554,7 +554,7 @@ test.describe("the table of contents as a column", () => {
 
   test("shrinks to the toggle's own box when the rail is closed, leaving the control that reopens it hittable", async ({ page }) => {
     await page.goto("/showcase/ui");
-    await page.click(TOC_TOGGLE);
+    await page.click(tocToggle);
 
     const collapsed = await page.evaluate(
       ({ scope, toggle, rail, floor }) => {
@@ -569,7 +569,7 @@ test.describe("the table of contents as a column", () => {
           clearsHitTarget: box.width >= floor && box.height >= floor,
         };
       },
-      { scope: TOC_SCOPE, toggle: TOC_TOGGLE, rail: TOC_RAIL, floor: HIT_TARGET_FLOOR },
+      { scope: TOC_SCOPE, toggle: tocToggle, rail: TOC_RAIL, floor: HIT_TARGET_FLOOR },
     );
 
     expect(collapsed).toEqual({ open: false, columnIsTheToggle: true, clearsHitTarget: true });
@@ -658,20 +658,20 @@ test.describe("the two rails as edge drawers on a phone", () => {
   });
 });
 
-const CONTROLS_BAND = `${MAIN} [data-scope='show-controls']`;
-const BOUND_TEXT_INPUT = `${CONTROLS_BAND} [data-slot~='input'][data-field='text']`;
-const BOUND_SWITCH = `${CONTROLS_BAND} label[data-slot~='switch']:has([data-field='enabled'])`;
+const controlsBand = `${MAIN} [data-scope='show-controls']`;
+const boundTextInput = `${controlsBand} [data-slot~='input'][data-field='text']`;
+const boundSwitch = `${controlsBand} label[data-slot~='switch']:has([data-field='enabled'])`;
 
 function readout(page: Page, field: string): Promise<string | null> {
-  return page.textContent(`${CONTROLS_BAND} [data-bind-text='${field}']`);
+  return page.textContent(`${controlsBand} [data-bind-text='${field}']`);
 }
 
 test.describe("the showcase's bound-control band", () => {
   test("mirrors what the reader types into the bound text input", async ({ page }) => {
     await page.goto("/showcase/ui/runtime");
-    expect(await readout(page, "text")).toBe(await page.locator(BOUND_TEXT_INPUT).inputValue());
+    expect(await readout(page, "text")).toBe(await page.locator(boundTextInput).inputValue());
 
-    await page.fill(BOUND_TEXT_INPUT, "Grace Hopper");
+    await page.fill(boundTextInput, "Grace Hopper");
 
     await expect.poll(() => readout(page, "text")).toBe("Grace Hopper");
   });
@@ -680,15 +680,15 @@ test.describe("the showcase's bound-control band", () => {
     await page.goto("/showcase/ui/runtime");
     expect(await readout(page, "enabled")).toBe("on");
 
-    await page.click(BOUND_SWITCH);
+    await page.click(boundSwitch);
     await expect.poll(() => readout(page, "enabled")).toBe("off");
 
-    await page.click(BOUND_SWITCH);
+    await page.click(boundSwitch);
     await expect.poll(() => readout(page, "enabled")).toBe("on");
   });
 });
 
-const THEME_TOGGLE = `${MAIN} [data-scope='theme'] button`;
+const themeToggle = `${MAIN} [data-scope='theme'] button`;
 
 async function paintedToken(page: Page, token: string): Promise<string> {
   return page.evaluate((name) => {
@@ -710,7 +710,7 @@ test.describe("the showcase's theme toggle", () => {
   test("cycles the document's preference system, light, dark, and back to system", async ({ page }) => {
     await page.goto("/showcase/ui/chrome");
     const root = page.locator("html");
-    const toggle = page.locator(THEME_TOGGLE).first();
+    const toggle = page.locator(themeToggle).first();
 
     const seen = [await root.getAttribute("data-theme-preference")];
     for (let i = 0; i < 3; i++) {
@@ -726,7 +726,7 @@ test.describe("the showcase's theme toggle", () => {
   test("re-maps the painted tokens through the dark class, and hands them back when the preference returns to a light system", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/showcase/ui/chrome");
-    const toggle = page.locator(THEME_TOGGLE).first();
+    const toggle = page.locator(themeToggle).first();
     const system = await themeState(page);
 
     await toggle.click();
@@ -746,12 +746,12 @@ test.describe("the showcase's theme toggle", () => {
   });
 });
 
-const NAVBAR_BAND = `${MAIN} [data-scope='show-navbar']`;
-const ADMIN_FILTER = `${NAVBAR_BAND} button[data-filters='user admin']`;
-const SIGNED_OUT_FILTER = `${NAVBAR_BAND} button[data-filters='']`;
+const navbarBand = `${MAIN} [data-scope='show-navbar']`;
+const adminFilter = `${navbarBand} button[data-filters='user admin']`;
+const signedOutFilter = `${navbarBand} button[data-filters='']`;
 const DEMO_ADMIN_LINK = "#show-navbar-top a[data-filter='admin']";
-const TOOLBAR_RAIL = `${MAIN} #show-toolbar-rail`;
-const TOOLBAR_PANEL = `${MAIN} [data-ref='toolbar-panel']`;
+const toolbarRail = `${MAIN} #show-toolbar-rail`;
+const toolbarPanel = `${MAIN} [data-ref='toolbar-panel']`;
 
 function chromeFilterState(page: Page): Promise<{ adminHidden: boolean; tocHidden: boolean[] }> {
   return page.evaluate(
@@ -759,7 +759,7 @@ function chromeFilterState(page: Page): Promise<{ adminHidden: boolean; tocHidde
       adminHidden: (document.querySelector<HTMLElement>(link)?.hidden ?? true) === true,
       tocHidden: [...document.querySelectorAll<HTMLElement>(toc)].map((el) => el.hidden === true),
     }),
-    { link: DEMO_ADMIN_LINK, toc: TOC_LINK },
+    { link: DEMO_ADMIN_LINK, toc: tocRailLink },
   );
 }
 
@@ -772,7 +772,7 @@ function primaryNavItems(page: Page): Promise<Array<{ href: string | null; hidde
   );
 }
 
-const panelHidden = (page: Page) => page.evaluate((selector) => document.querySelector<HTMLElement>(selector)?.hidden, TOOLBAR_PANEL);
+const panelHidden = (page: Page) => page.evaluate((selector) => document.querySelector<HTMLElement>(selector)?.hidden, toolbarPanel);
 
 test.describe("the showcase's chrome band", () => {
   test("shows and re-hides the filtered demo link as the filter buttons publish tokens, leaving the table of contents alone", async ({ page }) => {
@@ -781,10 +781,10 @@ test.describe("the showcase's chrome band", () => {
     const untouched = initial.tocHidden.map(() => false);
     expect(initial).toEqual({ adminHidden: true, tocHidden: untouched });
 
-    await page.click(ADMIN_FILTER);
+    await page.click(adminFilter);
     await expect.poll(() => chromeFilterState(page)).toEqual({ adminHidden: false, tocHidden: untouched });
 
-    await page.click(SIGNED_OUT_FILTER);
+    await page.click(signedOutFilter);
     await expect.poll(() => chromeFilterState(page)).toEqual({ adminHidden: true, tocHidden: untouched });
   });
 
@@ -793,7 +793,7 @@ test.describe("the showcase's chrome band", () => {
     const rendered = await primaryNavItems(page);
     expect(rendered.length).toBeGreaterThan(0);
 
-    await page.click(ADMIN_FILTER);
+    await page.click(adminFilter);
     await expect.poll(() => chromeFilterState(page)).toMatchObject({ adminHidden: false });
 
     expect(await primaryNavItems(page)).toEqual(rendered);
@@ -803,10 +803,10 @@ test.describe("the showcase's chrome band", () => {
     await page.goto("/showcase/ui/chrome");
     expect(await panelHidden(page)).toBe(false);
 
-    await page.click(`${TOOLBAR_RAIL} [data-ref='toggle']`);
+    await page.click(`${toolbarRail} [data-ref='toggle']`);
     await expect.poll(() => panelHidden(page)).toBe(true);
 
-    await page.click(`${TOOLBAR_RAIL} [data-ref='reset']`);
+    await page.click(`${toolbarRail} [data-ref='reset']`);
     await expect.poll(() => panelHidden(page)).toBe(false);
   });
 });

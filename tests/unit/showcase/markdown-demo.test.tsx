@@ -8,10 +8,10 @@ import { readAttribute, readAttributes, findElement, readInnerMarkup, render, fi
 
 import { MarkdownDemo } from "../../../src/showcase/views/markdown-demo";
 
-const TASKS = { source: "- [ ] a\n- [x] b", rendering: markSafeHtml("<ul>t</ul>"), done: 1, total: 2 };
+const tasks = { source: "- [ ] a\n- [x] b", rendering: markSafeHtml("<ul>t</ul>"), done: 1, total: 2 };
 
 const page = () =>
-  render(<MarkdownDemo data={{ source: "a < b & c", preview: markSafeHtml("<p>x</p>"), tasks: TASKS, pages: { "theme customizer": "/t" } }} />);
+  render(<MarkdownDemo data={{ source: "a < b & c", preview: markSafeHtml("<p>x</p>"), tasks: tasks, pages: { "theme customizer": "/t" } }} />);
 
 describe("MarkdownDemo", () => {
   it("heads the page Markdown", async () => {

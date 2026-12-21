@@ -11,7 +11,7 @@ import { v } from "@y-core/forge/validation";
 
 import { defineAction, definePage } from "../../app/handlers";
 import type { AppEnv } from "../../app/types";
-import { database } from "../../db/mod";
+import { database } from "../../db/app/db";
 import { NOTES_SHOWN, NoteFormSchema, NotesQuerySchema } from "../model/notes";
 import type { NotesPageData, NoteTopic } from "../model/types";
 import { showcaseRouteMap } from "../routes";

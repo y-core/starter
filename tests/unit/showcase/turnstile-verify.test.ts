@@ -34,7 +34,7 @@ const createVerifyApp = () => {
   return app;
 };
 
-const GUARDED_ENV = { ...CONFIG_ENV, SHOWCASE_RATE_LIMITER: createAdmittingLimiter() } as unknown as AppEnv;
+const guardedEnv = { ...CONFIG_ENV, SHOWCASE_RATE_LIMITER: createAdmittingLimiter() } as unknown as AppEnv;
 
 const post = async (fields: Record<string, string>) => {
   const body = new FormData();
@@ -44,7 +44,7 @@ const post = async (fields: Record<string, string>) => {
     "CF-Connecting-IP": "203.0.113.1",
     "X-CSRF-Token": await issueTestCsrfToken(APP_KEY, new URL(VERIFY_URL).pathname),
   };
-  return createVerifyApp().request(VERIFY_URL, { method: "POST", body, headers }, GUARDED_ENV);
+  return createVerifyApp().request(VERIFY_URL, { method: "POST", body, headers }, guardedEnv);
 };
 
 const alertParts = (html: string) => [

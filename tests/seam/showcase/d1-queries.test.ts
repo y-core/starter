@@ -11,9 +11,9 @@ import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
 import { createShowcaseEnv } from "./env";
 
-const PAGE_URL = `${SITE_ORIGIN}/showcase/platform/d1`;
+const pageUrl = `${SITE_ORIGIN}/showcase/platform/d1`;
 const WRITE_PATH = "/showcase/platform/d1/notes";
-const WRITE_URL = `${SITE_ORIGIN}${WRITE_PATH}`;
+const writeUrl = `${SITE_ORIGIN}${WRITE_PATH}`;
 const OVERLOADED = "D1_ERROR: D1 DB is overloaded. Too many requests queued.";
 const FAILED_NOTICE = "classifyD1Error classified the failure as <code>overloaded</code>.";
 const IDS_SQL = "SELECT id FROM showcase_notes WHERE topic = ? ORDER BY id DESC LIMIT ?";
@@ -68,7 +68,7 @@ const FORM_POST = {
 
 async function post(env: AppEnv, fields: Record<string, string>, headers: Record<string, string> = {}): Promise<Response> {
   const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await issueTestCsrfToken(APP_KEY, WRITE_PATH), ...fields }).toString();
-  return app.request(WRITE_URL, { method: "POST", body, headers: { ...FORM_POST, ...headers } }, env);
+  return app.request(writeUrl, { method: "POST", body, headers: { ...FORM_POST, ...headers } }, env);
 }
 
 const inserts = (db: ReturnType<typeof notesDb>["db"]) => db.calls.filter((call) => call.sql.startsWith("INSERT"));
@@ -113,7 +113,7 @@ describe("GET /showcase/platform/d1", () => {
     const newer = stored("idea", "Newer idea");
     const { db } = notesDb([older, newer, stored("praise", "Not an idea")]);
 
-    const res = await app.request(PAGE_URL, {}, createShowcaseEnv({ DB: db }));
+    const res = await app.request(pageUrl, {}, createShowcaseEnv({ DB: db }));
     const html = await res.text();
 
     expect([res.status, res.headers.get("content-type"), res.headers.get("cache-control")]).toEqual([200, "text/html; charset=utf-8", "no-store"]);
@@ -128,7 +128,7 @@ describe("GET /showcase/platform/d1", () => {
   it("reads the ids, then every row in one row-loader statement", async () => {
     const { db } = notesDb([stored("idea", "One"), stored("idea", "Two"), stored("idea", "Three")]);
 
-    await app.request(PAGE_URL, {}, createShowcaseEnv({ DB: db }));
+    await app.request(pageUrl, {}, createShowcaseEnv({ DB: db }));
 
     expect(db.calls.filter((call) => call.sql.includes("showcase_notes")).map((call) => call.sql)).toEqual([IDS_SQL, ROWS_SQL]);
   });
@@ -136,7 +136,7 @@ describe("GET /showcase/platform/d1", () => {
   it("shows the topic the query names, and its empty notice", async () => {
     const { db } = notesDb([stored("idea", "An idea")]);
 
-    const res = await app.request(`${PAGE_URL}?topic=question`, {}, createShowcaseEnv({ DB: db }));
+    const res = await app.request(`${pageUrl}?topic=question`, {}, createShowcaseEnv({ DB: db }));
     const board = boardOf(await res.text());
 
     expect(res.status).toBe(200);
@@ -146,7 +146,7 @@ describe("GET /showcase/platform/d1", () => {
   });
 
   it("refuses a topic no link can produce with 400", async () => {
-    const res = await app.request(`${PAGE_URL}?topic=nope`, {}, createShowcaseEnv({ DB: notesDb().db }));
+    const res = await app.request(`${pageUrl}?topic=nope`, {}, createShowcaseEnv({ DB: notesDb().db }));
 
     expect([res.status, await res.text()]).toEqual([400, "Bad Request"]);
   });
@@ -154,7 +154,7 @@ describe("GET /showcase/platform/d1", () => {
   it("answers 503 naming the kind classifyD1Error gave a failed read", async () => {
     const { db } = notesDb([stored("idea", "Unreachable")], () => new Error(OVERLOADED));
 
-    const res = await app.request(PAGE_URL, {}, createShowcaseEnv({ DB: db }));
+    const res = await app.request(pageUrl, {}, createShowcaseEnv({ DB: db }));
     const board = boardOf(await res.text());
 
     expect(res.status).toBe(503);
@@ -229,7 +229,7 @@ describe("POST /showcase/platform/d1/notes", () => {
         async (env) => {
           const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await issueTestCsrfToken(APP_KEY, WRITE_PATH), topic: "idea", body: "x" });
           const headers = { "Content-Type": "application/x-www-form-urlencoded", "CF-Connecting-IP": "203.0.113.1" };
-          return app.request(WRITE_URL, { method: "POST", body: body.toString(), headers }, env);
+          return app.request(writeUrl, { method: "POST", body: body.toString(), headers }, env);
         },
         403,
       ],
@@ -252,7 +252,7 @@ describe("POST /showcase/platform/d1/notes", () => {
       ],
       [
         "a post carrying no CSRF token with 403",
-        (env) => app.request(WRITE_URL, { method: "POST", body: "topic=idea&body=x", headers: FORM_POST }, env),
+        (env) => app.request(writeUrl, { method: "POST", body: "topic=idea&body=x", headers: FORM_POST }, env),
         403,
       ],
       [
@@ -263,7 +263,7 @@ describe("POST /showcase/platform/d1/notes", () => {
             topic: "idea",
             body: "x",
           });
-          return app.request(WRITE_URL, { method: "POST", body: body.toString(), headers: FORM_POST }, env);
+          return app.request(writeUrl, { method: "POST", body: body.toString(), headers: FORM_POST }, env);
         },
         403,
       ],
@@ -289,7 +289,7 @@ describe("POST /showcase/platform/d1/notes", () => {
       const { "CF-Connecting-IP": _absent, ...headers } = FORM_POST;
       const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await issueTestCsrfToken(APP_KEY, WRITE_PATH), topic: "idea", body: "x" });
 
-      const res = await app.request(WRITE_URL, { method: "POST", body: body.toString(), headers }, createShowcaseEnv({ DB: db }));
+      const res = await app.request(writeUrl, { method: "POST", body: body.toString(), headers }, createShowcaseEnv({ DB: db }));
 
       expect([res.status, await res.text()]).toEqual([503, "Service Unavailable"]);
       expect(inserts(db)).toEqual([]);
@@ -297,7 +297,7 @@ describe("POST /showcase/platform/d1/notes", () => {
   });
 
   it("is not served to a GET", async () => {
-    const res = await app.request(WRITE_URL, {}, createShowcaseEnv({ DB: notesDb().db }));
+    const res = await app.request(writeUrl, {}, createShowcaseEnv({ DB: notesDb().db }));
 
     expect(res.status).toBe(404);
   });

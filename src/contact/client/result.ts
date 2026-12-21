@@ -1,7 +1,7 @@
 import { announce } from "@y-core/forge/ui/client";
 import { ANNOUNCE_FAILURE_ATTR } from "@y-core/forge/ui/contracts";
 
-/** The channel the contact form's outcome is spoken on, its own so it never cancels one of forge's. */
+/** The announce channel the contact form's outcome is spoken on. */
 export const CONTACT_RESULT_CHANNEL = "contact-result";
 
 // Forge speaks a failure banner, the 503 panel included, on its own channel; only the success

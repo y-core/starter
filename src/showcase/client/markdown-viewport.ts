@@ -13,7 +13,7 @@ import {
   MARKDOWN_VIEWPORT_SCROLLER_REF,
   MARKDOWN_VIEWPORT_SOURCE_REF,
 } from "../model/markdown-contract";
-import { resolveWikiPage, SHOWCASE_SYNTAX } from "../model/markdown-syntax";
+import { resolveWikiPage, showcaseSyntax } from "../model/markdown-syntax";
 import type { WikiPages } from "../model/types";
 import { createDraftAutosave } from "./markdown-autosave";
 
@@ -30,7 +30,7 @@ function readPages(pane: Element): WikiPages {
 
 function wikiLinkSpans(text: string, pages: WikiPages): DialectSpan[] {
   const spans: DialectSpan[] = [];
-  walkMarkdown(parseMarkdown(text, SHOWCASE_SYNTAX), (node, { base }) => {
+  walkMarkdown(parseMarkdown(text, showcaseSyntax), (node, { base }) => {
     if (node.type !== "wikiLink") return undefined;
     const href = resolveWikiPage(pages, node.target);
     spans.push({

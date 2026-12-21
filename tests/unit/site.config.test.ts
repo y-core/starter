@@ -14,10 +14,10 @@ import * as showcaseRouting from "../../src/showcase/routes"; /* feature:showcas
 
 type RouteMap = Parameters<typeof listRoutePaths>[0];
 
-const SITE_CONFIG = new URL("../../config/site.config.ts", import.meta.url).href;
-const WEBMANIFEST = new URL("../../public/static/site.webmanifest", import.meta.url);
+const siteConfigUrl = new URL("../../config/site.config.ts", import.meta.url).href;
+const webmanifestUrl = new URL("../../public/static/site.webmanifest", import.meta.url);
 
-const site = ((await import(SITE_CONFIG)) as { siteConfig: SiteConfig }).siteConfig;
+const site = ((await import(siteConfigUrl)) as { siteConfig: SiteConfig }).siteConfig;
 const zone = resolveSiteConfig(site).zone;
 if (zone === null) throw new Error("config/site.config.ts declares no zone block");
 
@@ -98,7 +98,7 @@ describe("config/site.config.ts zone rules", () => {
   }
 
   it("admits the built assets, every icon link, every webmanifest icon and the service worker", () => {
-    const manifest = JSON.parse(readFileSync(WEBMANIFEST, "utf-8")) as { icons: ReadonlyArray<{ src: string }> };
+    const manifest = JSON.parse(readFileSync(webmanifestUrl, "utf-8")) as { icons: ReadonlyArray<{ src: string }> };
     const paths = [
       assets.path("css/main.css"),
       assets.path("js/main.js"),

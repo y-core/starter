@@ -21,12 +21,12 @@ import { createAdmittingLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = { ...createMinimumEnv(), RATE_LIMITER: createAdmittingLimiter() } as unknown as AppEnv;
+const minimumEnv = { ...createMinimumEnv(), RATE_LIMITER: createAdmittingLimiter() } as unknown as AppEnv;
 
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
 const EMAIL_API_URL = "https://api.mailchannels.net/tx/v1/send";
-const TURNSTILE_URL = `${TURNSTILE_ORIGIN}/turnstile/v0/siteverify`;
+const turnstileUrl = `${TURNSTILE_ORIGIN}/turnstile/v0/siteverify`;
 
 const SUCCESS_HTML =
   '<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-success)] [--tone-fg:var(--color-success-foreground)] [--tone-text:var(--color-success-text)] [--tone-soft:var(--color-status-success-subtle)] [--tone-soft-fg:var(--color-status-success-subtle-foreground)] [--tone-soft-border:var(--color-status-success-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-success><p>Thanks. We&#39;ll review your note and get back to you soon.</p></div>';
@@ -37,7 +37,7 @@ beforeAll(() => {
   savedFetch = globalThis.fetch;
   globalThis.fetch = async (url, ...args) => {
     if (url.toString() === EMAIL_API_URL) return new Response(null, { status: 202 });
-    if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
+    if (url.toString() === turnstileUrl) return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
     return savedFetch(url, ...args);
   };
 });
@@ -47,7 +47,7 @@ afterAll(() => {
 });
 
 async function homeHtml(): Promise<string> {
-  return (await app.request("/", {}, MINIMUM_ENV)).text();
+  return (await app.request("/", {}, minimumEnv)).text();
 }
 
 function anchors(html: string): { markup: string; attrs: Record<string, string>; label: string }[] {
@@ -74,7 +74,7 @@ function submit(token: string): Promise<Response> {
       },
       body: body.toString(),
     },
-    MINIMUM_ENV,
+    minimumEnv,
   );
 }
 
@@ -160,7 +160,7 @@ describe("a wrong method on POST /api/contact", () => {
           },
           body: "{}",
         },
-        MINIMUM_ENV,
+        minimumEnv,
       );
 
       expect(res.status).toBe(404);

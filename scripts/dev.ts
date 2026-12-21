@@ -7,7 +7,7 @@ import process from "node:process";
 import { buildDevProfile } from "@y-core/forge/tooling/cf"; // feature:auth
 import { CliError } from "@y-core/forge/tooling/cli"; // feature:auth
 
-import { AUTH_FORGE_DIR, hasAuthForge } from "../config/auth-forge"; // feature:auth
+import { authForgeDir, hasAuthForge } from "../config/auth-forge"; // feature:auth
 
 // Wrangler already writes all it prints to a per-run file; a directory here keeps its naming and old-file cleanup, and no tee costs it the TTY.
 const STARTER_LOG_DIR = ".wrangler/logs";
@@ -63,7 +63,7 @@ async function healthy(ip: string): Promise<boolean> {
 
 async function startAuthForge(): Promise<boolean> {
   if (!hasAuthForge()) {
-    console.error(`dev: auth-forge not found at ${AUTH_FORGE_DIR}: set AUTH_FORGE_DIR to its checkout`);
+    console.error(`dev: auth-forge not found at ${authForgeDir}: set AUTH_FORGE_DIR to its checkout`);
     return false;
   }
   let launch: { issuer: string; ip: string };
@@ -79,7 +79,7 @@ async function startAuthForge(): Promise<boolean> {
   const args = ["run", "dev", "--", "--ip", ip, "--port", String(AUTH_FORGE_PORT), "--origin", issuer];
   // Its own process group and no stdin: the terminal's keys and Ctrl-C belong to starter's wrangler, and this
   // script stops auth-forge's whole group, the wrangler under `bun run` included.
-  const child = spawn("bun", args, { cwd: AUTH_FORGE_DIR, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn("bun", args, { cwd: authForgeDir, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   const logPath = join(process.cwd(), AUTH_FORGE_LOG);
   mkdirSync(dirname(logPath), { recursive: true });
   const log = openSync(logPath, "w");

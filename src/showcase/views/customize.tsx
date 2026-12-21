@@ -155,7 +155,7 @@ const ScaleRow: FC<{ id: string; scale: Scale<string> }> = ({ id, scale }) => (
   </tbody>
 );
 
-const BANDS = STEP_SEGMENTS.map((segment, i) => {
+const bands = STEP_SEGMENTS.map((segment, i) => {
   const from = STEP_SEGMENTS.slice(0, i).reduce((steps, earlier) => steps + earlier.span, 1);
   return { ...segment, from, to: from + segment.span - 1 };
 });
@@ -168,11 +168,11 @@ const ScalePreviewSection: FC<{ theme: GeneratedTheme }> = ({ theme }) => (
     <div class='overflow-x-auto'>
       <table class='w-full min-w-176 table-fixed border-separate border-spacing-0'>
         <caption class='sr-only'>
-          {`Every generated step, grouped as ${BANDS.map((band) => `${band.label.toLowerCase()} at steps ${band.from} to ${band.to}`).join(", ")}. Rows: ${SCALE_ROWS.map((row) => row.label.toLowerCase()).join(", then ")}`}
+          {`Every generated step, grouped as ${bands.map((band) => `${band.label.toLowerCase()} at steps ${band.from} to ${band.to}`).join(", ")}. Rows: ${SCALE_ROWS.map((row) => row.label.toLowerCase()).join(", then ")}`}
         </caption>
         <thead>
           <tr>
-            {BANDS.map((band, i) => (
+            {bands.map((band, i) => (
               <th
                 scope='colgroup'
                 colspan={band.span}

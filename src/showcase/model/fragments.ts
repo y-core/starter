@@ -116,7 +116,7 @@ const TABLE_ROWS: readonly TableRow[] = [
 const TABLE_PAGE_SIZE = 6;
 
 /** How many pages the paginated table holds. @public */
-export const TABLE_PAGES = Math.ceil(TABLE_ROWS.length / TABLE_PAGE_SIZE);
+export const tablePages = Math.ceil(TABLE_ROWS.length / TABLE_PAGE_SIZE);
 
 const CATEGORY_ITEMS: Readonly<Record<DependentCategory, readonly string[]>> = {
   fruit: ["Apple", "Banana", "Cherry", "Mango", "Papaya"],
@@ -129,7 +129,7 @@ export const SearchQuerySchema = v.object({ q: v.optional(v.pipe(v.string(), v.m
 
 /** The paginated table's query: an absent page is the first, and a page outside the table is refused. @public */
 export const PaginateQuerySchema = v.object({
-  page: v.optional(v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), v.integer(), v.minValue(1), v.maxValue(TABLE_PAGES)), "1"),
+  page: v.optional(v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), v.integer(), v.minValue(1), v.maxValue(tablePages)), "1"),
 });
 
 /** The dependent select's query. @public */
@@ -145,10 +145,10 @@ export function showcaseSearch(q: string): SearchData {
 export function showcaseTablePage(page: number): PaginateData {
   return {
     page,
-    pages: TABLE_PAGES,
+    pages: tablePages,
     rows: TABLE_ROWS.slice((page - 1) * TABLE_PAGE_SIZE, page * TABLE_PAGE_SIZE),
     previous: page > 1 ? page - 1 : null,
-    next: page < TABLE_PAGES ? page + 1 : null,
+    next: page < tablePages ? page + 1 : null,
   };
 }
 

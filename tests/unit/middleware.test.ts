@@ -13,7 +13,7 @@ import { configStore, originPolicy, resolveCsrfRing, securityHeaders } from "../
 import { RATELIMITS } from "../../src/app/env.schema";
 import { registerMiddleware } from "../../src/app/middleware";
 import type { AppCsrfScope, AppEnv, AppLogChannels } from "../../src/app/types";
-import { createRateLimitMiddleware, rateLimitPolicy } from "../../src/rate-limit/mod";
+import { createRateLimitMiddleware, rateLimitPolicy } from "../../src/rate-limit/app/middleware";
 import { APP_KEY, CONFIG_ENV } from "../env";
 import { createAdmittingLimiter, createSpentLimiter } from "../limiter";
 
@@ -29,16 +29,16 @@ const FORM = "application/x-www-form-urlencoded";
 
 const POST_PATH = "/probe-post";
 
-const QUIET_APP_LOGGER = createLogger("app", { channels: [createQuietChannel()] });
+const quietAppLogger = createLogger("app", { channels: [createQuietChannel()] });
 
-const KV_ONLY: AppLogChannels = (env) => (env.LOGS_KV ? [createKvLogChannel(env.LOGS_KV)] : []);
+const selectKvLogChannels: AppLogChannels = (env) => (env.LOGS_KV ? [createKvLogChannel(env.LOGS_KV)] : []);
 
-const TRAIL = createContextVar<string[]>("middlewareTrail");
+const middlewareTrail = createContextVar<string[]>("middlewareTrail");
 
 function mark(name: string): Middleware {
   return (context, next) => {
     const c = getAppContext(context);
-    TRAIL.set(c, [...(TRAIL.getOptional(c) ?? []), name]);
+    middlewareTrail.set(c, [...(middlewareTrail.getOptional(c) ?? []), name]);
     return next();
   };
 }
@@ -46,12 +46,12 @@ function mark(name: string): Middleware {
 const cookieSession = () => createAnonymousSession<AppEnv>({ storage: "cookie", ring: resolveCsrfRing });
 
 function appWith(contributions: readonly MiddlewareContribution<AppEnv>[], scopes: readonly AppCsrfScope[] = []) {
-  const app = createApp<AppEnv>({ config: configStore, logger: QUIET_APP_LOGGER });
-  registerMiddleware(app, securityHeaders, KV_ONLY, contributions, scopes);
-  mapHandler(app, "GET", "/probe", (context) => Response.json(TRAIL.getOptional(getAppContext(context)) ?? []));
+  const app = createApp<AppEnv>({ config: configStore, logger: quietAppLogger });
+  registerMiddleware(app, securityHeaders, selectKvLogChannels, contributions, scopes);
+  mapHandler(app, "GET", "/probe", (context) => Response.json(middlewareTrail.getOptional(getAppContext(context)) ?? []));
   mapHandler(app, "GET", "/session", (context) => new Response(sessionCtx.get(getAppContext(context)).id));
   for (const path of [POST_PATH, "/unbound-a", "/unbound-b", "/excluded-a", "/excluded-b"]) {
-    mapHandler(app, "POST", path, (context) => Response.json(TRAIL.getOptional(getAppContext(context)) ?? []));
+    mapHandler(app, "POST", path, (context) => Response.json(middlewareTrail.getOptional(getAppContext(context)) ?? []));
   }
   return app;
 }
@@ -416,8 +416,8 @@ describe("registerMiddleware — log redaction", () => {
   let records: StoredRecord[] = [];
 
   beforeAll(async () => {
-    const app = createApp<AppEnv>({ config: configStore, logger: QUIET_APP_LOGGER });
-    registerMiddleware(app, securityHeaders, KV_ONLY, []);
+    const app = createApp<AppEnv>({ config: configStore, logger: quietAppLogger });
+    registerMiddleware(app, securityHeaders, selectKvLogChannels, []);
     mapHandler(app, "GET", "/probe-log", (context) => {
       requestLog.get(getAppContext(context)).info("redaction.probe", { ...SENSITIVE, submission: SUBMISSION, ...PLAIN });
       return new Response(null, { status: 204 });

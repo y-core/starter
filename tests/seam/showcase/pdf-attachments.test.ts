@@ -9,7 +9,7 @@ import { attachedInvoicePdf } from "../../../src/showcase/views/invoice-pdf";
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = createMinimumEnv();
+const minimumEnv = createMinimumEnv();
 
 const termsOf = (html: string) => {
   const terms = findElements(html, "dt").map(readInnerMarkup);
@@ -22,11 +22,11 @@ const cellsOf = (html: string) => findElements(html, "tr").map((row) => findElem
 const DOWNLOAD_URL = "https://example.com/showcase/pdf/attachments/download";
 const PAGE_URL = "https://example.com/showcase/pdf/attachments";
 
-const fetchDownload = () => app.request(DOWNLOAD_URL, {}, MINIMUM_ENV);
+const fetchDownload = () => app.request(DOWNLOAD_URL, {}, minimumEnv);
 
 const bytesOf = async (res: Response) => new Uint8Array(await res.arrayBuffer());
 
-const ATTACHED_JSON = new TextEncoder().encode(JSON.stringify(SHOWCASE_INVOICE));
+const attachedJson = new TextEncoder().encode(JSON.stringify(SHOWCASE_INVOICE));
 
 async function renderWith(data: ReturnType<typeof invoiceAttachment>) {
   const { document, options } = attachedInvoicePdf(summarizeInvoice(SHOWCASE_INVOICE), data);
@@ -55,7 +55,7 @@ describe("GET /showcase/pdf/attachments/download", () => {
         modified: new Date("2026-10-21T00:00:00Z"),
       },
     ]);
-    expect(read.data[0]?.bytes).toEqual(ATTACHED_JSON);
+    expect(read.data[0]?.bytes).toEqual(attachedJson);
   });
 });
 
@@ -69,14 +69,14 @@ describe("readAttachedInvoice", () => {
         mime: "application/json",
         relationship: "Data",
         modified: new Date("2026-10-21T00:00:00Z"),
-        size: ATTACHED_JSON.length,
+        size: attachedJson.length,
       },
       invoice: summarizeInvoice(SHOWCASE_INVOICE),
     });
   });
 
   it("fails on the plain invoice, which attaches nothing, rather than answering empty data", async () => {
-    const plain = await bytesOf(await app.request("https://example.com/showcase/pdf", {}, MINIMUM_ENV));
+    const plain = await bytesOf(await app.request("https://example.com/showcase/pdf", {}, minimumEnv));
     const failure = { ok: false, error: new Error("the catalog carries no /EmbeddedFiles name tree") };
     expect(await readPdfAttachments(plain)).toEqual(failure);
     expect(await readAttachedInvoice(plain)).toEqual(failure);
@@ -95,7 +95,7 @@ describe("readAttachedInvoice", () => {
 
 describe("GET /showcase/pdf/attachments", () => {
   it("renders the file it read back and the invoice values its JSON carries", async () => {
-    const res = await app.request(PAGE_URL, {}, MINIMUM_ENV);
+    const res = await app.request(PAGE_URL, {}, minimumEnv);
     expect(res.status).toBe(200);
     const main = findElement(await res.text(), "main");
     expect(termsOf(findElement(main, "section", 'id="attached-file"'))).toEqual([
@@ -103,7 +103,7 @@ describe("GET /showcase/pdf/attachments", () => {
       ["Type", "application/json"],
       ["Relationship", "Data"],
       ["Modified", "2026-10-21T00:00:00.000Z"],
-      ["Size", `${ATTACHED_JSON.length} bytes`],
+      ["Size", `${attachedJson.length} bytes`],
     ]);
     expect(termsOf(findElement(main, "section", 'id="attached-invoice"'))).toEqual([
       ["Invoice", "FS-2026-0042"],
@@ -119,7 +119,7 @@ describe("GET /showcase/pdf/attachments", () => {
   });
 
   it("links the download it read the data from", async () => {
-    const link = findElement(await (await app.request(PAGE_URL, {}, MINIMUM_ENV)).text(), "a", 'href="/showcase/pdf/attachments/download"');
+    const link = findElement(await (await app.request(PAGE_URL, {}, minimumEnv)).text(), "a", 'href="/showcase/pdf/attachments/download"');
     expect([readAttributes(link), readInnerMarkup(link)]).toEqual([
       { "data-slot": "link", "data-tone": "primary", "data-decoration": "underline", href: "/showcase/pdf/attachments/download" },
       "Download the invoice with its data attached",

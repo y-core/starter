@@ -52,7 +52,7 @@ import {
   NAV_DRAWER_QUERY,
   NAV_DRAWER_REF,
   ROVING_GROUP_REF,
-  ROVING_ITEM_SELECTOR,
+  rovingItemSelector,
 } from "../model/focus-demo-contract";
 import {
   LAZY_DEMO_REF,
@@ -178,7 +178,7 @@ registerScope(SHOW_SCOPES.rovingFocus, {
   setup: ({ root }) => {
     const group = root.querySelector<HTMLElement>(`[data-ref='${ROVING_GROUP_REF}']`);
     if (!group) return;
-    return mountRovingFocus(group, { items: ROVING_ITEM_SELECTOR, orientation: "vertical", typeahead: true });
+    return mountRovingFocus(group, { items: rovingItemSelector, orientation: "vertical", typeahead: true });
   },
 });
 

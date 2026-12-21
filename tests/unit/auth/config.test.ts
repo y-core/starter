@@ -7,7 +7,7 @@ const COMPLETE_ENV: Record<string, string> = { SITE_ORIGIN: "https://example.com
 
 const CLIENT_ID = "01920000-0000-7000-8000-0000000000c1";
 // 32 bytes as unpadded base64url: 43 characters from the URL-safe alphabet.
-const CLIENT_SECRET = `${"Ab0_-".repeat(8)}xyz`;
+const clientSecret = `${"Ab0_-".repeat(8)}xyz`;
 
 function config(overrides: Record<string, string>) {
   return configStore.get({ ...COMPLETE_ENV, ...overrides });
@@ -34,23 +34,23 @@ describe("configStore — AUTH_CLIENT_ID", () => {
 
 describe("configStore — AUTH_CLIENT_SECRET", () => {
   it("accepts 43 base64url characters, and carries them", () => {
-    expect(config({ AUTH_CLIENT_SECRET: CLIENT_SECRET }).auth.clientSecret).toBe(CLIENT_SECRET);
+    expect(config({ AUTH_CLIENT_SECRET: clientSecret }).auth.clientSecret).toBe(clientSecret);
   });
 
   it("refuses a secret one character short", () => {
-    expect(() => config({ AUTH_CLIENT_SECRET: CLIENT_SECRET.slice(1) })).toThrow();
+    expect(() => config({ AUTH_CLIENT_SECRET: clientSecret.slice(1) })).toThrow();
   });
 
   it("refuses a secret one character too long", () => {
-    expect(() => config({ AUTH_CLIENT_SECRET: `${CLIENT_SECRET}A` })).toThrow();
+    expect(() => config({ AUTH_CLIENT_SECRET: `${clientSecret}A` })).toThrow();
   });
 
   it("refuses standard base64's + and / in place of the URL-safe alphabet", () => {
-    expect(() => config({ AUTH_CLIENT_SECRET: `${CLIENT_SECRET.slice(2)}+/` })).toThrow();
+    expect(() => config({ AUTH_CLIENT_SECRET: `${clientSecret.slice(2)}+/` })).toThrow();
   });
 
   it("refuses padded base64", () => {
-    expect(() => config({ AUTH_CLIENT_SECRET: `${CLIENT_SECRET.slice(1)}=` })).toThrow();
+    expect(() => config({ AUTH_CLIENT_SECRET: `${clientSecret.slice(1)}=` })).toThrow();
   });
 
   it("refuses a deployment that configures no client secret", () => {

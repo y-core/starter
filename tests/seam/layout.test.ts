@@ -8,12 +8,12 @@ import { createMinimumEnv } from "./bindings";
 
 const BRAND = 'aria-label="Forge Studio — Home"';
 
-const MINIMUM_ENV = createMinimumEnv();
+const minimumEnv = createMinimumEnv();
 
 const NOINDEX = '<meta name="robots" content="noindex">';
 
 async function getHomeHtml(): Promise<string> {
-  const res = await app.request("/", {}, MINIMUM_ENV);
+  const res = await app.request("/", {}, minimumEnv);
   return res.text();
 }
 
@@ -26,7 +26,7 @@ describe("Layout — page meta", () => {
   });
 
   it("composes a page's own title with the site's, and drops the canonical it is noindex against", async () => {
-    const res = await app.request("/does-not-exist", {}, MINIMUM_ENV);
+    const res = await app.request("/does-not-exist", {}, minimumEnv);
     const text = await res.text();
     expect(res.status).toBe(404);
     expect(findElement(text, "title")).toBe("<title>Page not found — Forge Studio</title>");
@@ -35,7 +35,7 @@ describe("Layout — page meta", () => {
   });
 
   it("carries the site's shared description and OG tags onto a page that states neither", async () => {
-    const res = await app.request("/does-not-exist", {}, MINIMUM_ENV);
+    const res = await app.request("/does-not-exist", {}, minimumEnv);
     const text = await res.text();
     expect(findElement(text, "meta", 'property="og:title"')).toBe('<meta property="og:title" content="Forge Studio">');
     expect(findElement(text, "meta", 'property="og:type"')).toBe('<meta property="og:type" content="website">');
@@ -169,20 +169,20 @@ describe("Layout — the brand link on every page the shell renders", () => {
   });
 
   it("points the offline page's brand link at /", async () => {
-    const res = await app.request("/offline", {}, MINIMUM_ENV);
+    const res = await app.request("/offline", {}, minimumEnv);
     expect(res.status).toBe(200);
     expect(readAttribute(await res.text(), "href", BRAND)).toBe("/");
   });
 
   it("points the not-found page's brand link at /", async () => {
-    const res = await app.request("/unknown-page", {}, MINIMUM_ENV);
+    const res = await app.request("/unknown-page", {}, minimumEnv);
     expect(res.status).toBe(404);
     expect(readAttribute(await res.text(), "href", BRAND)).toBe("/");
   });
   // feature:showcase:begin
 
   it("points a slice page's brand link at /", async () => {
-    const res = await app.request("/showcase/ui", {}, MINIMUM_ENV);
+    const res = await app.request("/showcase/ui", {}, minimumEnv);
     expect(res.status).toBe(200);
     expect(readAttribute(await res.text(), "href", BRAND)).toBe("/");
   });

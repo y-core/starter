@@ -2,7 +2,7 @@
 export const SEEDED_TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
 
 /** The provisioning URI an authenticator app enrolled with the seeded secret would read, at forge's SHA-1, six-digit, 30-second defaults. */
-export const SEEDED_TOTP_URI = `otpauth://totp/seeded?secret=${SEEDED_TOTP_SECRET}&algorithm=SHA1&digits=6&period=30`;
+export const seededTotpUri = `otpauth://totp/seeded?secret=${SEEDED_TOTP_SECRET}&algorithm=SHA1&digits=6&period=30`;
 
 /** Each provisioned account: an auth-forge administrator or not, and its role on starter's client. */
 export const SEEDED_USERS = {

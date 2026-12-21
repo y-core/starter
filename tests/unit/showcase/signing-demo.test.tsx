@@ -10,7 +10,7 @@ import { SigningDemoView } from "../../../src/showcase/views/signing-demo";
 
 const SAMPLE = "4111 1111 1111 1111";
 
-const DEMO: SigningDemo = {
+const demo: SigningDemo = {
   sealing: {
     sample: SAMPLE,
     keyId: "kid12345",
@@ -46,7 +46,7 @@ const rowsOf = (html: string) => {
   return Array.from({ length: Math.max(terms.length, values.length) }, (_, at) => [terms[at], values[at]] as const);
 };
 
-const panelRows = async (id: string) => rowsOf(findElement(await render(<SigningDemoView data={DEMO} />), "section", `id="${id}"`));
+const panelRows = async (id: string) => rowsOf(findElement(await render(<SigningDemoView data={demo} />), "section", `id="${id}"`));
 
 describe("SigningDemoView", () => {
   it("shows the sealed sample opening, then each sealing refusal", async () => {
@@ -95,7 +95,7 @@ describe("SigningDemoView", () => {
   });
 
   it("shows the sealed sample only as the input and the opened value", async () => {
-    const html = await render(<SigningDemoView data={DEMO} />);
+    const html = await render(<SigningDemoView data={demo} />);
     expect(html.split(SAMPLE).length - 1).toBe(2);
   });
 });

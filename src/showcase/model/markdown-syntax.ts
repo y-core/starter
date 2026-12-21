@@ -4,7 +4,7 @@ import { CALLOUT_KINDS } from "./markdown-contract";
 import type { WikiPages } from "./types";
 
 /** The showcase dialect — wiki links and callouts over CommonMark and GFM — parsed alike by the server renderer and the editor. @internal */
-export const SHOWCASE_SYNTAX = defineMarkdownSyntax({
+export const showcaseSyntax = defineMarkdownSyntax({
   inline: [createWikiLinkConstruct({ embedId: () => null })],
   blocks: [createCalloutTransform(CALLOUT_KINDS)],
 });

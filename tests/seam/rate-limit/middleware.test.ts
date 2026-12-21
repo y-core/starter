@@ -5,7 +5,7 @@ import { createRateLimiter } from "@y-core/forge/security";
 
 import { securityHeaders } from "../../../src/app/config";
 import type { AppEnv } from "../../../src/app/types";
-import { rateLimitPolicy } from "../../../src/rate-limit/mod";
+import { rateLimitPolicy } from "../../../src/rate-limit/app/middleware";
 import { createWorker } from "../../../src/worker";
 import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { quietChannels } from "../app";

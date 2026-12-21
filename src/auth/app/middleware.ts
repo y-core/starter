@@ -8,18 +8,16 @@ import { deriveRouteKeySuffix } from "@y-core/forge/security";
 import type { RateLimitOptions } from "@y-core/forge/security";
 
 import type { AppEnv } from "../../app/types";
-import { rateLimitPolicy } from "../../rate-limit/mod";
+import { rateLimitPolicy } from "../../rate-limit/app/middleware";
 import { adminPageRouteMap, authRelyingRouteMap } from "../routes";
 import { authSessionGuard, RETURN_TO_PARAM } from "./auth";
 import type { AuthKit } from "./auth";
 
 // A shared fallback bucket would let one header-less client exhaust every other's budget; forge
 // answers a throwing key with 503 (`WORKERS_PLATFORM.md` §3b).
-/** The signed-in console's budget on `RATE_LIMITER`, keyed `<ip>:<route pattern>`. */
-export const consoleLimitPolicy: RateLimitOptions<AppEnv> = { ...rateLimitPolicy, keySuffix: deriveRouteKeySuffix };
+const consoleLimitPolicy: RateLimitOptions<AppEnv> = { ...rateLimitPolicy, keySuffix: deriveRouteKeySuffix };
 
-/** A page the auth slice answers a refusal with, rendered by the slice's composition point. */
-export type AuthRefusalPage = (c: AppContext<AppEnv>) => Response | Promise<Response>;
+type AuthRefusalPage = (c: AppContext<AppEnv>) => Response | Promise<Response>;
 
 /** The pages for the refusals auth renders itself: a signed-in visitor without the `admin` role, the auth host out of reach, and a stale step-up returning to `next`. */
 export interface AuthRefusalPages {

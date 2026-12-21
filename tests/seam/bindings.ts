@@ -30,8 +30,7 @@ export function backupObjects(takenAt: string, complete = true): Record<string, 
 }
 // feature:db:end
 
-/** Fresh fakes for every binding the global chain refuses to serve without, and a backup taken now so the health route passes. */
-export function createTestBindings(): Record<string, unknown> {
+function createTestBindings(): Record<string, unknown> {
   const bindings: Record<string, unknown> = {};
   bindings.DB = createFakeD1(); // feature:db
   bindings.BACKUPS = createFakeR2(backupObjects(new Date().toISOString())); // feature:db

@@ -1,3 +1,4 @@
+/* dead-code-allow: unreachable-file — `tests/workerd/middleware.workerd.ts` serves it by path, as `serveWorker`'s `entry` */
 import { issueCsrfToken } from "@y-core/forge/form";
 import { createController, createMiddleware, get, post, route } from "@y-core/forge/router";
 import { createOriginProtection, requireFormContentType } from "@y-core/forge/security";

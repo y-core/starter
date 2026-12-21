@@ -15,6 +15,7 @@ function serve(): AuthBackChannelService {
 }
 
 /** The auth host's back channel over RPC: it redeems any code for an administrator's child session, and resolves and revokes the children it holds. */
+/* dead-code-allow: unused-export — workerd resolves it by name, as the `entrypoint` of `wrangler.jsonc`'s `env.test` `AUTH` binding */
 export const AuthBackChannel = createAuthBackChannelEntrypoint<Record<string, unknown>>(WorkerEntrypoint, {
   token: (input, call) => serve().token(input, call),
   resolve: (input, call) => serve().resolve(input, call),
