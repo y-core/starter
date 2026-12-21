@@ -169,11 +169,21 @@ global and in place: it ends this app's session and, over the binding, the auth 
 
 ## Deploying
 
-**The zone allow-list applies once the Worker has a route on a zone**: `routes` in `wrangler.jsonc`, with `exposure: { require: "unroutable" }`
-relaxed in `config/steps.config.ts` in the same commit, and `SITE_ORIGIN` in `src/app/config.ts` set to that origin. Until then nothing runs it
-and nothing fails without it. `config/site.config.ts` derives the allowed paths from every route map. **This template defines no `cf:*`
-script**, because every resource id in `wrangler.jsonc` is a local placeholder (forge's `CONFIG_BASELINE.md` §4); a fork adds them in the
-commit that gives it real ids. The credentials go in the shell, never in a file:
+**Production deploys only through Workers Builds, whose deploy command is `forge cf apply --commit`.** It reconciles the account and the zone,
+then deploys, and stops at the first step that fails, so the previous Worker keeps serving. `--commit` runs only where
+Workers Builds sets `WORKERS_CI=1`; anywhere else, `bunx forge cf apply` without `--commit` prints the combined plan and changes nothing. Its
+steps, their order and when each is skipped are forge's `src/tooling/cf/README.md`, section "Running the checks in the deploy pipeline".
+
+**This template defines no `cf:*` script**, because every resource id in `wrangler.jsonc` is a local placeholder (forge's `CONFIG_BASELINE.md`
+§4); a fork adds them in the commit that gives it real ids. On your own machine the credentials go in the shell, never in a file.
+
+**Every production deploy syncs the zone**, because `config/site.config.ts` declares a `zone` and `forge cf apply --commit` skips the zone step
+only when the site config declares none. While that block stays, each deploy fails without `CLOUDFLARE_ZONE_ID`. A fork with no routed zone yet
+removes the `zone` block from `config/site.config.ts`, together with `tests/unit/site.config.test.ts`, which fails without it.
+
+**Route the Worker onto the zone in one commit**: `routes` in `wrangler.jsonc`, with `exposure: { require: "unroutable" }` relaxed in
+`config/steps.config.ts`, and `SITE_ORIGIN` in `src/app/config.ts` set to that origin. `config/site.config.ts` derives the allowed paths from
+every route map. Before the first deploy, compare and write the rules from your shell:
 
 ```sh
 export CLOUDFLARE_ZONE_ID=… CLOUDFLARE_API_TOKEN=…
@@ -183,9 +193,9 @@ bunx forge cf sync zone --commit   # write them
 
 **Sync the zone, then push, then deploy.** Allowing a route early is harmless; deploying a route the zone does not allow challenges every real
 visitor. `--commit` owns only the two rules forge marks, and writes every other rule back unchanged and in place: run it without `--commit`
-first, and confirm that every rule added in the dashboard reads `kept` and that none warns it looks like forge's old one. The token needs
-`Zone → Zone WAF: Edit` and `Zone → Zone: Read`; if both phases fail with code 10000, the missing one is `Account → Account Rulesets: Edit`. The
-rest is forge's `src/tooling/cf/README.md`, section "Reconciling zone rules".
+first, and confirm that every rule added in the dashboard reads `kept` and that none warns it looks like forge's old one. The token holds the
+zone permissions the deploy token table below lists; if both phases fail with code 10000, the missing one is
+`Account → Account Rulesets → Edit`. The rest is forge's `src/tooling/cf/README.md`, section "Reconciling zone rules".
 
 <!-- feature:db:begin -->
 
@@ -211,39 +221,53 @@ wrangler d1 create forge-starter --jurisdiction eu
 A preview database is created with `wrangler d1 create` and its id set as `preview_database_id` by hand; read replication is turned on in the
 Cloudflare dashboard. The rest is forge's `src/tooling/cf/README.md`, section "Setting up a D1 database".
 
-**A deploy never applies a migration; it refuses to ship code ahead of one.** Put the migration check in front of `bunx forge cf deploy` in the
-deploy command below:
+**The deploy applies the deployed database's pending migrations.** `forge cf apply --commit` judges the bundle, runs
+`forge db migrate --target remote --yes`, and deploys only once the migration has succeeded, so no build ships code ahead of its schema (forge's
+`DATABASE_MANAGEMENT.md` §9a). That step needs the build's token to hold `Account → D1 → Edit` too.
+Before you merge a change that adds a migration, rehearse that step from your shell, with a token that holds `Account → D1 → Edit`:
 
 ```sh
-bunx forge db migrate status --check --target remote && bunx forge cf deploy
+bunx forge db migrate --target remote --dry-run
 ```
 
-The check exits non-zero while any migration is pending on the
-deployed database, so the previous Worker keeps serving. Apply each migration by hand before pushing the code that needs it:
-
-```sh
-bunx forge db schema check && bunx forge db migrate --target remote
-```
-
-Keeping the apply a human step means a preview branch or two overlapping builds can never write the deployed schema. The build's token needs
-`Account → D1 → Read`, and the one the apply reads from your shell `Account → D1 → Edit` (forge's `DATABASE_MANAGEMENT.md` §9a).
+The dry run prints what the deploy would apply and writes nothing. It refuses exactly what the real run refuses (forge's
+`DATABASE_MANAGEMENT.md` §6d), so it passes only where the deploy's migrate step would.
+A team that applies its migrations by hand cannot use `forge cf apply`, and §9a gives the deploy command it uses instead.
 <!-- feature:db:end -->
 
-**Deploy only through Workers Builds**; `forge cf deploy` refuses to upload anywhere else. Set `CLOUDFLARE_API_TOKEN` as a build secret, the
-build command to the install and the asset build ending in the gate, so a failing gate stops the build before the deploy command runs:
+**Set up the Workers Builds connection in the dashboard, under Settings > Build.** Set `CLOUDFLARE_API_TOKEN` as a build secret and
+`CLOUDFLARE_ZONE_ID` as a build variable. Set the build command to the install and the asset build ending in the gate, so a failing gate stops
+the build before the deploy command runs:
 
 ```sh
 bun install --frozen-lockfile && bun run build:assets && bunx forge verify
 ```
 
-Set the non-production branch deploy command to `bunx forge cf preview`, and the deploy command to:
+Set the deploy command to:
 
 ```sh
-bunx forge cf secret status --remote --check && bunx forge cf sync --commit && bunx forge cf deploy
+bunx forge cf apply --commit
 ```
 
-The first step fails while the Worker lacks a value you provide, and the second generates each missing key slot and never overwrites one, so
-the token needs `Account → Workers Scripts → Edit`. `public/` is generated and gitignored, so never force a deploy past a failed asset build.
+Set the non-production branch deploy command to `bunx forge cf preview`. It refuses a `wrangler.jsonc` with no `previews` block, and this one
+declares none: add `"previews": {}` in the commit that turns previews on (forge's `src/tooling/cf/README.md`, section "Deploying").
+
+**A named environment keeps the chain of `secret status --env`, `sync --env --commit` and `deploy --env`**, because `forge cf apply` takes no
+`--env`; this app declares none but the local `dev` and `test`, and forge's `src/tooling/cf/README.md`, section "Running the checks in the deploy
+pipeline", gives the chain for `staging`.
+
+**The Workers Builds API accepts only a user-scoped token.** For `forge cf apply --commit` it holds:
+
+| Permission | Needed by |
+| --- | --- |
+| `Account → Workers Scripts → Edit` | the secrets, sync and deploy steps |
+| `Zone → Zone WAF → Edit` and `Zone → Dynamic Redirect → Edit`, with `Zone → Zone → Read` | the zone step |
+| Edit on each other resource type `wrangler.jsonc` declares, and `Workers CI → Write` | the sync step, as forge's `src/tooling/cf/README.md`, section "Setting up credentials", lists them |
+
+**The pipeline never deletes a secret**: forge's `src/tooling/cf/README.md`, section "Running the checks in the deploy pipeline", deletes a
+stale one by name, with `forge cf sync --commit --prune`, or `--prune-key` for a key root's slot or a key ring.
+
+`public/` is generated and gitignored, so never force a deploy past a failed asset build.
 
 ## Gotchas
 
