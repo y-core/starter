@@ -3,19 +3,17 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { readAttribute, readAttributeValues, findElement, findElements, readInnerMarkup, render, findTag } from "@y-core/forge/testing";
+import { readAttribute, readAttributeValues, findElement, findElements, readInnerMarkup, render, findTag, findTags } from "@y-core/forge/testing";
+import { COPY_BUTTON_ATTRS, COPY_BUTTON_SCOPE } from "@y-core/forge/ui/contracts";
 import { buildTheme, DIALS, SCHEME_PRESETS, listScalePairs, formatSchemeCss } from "@y-core/forge/ui/contracts/theme";
-import { resolveButtonClasses, deriveFieldId } from "@y-core/forge/ui/core";
+import { CopyButton, deriveFieldId } from "@y-core/forge/ui/core";
 
 import {
-  COPY_ACTION,
-  COPY_LABEL_ATTR,
-  COPY_SCOPE,
-  COPY_TARGET_ATTR,
-  COPY_TARGETS,
   CUSTOMIZE_SCOPE,
   deriveRatioKey,
   listLeverRows,
+  OUTPUT_TARGET_ATTR,
+  OUTPUT_TARGETS,
   PRESET_ACTION,
   PRESET_PARAM,
   SCALE_ROW_ATTR,
@@ -372,37 +370,37 @@ describe("CustomizeContent", () => {
     );
   });
 
-  it("puts a copy control beside each thing it hands you, inside a scope that can hear it", async () => {
+  it("puts forge's CopyButton beside each thing it hands you, valued with exactly what the page shows", async () => {
     const out = await page();
-    const scope = out.indexOf(`data-scope="${COPY_SCOPE}"`);
-    expect(scope).toBeGreaterThan(-1);
-    const classes = resolveButtonClasses({ tone: "neutral", appearance: "outline", size: "sm" });
-    for (const target of COPY_TARGETS) {
-      expect(findTag(out, `${COPY_TARGET_ATTR}="${target.id}"`)).toBe(
-        `<button type="button" data-slot="button" class="${classes}" data-on-click="${COPY_ACTION}" ${COPY_TARGET_ATTR}="${target.id}">`,
-      );
-      expect(out.indexOf(`${COPY_TARGET_ATTR}="${target.id}"`)).toBeGreaterThan(scope);
+    const shown: Record<string, string> = {
+      url: readInnerMarkup(findElement(out, "code", "data-share-url")),
+      css: readInnerMarkup(findElement(findElement(out, "pre", "data-scheme-output"), "code")),
+    };
+    for (const target of OUTPUT_TARGETS) {
+      const button = `${OUTPUT_TARGET_ATTR}="${target.id}"`;
+      expect(readAttribute(out, "data-scope", button)).toBe(COPY_BUTTON_SCOPE);
+      expect(readAttribute(out, COPY_BUTTON_ATTRS.value, button)).toBe(shown[target.id]);
+      expect(readAttribute(out, COPY_BUTTON_ATTRS.copied, button)).toBe(target.copied);
+      expect(readAttribute(out, COPY_BUTTON_ATTRS.failed, button)).toBe(target.failed);
+      expect(readInnerMarkup(findElement(out, "button", button))).toBe(target.label);
     }
-    // The outcome is spoken through `announce()`, so no copy control opens a region of its own.
+    // The outcome is spoken through the layout's announcer, so no copy control opens a region of its own.
     expect(out.includes(`role="status"`)).toBe(false);
-    expect(findElements(out, "span", `${COPY_LABEL_ATTR}=""`)).toEqual(
-      COPY_TARGETS.map((target) => `<span ${COPY_LABEL_ATTR}="">${target.label}</span>`),
-    );
   });
 
-  it("builds each copy control out of Button at the smallest size the scale offers", async () => {
+  it("builds each copy control at the smallest size the scale offers", async () => {
     const out = await page();
-    const classes = resolveButtonClasses({ tone: "neutral", appearance: "outline", size: "sm" });
-    for (const target of COPY_TARGETS) {
-      expect(readAttribute(out, "class", `${COPY_TARGET_ATTR}="${target.id}"`)).toBe(classes);
+    const classes = readAttribute(await render(<CopyButton size='sm' value='' />), "class", `data-scope="${COPY_BUTTON_SCOPE}"`);
+    for (const target of OUTPUT_TARGETS) {
+      expect(readAttribute(out, "class", `${OUTPUT_TARGET_ATTR}="${target.id}"`)).toBe(classes);
     }
-    expect(out.match(/<button[^>]*data-copy-target[^>]*>/g) ?? []).toHaveLength(COPY_TARGETS.length);
+    expect(findTags(out, `data-scope="${COPY_BUTTON_SCOPE}"`)).toHaveLength(OUTPUT_TARGETS.length);
   });
 
   it("names each copy control by its own visible text and nothing else (WCAG 2.5.3 Label in Name)", async () => {
     const out = await page();
-    for (const button of out.match(/<button[^>]*data-copy-target[^>]*>/g) ?? []) {
-      expect(button).not.toContain("aria-label");
+    for (const target of OUTPUT_TARGETS) {
+      expect(findTag(out, `${OUTPUT_TARGET_ATTR}="${target.id}"`)).not.toContain("aria-label");
     }
   });
 

@@ -5,7 +5,7 @@ import { experimental_readRawConfig } from "wrangler";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
-// Not forge's `parseWranglerConfig`: `tooling/cf` pulls CLI sources the node program's `testing/node` stub does not type.
+// Not forge's `parseWranglerConfig`: a `tooling` subpath is build-time only, refused under `tests/` (`forge-tooling-subpath-build-time-only`).
 const { rawConfig } = experimental_readRawConfig({ config: join(ROOT, "wrangler.jsonc") });
 
 function testVar(name: string): string {

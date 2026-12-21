@@ -6,6 +6,7 @@ import { RATELIMITS } from "../../../src/app/env.schema";
 import type { AppEnv } from "../../../src/app/types";
 import { SHOWCASE_PATHS } from "../../../src/showcase/model/paths";
 import { APP_KEY } from "../../env";
+import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
 import { createShowcaseEnv } from "./env";
@@ -58,21 +59,13 @@ describe("showcaseOriginGuard on every showcase POST", () => {
   });
 });
 
-function recordingLimiter(success: boolean) {
-  const keys: string[] = [];
-  const env = createShowcaseEnv({
-    SHOWCASE_BUCKET: createFakeR2(),
-    SHOWCASE_RATE_LIMITER: {
-      limit: async ({ key }: { key: string }) => {
-        keys.push(key);
-        return { success };
-      },
-    },
-  });
-  return { keys, env };
+function limiterEnv(SHOWCASE_RATE_LIMITER: unknown): AppEnv {
+  return createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2(), SHOWCASE_RATE_LIMITER });
 }
 
 const SAME_ORIGIN: Record<string, string> = { Origin: SITE_ORIGIN, "Sec-Fetch-Site": "same-origin", "CF-Connecting-IP": "203.0.113.1" };
+
+const spentLimiter = () => createSpentLimiter(...Object.values(POSTS).map((path) => `${SAME_ORIGIN["CF-Connecting-IP"]}:${path}`));
 
 async function tokenlessAnswers(env: AppEnv, headers: Record<string, string> = SAME_ORIGIN) {
   const answers = await Promise.all(
@@ -93,23 +86,23 @@ const everyPost = (answer: { status: number; body: string; retryAfter: string | 
 
 describe("the showcase POSTs' guard order: origin, then rate limit, then CSRF", () => {
   it("refuses a foreign token-less post at the origin check, never asking the limiter", async () => {
-    const limiter = recordingLimiter(false);
+    const limiter = await spentLimiter();
 
-    expect(await tokenlessAnswers(limiter.env, { ...SAME_ORIGIN, Origin: "https://evil.com", "Sec-Fetch-Site": "cross-site" })).toEqual(
+    expect(await tokenlessAnswers(limiterEnv(limiter), { ...SAME_ORIGIN, Origin: "https://evil.com", "Sec-Fetch-Site": "cross-site" })).toEqual(
       everyPost({ status: 403, body: "Forbidden", retryAfter: null }),
     );
     expect(limiter.keys).toEqual([]);
   });
 
   it("refuses a same-origin token-less post the limiter has no budget for with 429 and the binding's period as Retry-After, before the CSRF check", async () => {
-    expect(await tokenlessAnswers(recordingLimiter(false).env)).toEqual(
+    expect(await tokenlessAnswers(limiterEnv(await spentLimiter()))).toEqual(
       everyPost({ status: 429, body: "Too many requests. Please try again later.", retryAfter: String(RATELIMITS.SHOWCASE_RATE_LIMITER.period) }),
     );
   });
 
   it("keys each showcase POST's budget by the caller's address and its own route", async () => {
-    const limiter = recordingLimiter(false);
-    await tokenlessAnswers(limiter.env);
+    const limiter = await spentLimiter();
+    await tokenlessAnswers(limiterEnv(limiter));
 
     expect(limiter.keys.toSorted()).toEqual(
       Object.values(POSTS)
@@ -119,7 +112,7 @@ describe("the showcase POSTs' guard order: origin, then rate limit, then CSRF", 
   });
 
   it("answers 503 on every showcase POST when SHOWCASE_RATE_LIMITER is absent", async () => {
-    const { SHOWCASE_RATE_LIMITER: _absent, ...env } = recordingLimiter(true).env as unknown as Record<string, unknown>;
+    const { SHOWCASE_RATE_LIMITER: _absent, ...env } = limiterEnv(createAdmittingLimiter()) as unknown as Record<string, unknown>;
 
     expect(await tokenlessAnswers(env as unknown as AppEnv)).toEqual(everyPost({ status: 503, body: "Service Unavailable", retryAfter: null }));
   });
@@ -132,7 +125,7 @@ describe("the showcase POSTs' guard order: origin, then rate limit, then CSRF", 
       retryAfter: null,
     };
 
-    expect(await tokenlessAnswers(recordingLimiter(true).env)).toEqual({
+    expect(await tokenlessAnswers(limiterEnv(createAdmittingLimiter()))).toEqual({
       flash: forbidden,
       turnstileVerify: forbidden,
       markdownPreview: sourceMissing,
@@ -152,7 +145,7 @@ describe("the showcase POSTs' guard order: origin, then rate limit, then CSRF", 
             body: "{}",
             headers: { "Content-Type": "application/json", Origin: "https://evil.com", "Sec-Fetch-Site": "cross-site" },
           },
-          recordingLimiter(true).env,
+          limiterEnv(createAdmittingLimiter()),
         );
         return [name, { status: res.status, body: await res.text(), retryAfter: res.headers.get("retry-after") }] as const;
       }),

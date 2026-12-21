@@ -8,8 +8,7 @@
   "compatibility_flags": ["no_nodejs_compat", "no_nodejs_compat_v2", "new_module_registry"],
   // Stated here rather than passed to one command, because a bundle setting that differs between the
   // path a deployment takes and the path a local production run takes means the production run is
-  // not running the production code. `wrangler deploy` does not minify by default; `dev` opts out
-  // with `--no-minify` so a stack trace stays readable.
+  // not running the production code. `wrangler deploy` does not minify by default.
   "minify": true,
   // Stated, not defaulted: this is a template nobody routes publicly, so a fork opts into exposure
   // deliberately rather than inheriting a `workers.dev` subdomain from an omitted key.

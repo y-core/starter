@@ -40,7 +40,6 @@ const AUTH_FORGE_LOG = ".wrangler/auth-forge.log";
 const HEALTH_TIMEOUT_MS = 120_000;
 const HEALTH_INTERVAL_MS = 500;
 
-// The issuer and address starter's `forge cf dev` serves, which auth-forge must match; a refusal is `forge cf dev`'s own.
 async function readAuthForgeLaunch(): Promise<{ issuer: string; ip: string }> {
   const { vars, ip } = await buildDevProfile();
   const issuer = vars["AUTH_ISSUER"];

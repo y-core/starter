@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { issueTestCsrfToken, readCsrfSubject } from "@y-core/forge/testing/form";
+import { CSRF_FIELD_DEFAULT, issueTestCsrfToken, readCsrfSubject } from "@y-core/forge/testing/form";
 import { deriveRecoveryCodes } from "@y-core/forge/testing/totp";
 import { serveTurnstileStandIn } from "@y-core/forge/testing/turnstile";
 
@@ -96,7 +96,7 @@ async function expectSignedInAt(page: Page, url: string): Promise<void> {
 
 async function mintCsrf(page: Page, path: string): Promise<string> {
   // The subject is the session's, read off the sign-out token every signed-in page carries.
-  const navToken = (await page.locator("input[name='_csrf']").first().getAttribute("value")) ?? "";
+  const navToken = (await page.locator(`input[name='${CSRF_FIELD_DEFAULT}']`).first().getAttribute("value")) ?? "";
   return issueTestCsrfToken(fixtures.APP_KEY_A, path, { subject: readCsrfSubject(navToken) });
 }
 
@@ -136,7 +136,7 @@ test("1. a sign-up through auth-forge's UI, with no grant on starter, ends at au
   await expect(page).toHaveURL(startsWith(SIGNIN));
   await page.getByRole("link", { name: "Create an account" }).click();
   await confirmMailedCode(page, email, "Create account");
-  await enrollNewAccount(page, email);
+  await enrollNewAccount(page);
   const refused = page.waitForResponse((res) => res.url().startsWith(`${AUTH_ORIGIN}/authorize?`));
   await page.getByRole("button", { name: "Continue", exact: true }).click();
 
@@ -244,7 +244,7 @@ test("9. the navbar's Sign up leaves for auth-forge's sign-up, and the new accou
     await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/signup`));
 
     await confirmMailedCode(page, email, "Create account");
-    await enrollNewAccount(page, email);
+    await enrollNewAccount(page);
     await page.getByRole("button", { name: "Continue", exact: true }).click();
 
     await expectSignedInAt(page, HOME);
@@ -268,13 +268,13 @@ test("10. a stale-stepped administrator's change to /admin/backups is answered w
 
   const stale = page.waitForResponse((res) => res.request().method() === "POST" && res.url() === BACKUPS);
   await page.evaluate(
-    ({ action, token }) => {
+    ({ action, field, token }) => {
       const form = Object.assign(document.createElement("form"), { method: "post", action });
-      form.appendChild(Object.assign(document.createElement("input"), { type: "hidden", name: "_csrf", value: token }));
+      form.appendChild(Object.assign(document.createElement("input"), { type: "hidden", name: field, value: token }));
       document.body.appendChild(form);
       form.submit();
     },
-    { action: BACKUPS, token: await mintCsrf(page, "/admin/backups") },
+    { action: BACKUPS, field: CSRF_FIELD_DEFAULT, token: await mintCsrf(page, "/admin/backups") },
   );
   expect((await stale).status()).toBe(403);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Confirm it's you");

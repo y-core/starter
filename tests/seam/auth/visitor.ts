@@ -2,6 +2,7 @@ import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
 import { findTag, readAttribute } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
+import { createAdmittingLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 import { ISSUER, createAuthHost } from "./host";
@@ -14,8 +15,8 @@ export function createAuthEnv(issuer = createAuthHost(), overrides: Record<strin
   const env = {
     ...createMinimumEnv(),
     AUTH: issuer.binding,
-    RATE_LIMITER: { limit: async () => ({ success: true }) },
-    AUTH_RATE_LIMITER: { limit: async () => ({ success: true }) },
+    RATE_LIMITER: createAdmittingLimiter(),
+    AUTH_RATE_LIMITER: createAdmittingLimiter(),
     ...overrides,
   } as unknown as AppEnv;
   return { env, issuer };

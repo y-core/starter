@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { assets } from "@assets";
-import { AUTH_FRESH_STEP_UP_MS, AUTH_THEME_LINK_SCOPE } from "@y-core/forge/auth";
+import { AUTH_FRESH_STEP_UP_MS, AUTH_THEME_LINK_SCOPE, derivePkceChallenge } from "@y-core/forge/auth";
 import type { AuthBackChannelBinding } from "@y-core/forge/auth/relying";
 import { ok } from "@y-core/forge/result";
 import {
@@ -19,6 +19,7 @@ import {
 import { RATELIMITS } from "../../../src/app/env.schema";
 import type { AppEnv } from "../../../src/app/types";
 import { CONFIG_ENV } from "../../env";
+import { createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
 import { ACCOUNT_URL, ISSUER, createAuthHost } from "./host";
@@ -31,14 +32,6 @@ function authorizeQuery(location: string | null): Record<string, string> {
   const url = new URL(location ?? "");
   expect(`${url.origin}${url.pathname}`).toBe(`${ISSUER}/authorize`);
   return Object.fromEntries(url.searchParams);
-}
-
-async function s256(verifier: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
-  return btoa(String.fromCharCode(...digest))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
 }
 
 function signedInEnv(role = "member") {
@@ -111,7 +104,7 @@ describe("GET /auth/signin", () => {
   });
 
   it("answers 429 once the limiter refuses the caller, before sending anyone to the auth host", async () => {
-    const { env } = createAuthEnv(undefined, { AUTH_RATE_LIMITER: { limit: async () => ({ success: false }) } });
+    const { env } = createAuthEnv(undefined, { AUTH_RATE_LIMITER: await createSpentLimiter(VISITOR_IP) });
     const res = await createVisitor(env).send("/auth/signin");
 
     expect(res.status).toBe(429);
@@ -159,7 +152,7 @@ describe("GET /auth/callback — the round trip", () => {
     await visitor.send(`/auth/callback?${new URLSearchParams({ code: "c0de", state: query.state ?? "", iss: ISSUER })}`);
 
     expect(redeemed).toHaveLength(1);
-    expect(await s256(redeemed[0]?.codeVerifier ?? "")).toBe(query.code_challenge ?? "");
+    expect(await derivePkceChallenge(redeemed[0]?.codeVerifier ?? "")).toBe(query.code_challenge ?? "");
     expect(redeemed[0]?.redirectUri).toBe(`${SITE_ORIGIN}/auth/callback`);
   });
 
@@ -274,7 +267,7 @@ describe("POST /auth/signout", () => {
 
   it("draws on the sign-in routes' budget, so a spent contact budget does not hold a visitor signed in", async () => {
     const AUTH_RATE_LIMITER = createFakeRateLimit(RATELIMITS.AUTH_RATE_LIMITER);
-    const { env, issuer } = createAuthEnv(undefined, { RATE_LIMITER: { limit: async () => ({ success: false }) }, AUTH_RATE_LIMITER });
+    const { env, issuer } = createAuthEnv(undefined, { RATE_LIMITER: await createSpentLimiter(VISITOR_IP), AUTH_RATE_LIMITER });
     const visitor = createVisitor(env);
     await visitor.signIn();
     const _csrf = await visitor.signOutToken();

@@ -1,11 +1,14 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import process from "node:process";
 
 import { test as base, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import type { DevMailboxMessage } from "@y-core/forge/services/mail/dev";
 import { deriveTotpCodes } from "@y-core/forge/testing/totp";
 import { serveTurnstileStandIn, TURNSTILE_STAND_IN_RENDERED } from "@y-core/forge/testing/turnstile";
+import { COPY_BUTTON_ATTRS, TURNSTILE } from "@y-core/forge/ui/contracts";
 
 import { ABSENT_REASON, AUTH_FORGE_DIR, AUTH_FORGE_PRESENT } from "../../../config/auth-forge";
 import { AUTH_ORIGIN, SPENT_STEPS } from "./hosts";
@@ -47,14 +50,14 @@ async function readMailboxToken(): Promise<string> {
   return module.fixtures.DEV_MAILBOX_TOKEN;
 }
 
-async function readMail(page: Page, email: string): Promise<{ text: string | null }[]> {
+async function readMail(page: Page, email: string): Promise<readonly DevMailboxMessage[]> {
   mailboxToken ??= readMailboxToken();
   const res = await page.request.get(`${AUTH_ORIGIN}/__dev/mail`, {
     params: { to: email },
     headers: { authorization: `Bearer ${await mailboxToken}` },
   });
   expect(res.status()).toBe(200);
-  return ((await res.json()) as { messages: { text: string | null }[] }).messages;
+  return ((await res.json()) as { messages: readonly DevMailboxMessage[] }).messages;
 }
 
 async function readNewCode(page: Page, email: string, seen: number): Promise<string> {
@@ -73,7 +76,7 @@ export async function submitOnceArmed(page: Page, name: string): Promise<void> {
   const submit = page.getByRole("button", { name, exact: true });
   const form = page.locator("form", { has: submit });
   // Turnstile loads on the form's first focus, and a submission before it renders goes out without a token.
-  if ((await form.locator("[data-ref='turnstile']").count()) > 0)
+  if ((await form.locator(`[data-ref='${TURNSTILE.widget}']`).count()) > 0)
     await expect(form.locator(`[${TURNSTILE_STAND_IN_RENDERED}="rendered"]`)).toBeAttached();
   await submit.click();
 }
@@ -112,16 +115,17 @@ export async function nextTotpCode(uri: string, email: string): Promise<string> 
   return (await deriveTotpCodes(uri, step * STEP_MS)).current;
 }
 
-/** Enrolls the account `email` just verified: the authenticator app it must hold, then a recovery-code set marked saved, short of its Continue. */
-export async function enrollNewAccount(page: Page, email: string): Promise<void> {
+/** Enrolls the account just verified: the authenticator app it must hold, then a recovery-code set marked saved, short of its Continue. */
+export async function enrollNewAccount(page: Page): Promise<void> {
   await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/enroll/totp`));
   await page.getByRole("button", { name: "Set up authenticator app" }).click();
-  const secret = (await page.getByRole("button", { name: "Copy key" }).getAttribute("data-copy-value")) ?? "";
-  const uri = `otpauth://totp/app?secret=${secret}`;
-  await page.getByLabel("Enter the 6-digit code from the app").fill(await nextTotpCode(uri, email));
+  const secret = (await page.getByRole("button", { name: "Copy key" }).getAttribute(COPY_BUTTON_ATTRS.value)) ?? "";
+  // Read a step ahead: enrollment takes this step and verification the next, each within one step of the clock when submitted.
+  const codes = await deriveTotpCodes(`otpauth://totp/app?secret=${secret}`, Date.now() + STEP_MS);
+  await page.getByLabel("Enter the 6-digit code from the app").fill(codes.previous);
   await submitOnceArmed(page, "Confirm the code");
   await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/verify`));
-  await confirmCode(page, "Authenticator app code", await nextTotpCode(uri, email));
+  await confirmCode(page, "Authenticator app code", codes.current);
   await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/account/recovery-codes`));
   await page.getByRole("button", { name: "Generate recovery codes" }).click();
   await page.getByLabel("I have saved my recovery codes").check();
@@ -162,6 +166,7 @@ export function stopAuthForge(): void {
     });
   if (served === undefined) throw new Error(`stopAuthForge: no process serves ${AUTH_ORIGIN}`);
   // `stat`'s fifth field, counted after the parenthesised command name, which may itself hold spaces.
-  const group = readFileSync(`/proc/${served}/stat`, "utf8").split(") ")[1]?.split(" ")[2] ?? "";
-  execFileSync("kill", ["-TERM", `-${group}`], { encoding: "utf8" });
+  const group = Number(readFileSync(`/proc/${served}/stat`, "utf8").split(") ")[1]?.split(" ")[2]);
+  if (!Number.isInteger(group) || group <= 0) throw new Error(`stopAuthForge: no process group for pid ${served}`);
+  process.kill(-group, "SIGTERM");
 }

@@ -5,9 +5,10 @@ import { createFakeRateLimit, findElement, findTag, issueTestCsrfToken, readAttr
 
 import { RATELIMITS } from "../../../src/app/env.schema";
 import { APP_KEY } from "../../env";
+import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { SITE_ORIGIN } from "../bindings";
 import { ACCOUNT_URL } from "./host";
-import { createAuthEnv, createVisitor } from "./visitor";
+import { VISITOR_IP, createAuthEnv, createVisitor } from "./visitor";
 
 const BACKUPS_PATH = "/admin/backups";
 const SIGNIN_REDIRECT = "/auth/signin?next=%2Fadmin%2Fbackups";
@@ -183,30 +184,25 @@ describe("the navbar identity on unguarded pages", () => {
 });
 
 describe("GET /admin/backups — the console rate limit", () => {
-  function recordingLimiter(success = true) {
-    const keys: string[] = [];
-    return { keys, RATE_LIMITER: { limit: async ({ key }: { key: string }) => (keys.push(key), { success }) } };
-  }
-
   it("answers 503 to a request carrying no CF-Connecting-IP, and never asks the limiter", async () => {
-    const { keys, RATE_LIMITER } = recordingLimiter();
+    const RATE_LIMITER = createAdmittingLimiter();
     const { env } = createAuthEnv(undefined, { RATE_LIMITER });
     const res = await createVisitor(env).send(BACKUPS_PATH, { headers: { "CF-Connecting-IP": "" } });
 
     expect(res.status).toBe(503);
-    expect(keys).toEqual([]);
+    expect(RATE_LIMITER.keys).toEqual([]);
   });
 
   it("keys the page's budget by caller address and path, apart from the sign-in's", async () => {
-    const { keys, RATE_LIMITER } = recordingLimiter();
+    const RATE_LIMITER = createAdmittingLimiter();
     const { env } = createAuthEnv(undefined, { RATE_LIMITER });
     await createVisitor(env).send(BACKUPS_PATH);
 
-    expect(keys).toEqual(["203.0.113.7:/admin/backups"]);
+    expect(RATE_LIMITER.keys).toEqual(["203.0.113.7:/admin/backups"]);
   });
 
   it("answers 429 once the limiter refuses the caller, before the sign-in redirect", async () => {
-    const { RATE_LIMITER } = recordingLimiter(false);
+    const RATE_LIMITER = await createSpentLimiter(`${VISITOR_IP}:${BACKUPS_PATH}`);
     const { env } = createAuthEnv(undefined, { RATE_LIMITER });
     const res = await createVisitor(env).send(BACKUPS_PATH);
 

@@ -15,6 +15,7 @@ import { registerMiddleware } from "../../src/app/middleware";
 import type { AppCsrfScope, AppEnv, AppLogChannels } from "../../src/app/types";
 import { createRateLimitMiddleware, rateLimitPolicy } from "../../src/rate-limit/mod";
 import { APP_KEY, CONFIG_ENV } from "../env";
+import { createAdmittingLimiter, createSpentLimiter } from "../limiter";
 
 const SITE_ORIGIN = "https://example.com";
 
@@ -221,20 +222,8 @@ describe("registerMiddleware — CORS on /api", () => {
 
 const echoRefusal: RefuseHook<AppEnv> = (_c, refusal) => Response.json(refusal, { status: refusal.status });
 
-function recordingLimiter(success: boolean) {
-  const keys: string[] = [];
-  return {
-    keys,
-    env: {
-      ...ENV,
-      RATE_LIMITER: {
-        limit: async ({ key }: { key: string }) => {
-          keys.push(key);
-          return { success };
-        },
-      },
-    } as unknown as AppEnv,
-  };
+function limiterEnv(RATE_LIMITER: unknown): AppEnv {
+  return { ...ENV, RATE_LIMITER } as unknown as AppEnv;
 }
 
 const LIMITED_GROUP: MiddlewareGuardGroup<AppEnv> = { paths: [POST_PATH], origin: originPolicy, rateLimit: rateLimitPolicy, onRefuse: echoRefusal };
@@ -244,8 +233,8 @@ describe("registerMiddleware — the order of origin, rate limit and CSRF across
   const app = appWith([createRateLimitMiddleware(), { guards: [{ paths: [POST_PATH], guards: [mark("guard")] }] }, { guards: [LIMITED_GROUP] }]);
 
   it("refuses a foreign token-less POST at the origin check, before the limiter is asked", async () => {
-    const limiter = recordingLimiter(false);
-    const res = await postTo(app, POST_PATH, { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" }, limiter.env);
+    const limiter = await createSpentLimiter(CALLER_IP);
+    const res = await postTo(app, POST_PATH, { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" }, limiterEnv(limiter));
 
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ guard: "origin", status: 403, reason: "cross-site" });
@@ -253,8 +242,8 @@ describe("registerMiddleware — the order of origin, rate limit and CSRF across
   });
 
   it("refuses a same-origin token-less POST the limiter has no budget for with 429, before the CSRF check", async () => {
-    const limiter = recordingLimiter(false);
-    const res = await postTo(app, POST_PATH, {}, limiter.env);
+    const limiter = await createSpentLimiter(CALLER_IP);
+    const res = await postTo(app, POST_PATH, {}, limiterEnv(limiter));
 
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ guard: "rate-limit", status: 429, retryAfter: RATELIMITS.RATE_LIMITER.period });
@@ -262,8 +251,8 @@ describe("registerMiddleware — the order of origin, rate limit and CSRF across
   });
 
   it("refuses a same-origin token-less POST the limiter admits with the CSRF check's 403, answered by the echoing group's hook", async () => {
-    const limiter = recordingLimiter(true);
-    const res = await postTo(app, POST_PATH, {}, limiter.env);
+    const limiter = createAdmittingLimiter();
+    const res = await postTo(app, POST_PATH, {}, limiterEnv(limiter));
 
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ guard: "csrf", status: 403, reason: "missing-token" });
@@ -271,9 +260,9 @@ describe("registerMiddleware — the order of origin, rate limit and CSRF across
   });
 
   it("admits a same-origin POST with a valid token through every group to the handler", async () => {
-    const limiter = recordingLimiter(true);
+    const limiter = createAdmittingLimiter();
     const token = await issueTestCsrfToken(APP_KEY, POST_PATH);
-    const res = await postTo(app, POST_PATH, { "X-CSRF-Token": token }, limiter.env);
+    const res = await postTo(app, POST_PATH, { "X-CSRF-Token": token }, limiterEnv(limiter));
 
     expect(await answerOf(res)).toEqual({ status: 200, body: '["guard"]' });
   });
@@ -283,14 +272,19 @@ describe("registerMiddleware — what a group's refusal hook is handed", () => {
   const app = appWith([createRateLimitMiddleware(), { guards: [LIMITED_GROUP] }]);
 
   it("sets Retry-After on a 429 to the period the generated rate-limit table gives the binding", async () => {
-    const res = await postTo(app, POST_PATH, {}, recordingLimiter(false).env);
+    const res = await postTo(app, POST_PATH, {}, limiterEnv(await createSpentLimiter(CALLER_IP)));
 
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe(String(RATELIMITS.RATE_LIMITER.period));
   });
 
   it("sets no Retry-After on a refusal that is not a 429", async () => {
-    const res = await postTo(app, POST_PATH, { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" }, recordingLimiter(true).env);
+    const res = await postTo(
+      app,
+      POST_PATH,
+      { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" },
+      limiterEnv(createAdmittingLimiter()),
+    );
 
     expect(res.status).toBe(403);
     expect(res.headers.get("retry-after")).toBeNull();
@@ -306,7 +300,7 @@ describe("registerMiddleware — what a group's refusal hook is handed", () => {
   it("refuses a body-borne token in a form over the cap with 413, reason too-large", async () => {
     const padding = "a".repeat(FORM_MAX_BYTES_DEFAULT);
     const body = new URLSearchParams({ [CSRF_FIELD_DEFAULT]: await issueTestCsrfToken(APP_KEY, POST_PATH), padding }).toString();
-    const res = await postTo(app, POST_PATH, {}, recordingLimiter(true).env, body);
+    const res = await postTo(app, POST_PATH, {}, limiterEnv(createAdmittingLimiter()), body);
 
     expect(res.status).toBe(413);
     expect(await res.json()).toEqual({ guard: "csrf", status: 413, reason: "too-large" });
@@ -318,7 +312,7 @@ describe("registerMiddleware — what a group's refusal hook is handed", () => {
       app,
       POST_PATH,
       { "content-type": "multipart/form-data; boundary=declared" },
-      recordingLimiter(true).env,
+      limiterEnv(createAdmittingLimiter()),
       "--other\r\n",
     );
 
@@ -345,7 +339,7 @@ function refusalLines(records: StoredRecord[]) {
 describe("registerMiddleware — the refusal log", () => {
   it("logs an origin refusal as security.origin.refused at warn", async () => {
     const app = appWith([createRateLimitMiddleware(), { guards: [LIMITED_GROUP] }]);
-    const records = await recordsOf(app, recordingLimiter(true).env, { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" });
+    const records = await recordsOf(app, limiterEnv(createAdmittingLimiter()), { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" });
 
     expect(refusalLines(records)).toEqual([
       { level: "warn", message: "security.origin.refused", guard: "origin", status: 403, reason: "cross-site" },
@@ -354,7 +348,7 @@ describe("registerMiddleware — the refusal log", () => {
 
   it("logs a spent budget as security.rate-limit.refused at warn", async () => {
     const app = appWith([createRateLimitMiddleware(), { guards: [LIMITED_GROUP] }]);
-    const records = await recordsOf(app, recordingLimiter(false).env, {});
+    const records = await recordsOf(app, limiterEnv(await createSpentLimiter(CALLER_IP)), {});
 
     expect(refusalLines(records)).toEqual([
       { level: "warn", message: "security.rate-limit.refused", guard: "rate-limit", status: 429, reason: null },

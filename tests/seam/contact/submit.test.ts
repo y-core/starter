@@ -15,6 +15,7 @@ import type { AppConfig, AppEnv } from "../../../src/app/types";
 import { contactAction, createContactAction } from "../../../src/contact/controllers/submit";
 import { ContactSchema } from "../../../src/contact/model/schema";
 import { APP_KEY, CONFIG_ENV } from "../../env";
+import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 import { PRODUCTION_CSP, normalizedCsp } from "../headers";
@@ -56,7 +57,7 @@ const MINIMUM_ENV = {
   ...createMinimumEnv(),
   // Present because an absent `RATE_LIMITER` is a 503 on the production entry rather than a skipped
   // guard; the cases that judge the limiter replace it.
-  RATE_LIMITER: { limit: async () => ({ success: true }) },
+  RATE_LIMITER: createAdmittingLimiter(),
 } as unknown as AppEnv;
 
 const CALLER_IP = "203.0.113.1";
@@ -675,7 +676,7 @@ describe("POST /api/contact — rate limiting", () => {
     const response = await app.request(
       "/api/contact",
       { method: "POST", headers: { ...postHeaders(), "CF-Connecting-IP": "1.2.3.4" }, body: VALID_FORM_WITH_TOKEN.toString() },
-      { ...MINIMUM_ENV, RATE_LIMITER: { limit: async () => ({ success: false }) } },
+      limiterEnv(await createSpentLimiter("1.2.3.4")),
     );
 
     expect(response.status).toBe(429);
@@ -711,18 +712,8 @@ const REFUSED = "We could not accept this message. Please reload the page and tr
 const LIMITED = "Too many messages from here. Please wait a moment and try again.";
 const UNAVAILABLE = "Something went wrong. Please try again or contact us directly.";
 
-function recordingLimiter(success: boolean) {
-  const keys: string[] = [];
-  const env = {
-    ...MINIMUM_ENV,
-    RATE_LIMITER: {
-      limit: async ({ key }: { key: string }) => {
-        keys.push(key);
-        return { success };
-      },
-    },
-  } as unknown as AppEnv;
-  return { keys, env };
+function limiterEnv(RATE_LIMITER: unknown): AppEnv {
+  return { ...MINIMUM_ENV, RATE_LIMITER } as unknown as AppEnv;
 }
 
 async function refusalOf(response: Response) {
@@ -758,7 +749,7 @@ describe("POST /api/contact — refusals answered in the form's result panel", (
     const response = await app.request(
       "/api/contact",
       { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
-      recordingLimiter(false).env,
+      limiterEnv(await createSpentLimiter(CALLER_IP)),
     );
 
     expect(await refusalOf(response)).toEqual({
@@ -788,9 +779,9 @@ describe("POST /api/contact — refusals answered in the form's result panel", (
   });
 
   it("swaps a request carrying no CF-Connecting-IP into #contact-result as 503, never asking the limiter", async () => {
-    const limiter = recordingLimiter(true);
+    const limiter = createAdmittingLimiter();
     const { "CF-Connecting-IP": _ip, ...headers } = postHeaders();
-    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiter.env);
+    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiterEnv(limiter));
 
     expect(await refusalOf(response)).toEqual({
       status: 503,
@@ -821,12 +812,12 @@ describe("POST /api/contact — refusals answered in the form's result panel", (
 
 describe("POST /api/contact — the guard order: shape, origin, rate limit, then CSRF", () => {
   it("refuses a foreign token-less post the limiter has no budget for at the origin check, never asking the limiter", async () => {
-    const limiter = recordingLimiter(false);
+    const limiter = await createSpentLimiter(CALLER_IP);
     const { "X-CSRF-Token": _token, ...headers } = postHeaders();
     const response = await app.request(
       "/api/contact",
       { method: "POST", headers: { ...headers, ...FOREIGN }, body: VALID_FORM_WITH_TOKEN.toString() },
-      limiter.env,
+      limiterEnv(limiter),
     );
 
     expect(response.status).toBe(403);
@@ -835,19 +826,19 @@ describe("POST /api/contact — the guard order: shape, origin, rate limit, then
   });
 
   it("refuses a same-origin token-less post the limiter has no budget for with 429, before the CSRF check", async () => {
-    const limiter = recordingLimiter(false);
+    const limiter = await createSpentLimiter(CALLER_IP);
     const { "X-CSRF-Token": _token, ...headers } = postHeaders();
-    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiter.env);
+    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiterEnv(limiter));
 
     expect(response.status).toBe(429);
     expect(await response.text()).toBe(refusedPanel(LIMITED));
     expect(limiter.keys).toEqual([CALLER_IP]);
   });
 
-  it("refuses a same-origin token-less post the limiter admits with 403 at the CSRF check, having spent the budget", async () => {
-    const limiter = recordingLimiter(true);
+  it("refuses a same-origin token-less post the limiter admits with 403 at the CSRF check, having drawn on the caller's budget", async () => {
+    const limiter = createAdmittingLimiter();
     const { "X-CSRF-Token": _token, ...headers } = postHeaders();
-    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiter.env);
+    const response = await app.request("/api/contact", { method: "POST", headers, body: VALID_FORM_WITH_TOKEN.toString() }, limiterEnv(limiter));
 
     expect(await refusalOf(response)).toEqual({
       status: 403,
@@ -860,11 +851,11 @@ describe("POST /api/contact — the guard order: shape, origin, rate limit, then
   });
 
   it("refuses a foreign JSON post with 415 at the shape check, before the origin check could answer in the panel", async () => {
-    const limiter = recordingLimiter(true);
+    const limiter = createAdmittingLimiter();
     const response = await app.request(
       "/api/contact",
       { method: "POST", headers: { ...postHeaders(), ...FOREIGN, "content-type": "application/json" }, body: "{}" },
-      limiter.env,
+      limiterEnv(limiter),
     );
 
     expect(await refusalOf(response)).toEqual({ status: 415, retarget: null, reswap: null, retryAfter: null, body: "Unsupported Media Type" });
@@ -883,11 +874,11 @@ describe("POST /api/contact — the guard order: shape, origin, rate limit, then
   });
 
   it("admits a same-origin post with a valid token the limiter admits, spending one unit of its budget", async () => {
-    const limiter = recordingLimiter(true);
+    const limiter = createAdmittingLimiter();
     const response = await app.request(
       "/api/contact",
       { method: "POST", headers: postHeaders(), body: VALID_FORM_WITH_TOKEN.toString() },
-      limiter.env,
+      limiterEnv(limiter),
     );
 
     expect(response.status).toBe(200);

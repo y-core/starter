@@ -1,15 +1,27 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
+import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
 import { jsx } from "@y-core/forge/render/jsx/jsx-runtime";
-import { readAttribute, readAttributes, findElement, findElements, readInnerMarkup, issueTestCsrfToken, render } from "@y-core/forge/testing";
+import {
+  readAttribute,
+  readAttributes,
+  findElement,
+  findElements,
+  readInnerMarkup,
+  issueTestCsrfToken,
+  readCsrfSubject,
+  render,
+} from "@y-core/forge/testing";
+import { TURNSTILE } from "@y-core/forge/ui/contracts";
 import { Button } from "@y-core/forge/ui/core";
 
 import type { AppEnv } from "../../../src/app/types";
 import { APP_KEY } from "../../env";
+import { createAdmittingLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 
-const MINIMUM_ENV = { ...createMinimumEnv(), RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;
+const MINIMUM_ENV = { ...createMinimumEnv(), RATE_LIMITER: createAdmittingLimiter() } as unknown as AppEnv;
 
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
@@ -18,10 +30,6 @@ const TURNSTILE_URL = `${TURNSTILE_ORIGIN}/turnstile/v0/siteverify`;
 
 const SUCCESS_HTML =
   '<div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-success)] [--tone-fg:var(--color-success-foreground)] [--tone-text:var(--color-success-text)] [--tone-soft:var(--color-status-success-subtle)] [--tone-soft-fg:var(--color-status-success-subtle-foreground)] [--tone-soft-border:var(--color-status-success-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-success><p>Thanks. We&#39;ll review your note and get back to you soon.</p></div>';
-
-function csrfPayload(token: string): string {
-  return atob((token.split(".")[0] ?? "").replaceAll("-", "+").replaceAll("_", "/"));
-}
 
 let savedFetch: typeof globalThis.fetch;
 
@@ -79,7 +87,7 @@ describe("the contact section on GET /", () => {
   });
 
   it("renders the Turnstile widget under the action the submit route requires", async () => {
-    expect(readAttribute(await homeHtml(), "data-action", 'data-ref="turnstile"')).toBe("contact");
+    expect(readAttribute(await homeHtml(), "data-action", `data-ref="${TURNSTILE.widget}"`)).toBe("contact");
   });
 });
 
@@ -117,10 +125,10 @@ describe("the contact slice's links", () => {
 
 describe("the contact form's CSRF token, minted on GET / and verified on POST /api/contact", () => {
   it("accepts the token the home page rendered", async () => {
-    const token = /name="_csrf" value="([^"]*)"/.exec(await homeHtml())?.[1] ?? "";
+    const token = readAttribute(await homeHtml(), "value", `name="${CSRF_FIELD_DEFAULT}"`);
     const res = await submit(token);
 
-    expect(csrfPayload(token)).toMatch(/^[^|]+\|\/api\/contact\|\|\d{13}\|[0-9a-f]{32}$/);
+    expect(readCsrfSubject(token)).toBe("");
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(SUCCESS_HTML);
   });

@@ -1,44 +1,26 @@
 import { DIALS, SCHEME_PRESETS } from "@y-core/forge/ui/contracts/theme";
 import type { DialValues, Mode, SchemePreset } from "@y-core/forge/ui/contracts/theme";
 
-import type { CopyTarget, CustomizeDial, DialCopy, ScaleRow, StepSegment } from "./types";
+import type { CustomizeDial, DialCopy, OutputTarget, ScaleRow, StepSegment } from "./types";
 
 /** Resumable-scope name the theme customizer's lever panel stamps. @internal */
 export const CUSTOMIZE_SCOPE = "customize";
 
-// A second scope rather than a wider one: `runAction` walks to the nearest `[data-scope]`, so a
-// copy button outside `CUSTOMIZE_SCOPE` would fire nothing.
-/** Resumable-scope name the theme customizer's output block stamps, so a copy button has a scope to act in. @internal */
-export const COPY_SCOPE = "customize-copy";
+/** The attribute each copy button carries, valued with its target's id, so a repaint can find the button whose value it rewrites. @internal */
+export const OUTPUT_TARGET_ATTR = "data-output-target";
 
-/** The `data-on-click` action every copy button fires. @internal */
-export const COPY_ACTION = "copy";
-
-/** The attribute a copy button carries, valued with its target's id. @internal */
-export const COPY_TARGET_ATTR = "data-copy-target";
-
-/** The attribute on the span holding a copy button's swappable text. @internal */
-export const COPY_LABEL_ATTR = "data-copy-label";
-
-/** How long a copy button reads "Copied" before its own label returns. @internal */
-export const COPY_CONFIRM_MS = 2000;
-
-/** What the theme customizer hands you, and the control beside each. @internal */
-export const COPY_TARGETS: readonly CopyTarget[] = [
+/** What the theme customizer hands you, and what the copy button beside each says and speaks. @internal */
+export const OUTPUT_TARGETS: readonly OutputTarget[] = [
   {
     id: "url",
-    source: "[data-share-url]",
     label: "Copy link",
-    copied: "Copied",
-    announce: "Share link copied to the clipboard",
+    copied: "Share link copied to the clipboard",
     failed: "This browser will not let the page copy; select the link and copy it instead",
   },
   {
     id: "css",
-    source: "[data-scheme-output] code",
     label: "Copy CSS",
-    copied: "Copied",
-    announce: "Scheme CSS copied to the clipboard",
+    copied: "Scheme CSS copied to the clipboard",
     failed: "This browser will not let the page copy; select the CSS and copy it instead",
   },
 ];

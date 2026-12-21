@@ -11,12 +11,13 @@ manual run on the dev profile, which `bun run dev` brings up whole, for a signed
 bun run test:integration
 ```
 
-It serves auth-forge from `AUTH_FORGE_DIR` (default `../auth-forge`) on `https://auth.localhost:8790` and starter on
-`https://starter.localhost:8791`, both on the tests profile. It provisions starter's client and four accounts without the UI and runs
-`auth.integration.ts` in Chromium. Where `AUTH_FORGE_DIR` holds no checkout, it fails with one line naming the variable.
+It serves auth-forge's tests profile from `AUTH_FORGE_DIR` (default `../auth-forge`) at starter's `env.test` issuer, with the command and
+port auth-forge's `docs/INTEGRATION.md` §1 and §4 set, and starter on `https://starter.localhost:8791`, also on the tests profile. It
+provisions starter's client and four accounts without the UI and runs `auth.integration.ts` in Chromium. Where `AUTH_FORGE_DIR` holds no
+checkout, it fails with one line naming the variable.
 
-**If auth-forge's own browser set is running, the two runs collide:** both use ports 8790 and 8791 and auth-forge's `.wrangler/test-state`. Run
-one at a time.
+**If auth-forge's own browser set is running, the two runs collide** (`docs/INTEGRATION.md` §4), and they also share auth-forge's
+`.wrangler/test-state`. Run one at a time.
 
 ## Check that starter reaches auth-forge only over the binding
 
@@ -60,9 +61,10 @@ Workers.
 | auth-forge | `AUTH_FORGE_DIR` (default `../auth-forge`), port 8786 | the browser for sign-in pages, leaving starter's page and returning; starter only over `AUTH` |
 | `AUTH` binding | wrangler's dev registry, a local directory | starter's server side; it never leaves this container |
 
-- **`bun run dev` in starter starts both.** `scripts/dev.ts` starts auth-forge's `bun run dev` on port 8786 at starter's `AUTH_ISSUER`, waits
-  for its `/api/health`, then starts starter. auth-forge's output also goes to `.wrangler/auth-forge.log`, truncated each run. Ctrl-C stops
-  both. Where `AUTH_FORGE_DIR` holds no checkout, it exits with one line naming the variable.
+- **`bun run dev` in starter starts both,** in the order auth-forge's `docs/INTEGRATION.md` §4 sets. `scripts/dev.ts` starts auth-forge's
+  `bun run dev` on port 8786 at starter's `AUTH_ISSUER`, waits for its `/api/health`, then starts starter. auth-forge's output also goes to
+  `.wrangler/auth-forge.log`, truncated each run. Ctrl-C stops both. Where `AUTH_FORGE_DIR` holds no checkout, it exits with one line naming
+  the variable.
 - **Both Workers run in this container.** The dev registry is local, so a binding cannot reach a Worker in another workspace.
 - **Each Worker needs its own host name, not just its own port.** Both set a cookie named `__Host-session`, and cookies ignore ports.
 - **This is the dev profile**: each developer's own secrets and database. The integration suite runs the tests profile, with committed fixtures
@@ -109,7 +111,8 @@ Workers.
 
 1. `bun run dev` in `/src/starter`. Stop any auth-forge serving in another workspace first: the browser must sign in at the same auth-forge the
    binding reaches.
-2. starter's startup prints `env.AUTH (auth-forge-dev#AuthBackChannel) … [connected]`. `[not connected]` means auth-forge is not running here.
+2. starter's startup prints `env.AUTH (<service>#AuthBackChannel) … [connected]`, the `env.dev` service auth-forge's `docs/INTEGRATION.md` §1
+   names. `[not connected]` means auth-forge is not running here.
 3. `https://starter-8786.devbox.test:8443/api/health` and `https://starter.devbox.test:8443/api/health` answer 200.
 
 ## Sign up, claim, grant and sign in
@@ -140,6 +143,7 @@ Workers.
 | Account, then "Sign out" | starter's page reloads signed out, at the address it had; starter ended auth-forge's session too, over the binding |
 | "Sign in" after sign-out | auth-forge's sign-in asks for the email and code again: nothing signs back in silently |
 | auth-forge stopped while signed in | starter answers 503 "Sign-in is unavailable" |
+| Grant revoked, or starter's client disabled, on auth-forge | as auth-forge's `docs/INTEGRATION.md` §6 sets out |
 | `curl -k "https://127.0.0.1:8787/cdn-cgi/local/scheduled?cron=0+*+*+*+*"` | `ok`: the deletion pull ran over the binding |
 
 ## Check each sign-in journey by hand
@@ -179,12 +183,6 @@ out first wherever a step starts signed out. `<client name>` is the name you reg
    account home, whose top bar still links "‹ Back to <client name>": auth-forge remembers the app from the first visit. Following that lands
    on starter's home page, signed in.
 
-## Known gaps
-
-| Gap | Effect here |
-| --- | --- |
-| The Turnstile widget never issues a token in the `playwright` container | Route `https://challenges.cloudflare.com/turnstile/**` to a stand-in widget that fills `XXXX.DUMMY.TOKEN.XXXX`, which the always-pass testing secret accepts (forge's `serveTurnstileStandIn`, `@y-core/forge/testing/turnstile`) |
-
 ## Tear down
 
 Stop `bun run dev`, which stops both servers. To start over: `bun run db:reset -- --yes` in auth-forge, then "Set up once" steps 2 and 3
@@ -192,6 +190,8 @@ again: the new client replaces starter's `AUTH_CLIENT_SECRET`, and its id goes i
 
 ## See also
 
+- auth-forge's `docs/INTEGRATION.md`: §1, the `AUTH` service and `AUTH_ISSUER` for each environment; §4, running both Workers side by side;
+  §6, what a disabled client or a revoked grant answers.
 - `TESTING.md` §6a and §6d in the canon (`node_modules/@y-core/forge/warden/canon/`): when a scheduled step runs, and a `*.localhost` host per
   Worker in a multi-Worker browser run.
 - forge's `src/tooling/playwright/README.md`: `enableLocalOrigins` and the remote browser's loopback.

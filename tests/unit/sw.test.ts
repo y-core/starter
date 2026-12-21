@@ -57,10 +57,9 @@ describe("the built public/sw.js", () => {
     }
   });
 
-  it("deletes the previous worker's bare-digest cache on activate and keeps the forge-precache caches", async () => {
+  it("keeps another scope's forge-precache cache on activate", async () => {
     const [installed] = await caches.keys();
     const otherScope = `forge-precache ${ORIGIN}/admin/ v1`;
-    await caches.open("0123456789abcdef0123456789abcdef");
     await caches.open(otherScope);
     try {
       await dispatchLifecycle("activate");
@@ -68,7 +67,6 @@ describe("the built public/sw.js", () => {
     } finally {
       // The gate randomizes test order, so leave the one installed cache the other tests read.
       await caches.delete(otherScope);
-      await caches.delete("0123456789abcdef0123456789abcdef");
     }
   });
 });

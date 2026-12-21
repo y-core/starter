@@ -17,20 +17,17 @@ import {
 } from "@y-core/forge/ui/contracts/theme";
 import type { DialValues, GeneratedTheme, LiveRatio, Mode, Scale, ScalePair } from "@y-core/forge/ui/contracts/theme";
 import { Slider } from "@y-core/forge/ui/controls";
-import { Button, cn, deriveFieldId, Label, Select } from "@y-core/forge/ui/core";
+import { cn, CopyButton, deriveFieldId, Label, Select } from "@y-core/forge/ui/core";
 import { Resumable } from "@y-core/forge/ui/server";
 
 import {
-  COPY_ACTION,
-  COPY_LABEL_ATTR,
-  COPY_SCOPE,
-  COPY_TARGET_ATTR,
-  COPY_TARGETS,
   CUSTOMIZE_SCOPE,
   deriveRatioKey,
   HEX_ATTR,
   listLeverRows,
   matchPreset,
+  OUTPUT_TARGET_ATTR,
+  OUTPUT_TARGETS,
   PRESET_ACTION,
   PRESET_CUSTOM,
   PRESET_PARAM,
@@ -39,7 +36,7 @@ import {
   STEP_SEGMENTS,
 } from "../model/customize-contract";
 import { SHOWCASE_PATHS } from "../model/paths";
-import type { CopyTarget, CustomizeData, CustomizeDial } from "../model/types";
+import type { CustomizeData, CustomizeDial } from "../model/types";
 import { CompositionsSection } from "./compositions";
 
 const LEVER_GRID = "grid items-center gap-x-3 gap-y-2 md:grid-cols-[4.5rem_7rem_minmax(0,1fr)_7rem_minmax(0,1fr)]";
@@ -269,21 +266,19 @@ const WcagSection: FC<{ theme: GeneratedTheme }> = ({ theme }) => {
   );
 };
 
-const CopyButton: FC<{ target: CopyTarget }> = ({ target }) => (
-  <Button tone='neutral' appearance='outline' size='sm' data-on-click={COPY_ACTION} {...{ [COPY_TARGET_ATTR]: target.id }}>
-    {/* No `aria-label`: a static name left reading "Copy CSS" after the label swaps to "Copied" breaches WCAG 2.5.3. */}
-    <span {...{ [COPY_LABEL_ATTR]: "" }}>{target.label}</span>
-  </Button>
-);
-
-const copyTarget = (id: string): CopyTarget => {
-  const target = COPY_TARGETS.find((candidate) => candidate.id === id);
-  if (target === undefined) throw new Error(`no copy target named ${id}`);
-  return target;
+const OutputTargetButton: FC<{ id: string; value: string }> = ({ id, value }) => {
+  const target = OUTPUT_TARGETS.find((candidate) => candidate.id === id);
+  if (target === undefined) throw new Error(`no output target named ${id}`);
+  return (
+    <CopyButton size='sm' value={value} copiedMessage={target.copied} failedMessage={target.failed} {...{ [OUTPUT_TARGET_ATTR]: target.id }}>
+      {target.label}
+    </CopyButton>
+  );
 };
 
 const OutputSection: FC<{ theme: GeneratedTheme; dials: DialValues }> = ({ theme, dials }) => {
-  const query = formatDialQuery(dials);
+  const share = `${SHOWCASE_PATHS.theme}?${formatDialQuery(dials)}`;
+  const css = formatSchemeCss(theme, dials);
   return (
     <Band id='output' title='Take it away'>
       <p class='text-sm text-muted-foreground'>
@@ -291,20 +286,20 @@ const OutputSection: FC<{ theme: GeneratedTheme; dials: DialValues }> = ({ theme
         <code>src/assets/css/custom.css</code>, the file validate-contrast measures; a scheme saved under another name is not measured. The shape
         block goes in its own file, the way <code>shape-compact.css</code> does, or folded into the scheme.
       </p>
-      <Resumable name={COPY_SCOPE} class='space-y-4'>
+      <div class='space-y-4'>
         <div class='flex flex-wrap items-center gap-3'>
           <p class='text-sm text-muted-foreground'>
-            Shareable at <code data-share-url>{`${SHOWCASE_PATHS.theme}?${query}`}</code> — the URL is this page's only state.
+            Shareable at <code data-share-url>{share}</code> — the URL is this page's only state.
           </p>
-          <CopyButton target={copyTarget("url")} />
+          <OutputTargetButton id='url' value={share} />
         </div>
         <div class='flex items-center gap-3'>
-          <CopyButton target={copyTarget("css")} />
+          <OutputTargetButton id='css' value={css} />
         </div>
         <pre data-scheme-output class='max-h-96 overflow-auto rounded-lg border border-border bg-muted p-4 text-xs text-foreground'>
-          <code>{formatSchemeCss(theme, dials)}</code>
+          <code>{css}</code>
         </pre>
-      </Resumable>
+      </div>
     </Band>
   );
 };

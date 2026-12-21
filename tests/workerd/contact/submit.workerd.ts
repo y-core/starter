@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { CSRF_FIELD_DEFAULT } from "@y-core/forge/testing/form";
 import { serveWorker } from "@y-core/forge/testing/harness";
 import type { ServedWorker } from "@y-core/forge/testing/harness";
+import { findTag, readAttribute } from "@y-core/forge/testing/markup";
 
 import { APP, SERVED } from "../companions";
 
@@ -36,9 +37,9 @@ function logMark(): number {
 
 async function token(): Promise<string> {
   const html = await served.fetchWorker(APP, "/").then((res) => res.text());
-  const match = html.match(new RegExp(`name="${CSRF_FIELD_DEFAULT}" value="([^"]*)"`));
-  if (match?.[1] === undefined) throw new Error("contact fixture: the home page rendered no CSRF token");
-  return match[1];
+  const value = readAttribute(findTag(html, `name="${CSRF_FIELD_DEFAULT}"`), "value");
+  if (value === "") throw new Error("contact fixture: the home page rendered no CSRF token");
+  return value;
 }
 
 function refusedFields(body: string): string[] {

@@ -3,9 +3,9 @@ import { serveWorker } from "@y-core/forge/testing/harness";
 import type { ServedWorker } from "@y-core/forge/testing/harness";
 
 import { APP, SERVED } from "../companions";
+import { CLIENT_ID } from "./issuer/client";
 
 const ISSUER = "https://auth.example.test";
-const CLIENT_ID = "01920000-0000-7000-8000-0000000000c1";
 
 let served: ServedWorker;
 

@@ -6,9 +6,10 @@ import { readAttributes, findElement, findElements, createFakeD1, readInnerMarku
 
 import type { AppEnv } from "../../../src/app/types";
 import { APP_KEY } from "../../env";
+import { createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
-import { createShowcaseEnv, limiterAnswering } from "./env";
+import { createShowcaseEnv } from "./env";
 
 const PAGE_URL = `${SITE_ORIGIN}/showcase/platform/d1`;
 const WRITE_PATH = "/showcase/platform/d1/notes";
@@ -234,7 +235,11 @@ describe("POST /showcase/platform/d1/notes", () => {
       ],
       [
         "a post over the showcase budget with 429",
-        (env) => post({ ...env, SHOWCASE_RATE_LIMITER: limiterAnswering(false) } as unknown as AppEnv, { topic: "idea", body: "x" }),
+        async (env) =>
+          post({ ...env, SHOWCASE_RATE_LIMITER: await createSpentLimiter(`${FORM_POST["CF-Connecting-IP"]}:${WRITE_PATH}`) } as unknown as AppEnv, {
+            topic: "idea",
+            body: "x",
+          }),
         429,
       ],
       [

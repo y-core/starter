@@ -4,8 +4,9 @@ import { readAttributes, findElement, findTag } from "@y-core/forge/testing";
 import { FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/testing/form";
 
 import type { AppEnv } from "../../../src/app/types";
+import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { app } from "../app";
-import { createShowcaseEnv, limiterAnswering } from "./env";
+import { createShowcaseEnv } from "./env";
 
 const MINIMUM_ENV = createShowcaseEnv();
 
@@ -200,7 +201,10 @@ describe("the markdown preview action's guards", () => {
   });
 
   it("refuses a post the limiter has no budget for with 429", async () => {
-    const env = { ...MINIMUM_ENV, SHOWCASE_RATE_LIMITER: limiterAnswering(false) } as unknown as AppEnv;
+    const env = {
+      ...MINIMUM_ENV,
+      SHOWCASE_RATE_LIMITER: await createSpentLimiter(`${CALLER["CF-Connecting-IP"]}:${new URL(PREVIEW_URL).pathname}`),
+    } as unknown as AppEnv;
     const res = await app.request(
       PREVIEW_URL,
       { method: "POST", body: form({ source: "a" }), headers: { "Sec-Fetch-Site": "same-origin", ...CALLER } },
@@ -210,10 +214,9 @@ describe("the markdown preview action's guards", () => {
   });
 
   it("spends the showcase limiter under <ip>:<route pattern>, never RATE_LIMITER", async () => {
-    const showcaseKeys: string[] = [];
-    const rateLimiterKeys: string[] = [];
-    const record = (keys: string[]) => ({ limit: async ({ key }: { key: string }) => (keys.push(key), { success: true }) });
-    const env = { ...MINIMUM_ENV, SHOWCASE_RATE_LIMITER: record(showcaseKeys), RATE_LIMITER: record(rateLimiterKeys) } as unknown as AppEnv;
+    const showcase = createAdmittingLimiter();
+    const shared = createAdmittingLimiter();
+    const env = { ...MINIMUM_ENV, SHOWCASE_RATE_LIMITER: showcase, RATE_LIMITER: shared } as unknown as AppEnv;
 
     const res = await app.request(
       PREVIEW_URL,
@@ -221,12 +224,12 @@ describe("the markdown preview action's guards", () => {
       env,
     );
 
-    expect([res.status, showcaseKeys, rateLimiterKeys]).toEqual([200, ["203.0.113.1:/showcase/markdown/preview"], []]);
+    expect([res.status, showcase.keys, shared.keys]).toEqual([200, ["203.0.113.1:/showcase/markdown/preview"], []]);
   });
 
   it("answers 503 when SHOWCASE_RATE_LIMITER is absent, though the shared RATE_LIMITER is bound", async () => {
     const { SHOWCASE_RATE_LIMITER: _absent, ...rest } = MINIMUM_ENV as unknown as Record<string, unknown>;
-    const env = { ...rest, RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;
+    const env = { ...rest, RATE_LIMITER: createAdmittingLimiter() } as unknown as AppEnv;
 
     const res = await app.request(
       PREVIEW_URL,

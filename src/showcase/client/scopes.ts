@@ -20,7 +20,7 @@ import {
   resumeScope,
 } from "@y-core/forge/ui/client";
 import type { SignalRecord } from "@y-core/forge/ui/client";
-import { NAVBAR_FILTERS_EVENT, NAVBAR_SCOPE } from "@y-core/forge/ui/contracts";
+import { COPY_BUTTON_ATTRS, NAVBAR_FILTERS_EVENT, NAVBAR_SCOPE } from "@y-core/forge/ui/contracts";
 import {
   buildTheme,
   DIALS,
@@ -36,15 +36,10 @@ import type { DialValues } from "@y-core/forge/ui/contracts/theme";
 
 import { CONTROLS_DEMO_SCOPE, controlsReadout } from "../model/controls-demo-contract";
 import {
-  COPY_ACTION,
-  COPY_CONFIRM_MS,
-  COPY_LABEL_ATTR,
-  COPY_SCOPE,
-  COPY_TARGET_ATTR,
-  COPY_TARGETS,
   CUSTOMIZE_SCOPE,
   HEX_ATTR,
   matchPreset,
+  OUTPUT_TARGET_ATTR,
   PRESET_ACTION,
   PRESET_CUSTOM,
   PRESET_FIELDS,
@@ -230,6 +225,8 @@ registerScope(CUSTOMIZE_SCOPE, {
     const picker = root.querySelector("select[data-preset-picker]") as ValueControl | null;
     const output = doc.querySelector("[data-scheme-output] code");
     const share = doc.querySelector("[data-share-url]");
+    const copyCss = doc.querySelector(`[${OUTPUT_TARGET_ATTR}="css"]`);
+    const copyShare = doc.querySelector(`[${OUTPUT_TARGET_ATTR}="url"]`);
 
     const unbind = bindControls(root, state as SignalRecord<Record<string, unknown>>);
 
@@ -245,8 +242,12 @@ registerScope(CUSTOMIZE_SCOPE, {
     const paintText = () => {
       frame = 0;
       if (pending === null) return;
-      if (output !== null) output.textContent = formatSchemeCss(pending.generated, pending.dials);
-      if (share !== null) share.textContent = `${doc.location.pathname}?${formatDialQuery(pending.dials)}`;
+      const css = formatSchemeCss(pending.generated, pending.dials);
+      const url = `${doc.location.pathname}?${formatDialQuery(pending.dials)}`;
+      if (output !== null) output.textContent = css;
+      if (share !== null) share.textContent = url;
+      copyCss?.setAttribute(COPY_BUTTON_ATTRS.value, css);
+      copyShare?.setAttribute(COPY_BUTTON_ATTRS.value, url);
     };
 
     const theme = createComputed(() => {
@@ -329,56 +330,6 @@ registerScope(CUSTOMIZE_SCOPE, {
         const dial = state[field];
         if (dial !== undefined) dial.value = preset[field];
       }
-    },
-  },
-});
-
-// Keyed by the button it belongs to, the way `resume.ts` keys its own live-scope map. This module is
-// browser-only, which `CODE_RULES.md` §1e exempts from the module-state prohibition.
-const copyTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
-
-// Lazy: the button stamps `data-on-click`, which is exactly what a lazy scope resumes on.
-registerScope(COPY_SCOPE, {
-  setup: () => () => {
-    for (const timer of copyTimers.values()) clearTimeout(timer);
-    copyTimers.clear();
-  },
-  on: {
-    [COPY_ACTION]: ({ el }) => {
-      const target = COPY_TARGETS.find((candidate) => candidate.id === el.getAttribute(COPY_TARGET_ATTR));
-      if (target === undefined) return;
-      const doc = readOwnerDocument(el);
-      const label = el.querySelector<HTMLElement>(`[${COPY_LABEL_ATTR}]`);
-      // Read off the DOM rather than recomputed from the dials, so what is copied is exactly what
-      // the reader is looking at.
-      const text = doc.querySelector(target.source)?.textContent ?? "";
-
-      // The label is left alone on failure: a control reading "Copied" over an empty clipboard is
-      // worse than one that says nothing.
-      const fail = () => announce(target.failed, { channel: COPY_SCOPE, politeness: "assertive", repeat: true, within: el });
-
-      const confirm = () => {
-        if (label !== null) label.textContent = target.copied;
-        announce(target.announce, { channel: COPY_SCOPE, repeat: true, within: el });
-        const previous = copyTimers.get(el);
-        if (previous !== undefined) clearTimeout(previous);
-        copyTimers.set(
-          el,
-          setTimeout(() => {
-            if (label !== null) label.textContent = target.label;
-            copyTimers.delete(el);
-          }, COPY_CONFIRM_MS),
-        );
-      };
-
-      // `navigator.clipboard` is undefined in an insecure context, which every plain-HTTP deploy is.
-      // There is no `execCommand` fallback: it is deprecated, and the failure message is honest.
-      const clipboard = navigator.clipboard as Clipboard | undefined;
-      if (clipboard === undefined || text === "") {
-        fail();
-        return;
-      }
-      void clipboard.writeText(text).then(confirm, fail);
     },
   },
 });

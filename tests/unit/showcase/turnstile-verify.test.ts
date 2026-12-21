@@ -8,6 +8,7 @@ import type { AppEnv } from "../../../src/app/types";
 import { createTurnstileVerifyController } from "../../../src/showcase/controllers/turnstile-verify";
 import { showcaseRouteMap } from "../../../src/showcase/routes";
 import { APP_KEY, CONFIG_ENV } from "../../env";
+import { createAdmittingLimiter } from "../../limiter";
 
 const VERIFY_URL = "https://example.com/showcase/ui/api/turnstile-verify";
 
@@ -33,7 +34,7 @@ const createVerifyApp = () => {
   return app;
 };
 
-const GUARDED_ENV = { ...CONFIG_ENV, SHOWCASE_RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as AppEnv;
+const GUARDED_ENV = { ...CONFIG_ENV, SHOWCASE_RATE_LIMITER: createAdmittingLimiter() } as unknown as AppEnv;
 
 const post = async (fields: Record<string, string>) => {
   const body = new FormData();

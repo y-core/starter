@@ -1,14 +1,12 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { COPY_BUTTON_ATTRS } from "@y-core/forge/ui/contracts";
 
 const ORIGIN = "https://127.0.0.1:8788";
 
 const THEME_PATH = "/showcase/ui/theme";
 
 const SHARE_PATH = "/showcase/ui/theme?";
-
-// Copied from src/showcase/model/customize-contract.ts: that module loads forge's TypeScript, which Node will not strip under node_modules.
-const COPY_CONFIRM_MS = 2000;
 
 const PRESET_FIELDS = ["grayHue", "grayChroma"];
 
@@ -515,16 +513,21 @@ test.describe("the customizer's accent family", () => {
 });
 
 test.describe("the customizer's copy controls", () => {
-  const button = (id: string) => `button[data-copy-target="${id}"]`;
+  const button = (id: string) => `button[data-output-target="${id}"]`;
 
-  // The outcome is spoken through the layout's announcer, which holds a message only while it lingers.
-  function control(page: Page, id: string): Promise<{ label: string | undefined; announced: string | undefined }> {
+  // The outcome is spoken through the layout's announcer, one node per message, held only while it lingers beside any other.
+  function control(page: Page, id: string): Promise<{ label: string | undefined; announced: string[]; copied: string; failed: string }> {
     return page.evaluate(
-      (selector) => ({
-        label: document.querySelector(`${selector} [data-copy-label]`)?.textContent ?? undefined,
-        announced: document.querySelector("[data-slot~='announcer']")?.textContent?.trim() || undefined,
-      }),
-      button(id),
+      ([selector, attrs]) => {
+        const el = document.querySelector(selector);
+        return {
+          label: el?.textContent?.trim() ?? undefined,
+          announced: [...document.querySelectorAll("[data-slot~='announcer'] [aria-live] > *")].map((message) => message.textContent ?? ""),
+          copied: el?.getAttribute(attrs.copied) ?? "",
+          failed: el?.getAttribute(attrs.failed) ?? "",
+        };
+      },
+      [button(id), COPY_BUTTON_ATTRS] as const,
     );
   }
 
@@ -539,7 +542,7 @@ test.describe("the customizer's copy controls", () => {
     return page.evaluate(() => navigator.clipboard.readText());
   }
 
-  test("write exactly the CSS on the page, then confirm and restore the label", async ({ page, context, browserName }) => {
+  test("write exactly the CSS on the page, then announce it, leaving the label alone", async ({ page, context, browserName }) => {
     await context.grantPermissions(CLIPBOARD_PERMISSIONS[browserName] ?? [], { origin: ORIGIN });
     await openCustomizer(page);
 
@@ -547,10 +550,10 @@ test.describe("the customizer's copy controls", () => {
     await page.click(button("css"));
 
     await expect.poll(() => clipboardText(page)).toBe(displayed ?? "");
-    await expect.poll(async () => (await control(page, "css")).label).toBe("Copied");
-    await expect.poll(async () => (await control(page, "css")).announced).toBeTruthy();
-
-    await expect.poll(async () => (await control(page, "css")).label, { timeout: COPY_CONFIRM_MS + 2000 }).toBe("Copy CSS");
+    const { copied } = await control(page, "css");
+    expect(copied).not.toBe("");
+    await expect.poll(async () => (await control(page, "css")).announced).toContain(copied);
+    expect((await control(page, "css")).label).toBe("Copy CSS");
   });
 
   test("copy the share URL the page is currently showing, not the one it loaded with", async ({ page, context, browserName }) => {
@@ -571,7 +574,9 @@ test.describe("the customizer's copy controls", () => {
 
     await page.click(button("css"));
 
-    await expect.poll(async () => (await control(page, "css")).announced).toBeTruthy();
+    const { failed } = await control(page, "css");
+    expect(failed).not.toBe("");
+    await expect.poll(async () => (await control(page, "css")).announced).toContain(failed);
     expect((await control(page, "css")).label).toBe("Copy CSS");
   });
 });

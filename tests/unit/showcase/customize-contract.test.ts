@@ -4,12 +4,12 @@ import { buildTheme, DIALS, formatSchemeCss, listLiveRatios, listScalePairs, SCH
 import type { DialValues } from "@y-core/forge/ui/contracts/theme";
 
 import {
-  COPY_TARGETS,
   customizeDials,
   DIAL_COPY,
   deriveRatioKey,
   listLeverRows,
   matchPreset,
+  OUTPUT_TARGETS,
   STEP_SEGMENTS,
 } from "../../../src/showcase/model/customize-contract";
 import type { CustomizeDial } from "../../../src/showcase/model/types";
@@ -150,8 +150,8 @@ describe("STEP_SEGMENTS", () => {
   });
 });
 
-describe("COPY_TARGETS", () => {
-  it("gives each target its own id, so a button resolves to one source", () => {
-    expect(new Set(COPY_TARGETS.map((target) => target.id)).size).toBe(COPY_TARGETS.length);
+describe("OUTPUT_TARGETS", () => {
+  it("gives each target its own id, so a repaint resolves to one button", () => {
+    expect(new Set(OUTPUT_TARGETS.map((target) => target.id)).size).toBe(OUTPUT_TARGETS.length);
   });
 });

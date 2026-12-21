@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { TURNSTILE_TEST_KEYS } from "@y-core/forge/testing/form";
+import { DEFAULT_THEME_PREF, THEME_PREFS, TURNSTILE, TURNSTILE_SCOPE, TURNSTILE_SCRIPT_SRC } from "@y-core/forge/ui/contracts";
 
 const MAIN = "#main-content";
 const PAGES_RAIL = "#showcase-pages";
@@ -274,8 +275,7 @@ test.describe("the showcase's htmx pattern demos", () => {
   });
 });
 
-const TURNSTILE_SCRIPT_PREFIX = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-const TURNSTILE_FORM = `${MAIN} form:has([data-scope='turnstile'])`;
+const TURNSTILE_FORM = `${MAIN} form:has([data-scope='${TURNSTILE_SCOPE}'])`;
 const TURNSTILE_FOCUS_FIELDS = ["turnstile-email", "turnstile-email-compact", "turnstile-email-flexible", "turnstile-email-resilient"];
 
 const FAKE_TURNSTILE_SCRIPT = `
@@ -331,7 +331,7 @@ test.describe("the showcase's Turnstile page", () => {
   test.beforeEach(async ({ page }) => {
     scriptRequests = 0;
     await page.route(
-      (url) => url.href.startsWith(TURNSTILE_SCRIPT_PREFIX),
+      (url) => url.href.startsWith(TURNSTILE_SCRIPT_SRC),
       (route) => {
         scriptRequests += 1;
         return route.fulfill({ contentType: "application/javascript", body: FAKE_TURNSTILE_SCRIPT });
@@ -367,13 +367,16 @@ test.describe("the showcase's Turnstile page", () => {
   test("puts the widget between the field and the submit control", async ({ page }) => {
     await page.goto("/showcase/ui/turnstile");
 
-    const order = await page.evaluate((scope) => {
-      const form = document.querySelector(scope);
-      if (!form) return null;
-      return [...form.querySelectorAll("input[type='email'], [data-ref], button")]
-        .map((el) => (el.getAttribute("data-ref") === "turnstile" ? "widget" : el.tagName === "BUTTON" ? "submit" : el.getAttribute("type")))
-        .filter((name) => name === "widget" || name === "submit" || name === "email");
-    }, TURNSTILE_FORM);
+    const order = await page.evaluate(
+      ([scope, widget]) => {
+        const form = document.querySelector(scope);
+        if (!form) return null;
+        return [...form.querySelectorAll("input[type='email'], [data-ref], button")]
+          .map((el) => (el.getAttribute("data-ref") === widget ? "widget" : el.tagName === "BUTTON" ? "submit" : el.getAttribute("type")))
+          .filter((name) => name === "widget" || name === "submit" || name === "email");
+      },
+      [TURNSTILE_FORM, TURNSTILE.widget] as const,
+    );
 
     expect(order).toEqual(["email", "widget", "submit"]);
   });
@@ -717,7 +720,7 @@ test.describe("the showcase's theme toggle", () => {
       seen.push(await root.getAttribute("data-theme-preference"));
     }
 
-    expect(seen).toEqual(["system", "light", "dark", "system"]);
+    expect(seen).toEqual([DEFAULT_THEME_PREF, ...THEME_PREFS]);
   });
 
   test("re-maps the painted tokens through the dark class, and hands them back when the preference returns to a light system", async ({ page }) => {

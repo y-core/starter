@@ -59,15 +59,12 @@ export interface CustomizeData {
   dials: DialValues;
 }
 
-/** One copy control on the theme customizer: the element it reads, and what it can say. @public */
-export interface CopyTarget {
+/** One output the theme customizer hands you: its id, and what the copy button beside it says and speaks. @public */
+export interface OutputTarget {
   readonly id: string;
-  /** The element whose `textContent` is copied — what is displayed is what is copied. */
-  readonly source: string;
   readonly label: string;
+  /** Spoken once the text is on the clipboard, never the button's accessible name. */
   readonly copied: string;
-  /** What the copy controller passes to `announce()` on success, never the button's accessible name. */
-  readonly announce: string;
   readonly failed: string;
 }
 
