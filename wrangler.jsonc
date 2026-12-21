@@ -35,6 +35,10 @@
     // feature:db:end
   },
   "preview_urls": false,
+  // Empty, this satisfies `forge cf preview`'s check (forge's `src/tooling/cf/README.md`, section "Deploying"), but
+  // wrangler builds a preview's vars and resource bindings from this block alone, so a preview built now has only the `ASSETS`
+  // binding the top-level `assets` block adds. It is filled with the preview's vars and bindings before Workers Builds turns previews on.
+  "previews": {},
   "routes": [],
   "dev": { "ip": "0.0.0.0", "port": 8787, "local_protocol": "https" },
   // Stated rather than defaulted: a deployment with no block takes whatever the account default is,

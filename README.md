@@ -250,7 +250,9 @@ bunx forge cf apply --commit
 ```
 
 Set the non-production branch deploy command to `bunx forge cf preview`. It refuses a `wrangler.jsonc` with no `previews` block, and this one
-declares none: add `"previews": {}` in the commit that turns previews on (forge's `src/tooling/cf/README.md`, section "Deploying").
+declares an empty one, which satisfies that check (forge's `src/tooling/cf/README.md`, section "Deploying"). Wrangler builds a preview's vars
+and resource bindings from that block alone, not from the top level, so a preview built from it has no vars and only the `ASSETS` binding the
+top-level `assets` block adds. Fill the block with the preview's vars and bindings before turning previews on in Workers Builds.
 
 **A named environment keeps the chain of `secret status --env`, `sync --env --commit` and `deploy --env`**, because `forge cf apply` takes no
 `--env`; this app declares none but the local `dev` and `test`, and forge's `src/tooling/cf/README.md`, section "Running the checks in the deploy
