@@ -41,7 +41,8 @@ one.
    auth-forge. starter read the role over the binding.
 4. Read the `[auth-forge]` request lines in the run's output. starter's lines carry `[starter]`.
    Expected result: only the pages and assets the browser loads, such as `/authorize`, `/auth/signin`, `/auth/signup`, `/auth/verify`,
-   `/account/*`, `/admin/users*` and `/assets/*`. Sign-out never reaches auth-forge over HTTP: starter ends both sessions over the binding.
+   `/account/*`, `/admin/users*` and `/assets/*`. `/signout` never appears: starter ends both sessions over the binding, and no case here
+   makes that revoke fail or end nothing. `tests/seam/auth/router.test.ts` covers the fallback.
    No route answers a back-channel call: those are methods of the `AuthBackChannel` entrypoint, which only a binding reaches.
 5. Find case 17's log line, logged after auth-forge stops.
    Expected result: `{"operation":"resolve","reason":"unreachable",…,"message":"auth relying back channel failure"}`. starter logs a failed

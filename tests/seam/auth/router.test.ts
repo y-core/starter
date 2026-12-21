@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { assets } from "@assets";
 import { AUTH_FRESH_STEP_UP_MS, AUTH_THEME_LINK_SCOPE } from "@y-core/forge/auth";
 import type { AuthBackChannelBinding } from "@y-core/forge/auth/relying";
+import { ok } from "@y-core/forge/result";
 import {
   createFakeRateLimit,
   findElement,
@@ -333,16 +334,51 @@ describe("POST /auth/signout", () => {
     expect(issuer.sessions.size).toBe(1);
   });
 
-  it("answers 503 and keeps the session when the auth host cannot revoke the child", async () => {
-    const { visitor, issuer } = signedInEnv("admin");
-    await visitor.signIn();
-    const _csrf = await visitor.signOutToken();
+  it("sends the browser to the auth host's sign-out and keeps the session when the parent revoke fails", async () => {
+    const { visitor, issuer, _csrf } = await signedInWithToken("admin");
     issuer.state.faults.revoke = "unavailable";
-    const res = await visitor.signOut({ _csrf });
+    const res = await postSignOut(visitor, _csrf);
 
-    expect(res.status).toBe(503);
-    expect(await res.text()).toBe("Service Unavailable");
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(`${ISSUER}/signout`);
+    expect(issuer.sessions.size).toBe(1);
     expect((await visitor.send("/admin/backups")).status).toBe(200);
+  });
+
+  it("sends the browser to the auth host's sign-out and clears the session when the parent revoke ends nothing", async () => {
+    const issuer = createAuthHost();
+    issuer.state.role = "admin";
+    const binding: AuthBackChannelBinding = { ...issuer.binding, revoke: async () => ok({ revoked: false }) };
+    const visitor = createVisitor(createAuthEnv(issuer, { AUTH: binding }).env);
+    await visitor.signIn();
+    const res = await postSignOut(visitor, await visitor.signOutToken());
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(`${ISSUER}/signout`);
+    expect((await visitor.send("/admin/backups")).headers.get("location")).toBe("/auth/signin?next=%2Fadmin%2Fbackups");
+  });
+
+  it("answers an htmx sign-out whose parent revoke fails with HX-Redirect to the auth host's sign-out", async () => {
+    const { visitor, issuer, _csrf } = await signedInWithToken();
+    issuer.state.faults.revoke = "unavailable";
+    const res = await postSignOut(visitor, _csrf, { "HX-Request": "true" });
+
+    expect(res.status).toBe(204);
+    expect(res.headers.get("hx-redirect")).toBe(`${ISSUER}/signout`);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it("refuses a sign-out posted without a form encoding with 415, revoking nothing", async () => {
+    const { visitor, issuer, _csrf, before } = await signedInWithToken();
+    const res = await visitor.send("/auth/signout", {
+      method: "POST",
+      headers: { Origin: SITE_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ _csrf }),
+    });
+
+    expect({ status: res.status, body: await res.text() }).toEqual({ status: 415, body: "Unsupported Media Type" });
+    expect(issuer.calls.slice(before).map((call) => call.method)).not.toContain("revoke");
+    expect(issuer.sessions.size).toBe(1);
   });
 });
 

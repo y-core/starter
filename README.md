@@ -139,7 +139,9 @@ the root slots there.
 <!-- feature:auth:begin -->
 `AUTH_CLIENT_SECRET` is this app's client secret on the auth host, which never displays it:
 `forge auth client add`, run from the auth host's checkout with `--app` pointing here, writes it into
-this app's local secrets and prints the client id to set as `AUTH_CLIENT_ID`.
+this app's local secrets and prints the client id to set as `AUTH_CLIENT_ID`. With `--target remote`,
+`add` and `rotate` set it on this app's deployed top-level Worker instead. Name neither `--env` nor
+`--app-env`: this app deploys no named environment. The rest is forge's `src/tooling/auth/README.md`.
 <!-- feature:auth:end -->
 
 <!-- feature:turnstile:begin -->
