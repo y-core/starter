@@ -10,7 +10,6 @@ import { serveTurnstileStandIn } from "@y-core/forge/testing/turnstile";
 import { AUTH_FORGE_DIR } from "../../../config/auth-forge";
 import { fixtures } from "../../../src/app/secrets.fixtures";
 import {
-  confirmAppCode,
   confirmCode,
   confirmMailedCode,
   enrollNewAccount,
@@ -400,13 +399,9 @@ test("15. two tabs that start a sign-in at once both finish it, each back at the
 
   await submitSignIn(page, "admin");
   await expectSignedInAt(page, HOME);
-  // The first sign-in replaced the session the second tab's form was minted under, so that form is stale until reloaded.
-  await other.reload();
+  // auth-forge recovers the stale form and forwards the session to its next: tests/seam/auth.test.ts, "a sign-in or sign-up form left open in a second tab".
   await other.getByLabel("Email address").fill(SEEDED_USERS.admin.email);
   await submitOnceArmed(other, "Send a code");
-  await expect(other.locator("[data-ref='verify-signout']")).toHaveText("Not you? Sign out");
-  await expect(other.getByLabel("Emailed code")).toHaveCount(0);
-  await confirmAppCode(other, SEEDED_USERS.admin.email);
 
   await expectSignedInAt(other, BACKUPS);
   await expect(other).toHaveTitle("Backups — Forge Studio");

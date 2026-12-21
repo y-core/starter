@@ -136,11 +136,6 @@ export async function submitSignIn(page: Page, user: SeededUser): Promise<void> 
   const { email } = SEEDED_USERS[user];
   await expect(page).toHaveURL(startsWith(`${AUTH_ORIGIN}/auth/signin`));
   await confirmMailedCode(page, email, "Send a code");
-  await confirmAppCode(page, email);
-}
-
-/** Confirms the seeded authenticator app's code for `email` on the verify page `page` shows. */
-export async function confirmAppCode(page: Page, email: string): Promise<void> {
   // The second factor replaces the form in place on the same URL, so this waits for its prompt before filling the field.
   await expect(page.getByText("Open your authenticator app and enter the code it shows")).toBeVisible();
   await confirmCode(page, "Authenticator app code", await nextTotpCode(SEEDED_TOTP_URI, email));

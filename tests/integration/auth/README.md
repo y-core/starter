@@ -174,7 +174,8 @@ out first wherever a step starts signed out. `<client name>` is the name you reg
    `data-theme-preference="dark"` and `class="dark"`, and its computed `color-scheme` is `dark`.
 6. **Two tabs sign in at once (case 15).** Signed out, open Account, then "Sign in" on starter's home page, and leave auth-forge's sign-in
    page open. In a second tab, open `/admin/backups`, which also sends you to auth-forge's sign-in. Finish the sign-in in the first tab, then
-   reload the second and finish its sign-in too: the first sign-in replaced the session its form was made under.
+   enter your email in the second tab's form, without reloading it, and submit it. auth-forge recovers the stale form and forwards the
+   now signed-in visitor (proven in its `tests/seam/auth.test.ts`, "a sign-in or sign-up form left open in a second tab").
    Expected result: the first tab returns to starter's home page signed in, and the second to the backups page signed in. starter's
    `__Host-auth-signin` cookie holds up to three pending sign-ins, so the second does not replace the first.
 7. **Up and back on auth-forge's account pages (case 16).** Signed in, open Account, then Account, and on auth-forge's account home choose
