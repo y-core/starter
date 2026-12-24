@@ -261,12 +261,12 @@ describe("CustomizeContent", () => {
     expect(/<div class="([^"]*)"><label data-slot="label" for="field-radius"/.exec(out)?.[1]).toBe("flex items-baseline gap-2 md:col-span-2");
     const sliderClass = (field: string) => readAttribute(out, "class", `data-field="${field}"`).split(" ");
     const base = [
-      "state-disabled",
       "state-busy",
-      "state-invalid",
+      "state-disabled",
       "w-full",
       "appearance-none",
       "rounded-full",
+      "state-invalid",
       "bg-transparent",
       "focus-ring",
       "cursor-pointer",

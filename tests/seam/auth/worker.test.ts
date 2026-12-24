@@ -12,6 +12,8 @@ import { createMinimumEnv } from "../bindings";
 import { createAuthHost } from "./host";
 
 const CLIENT = { clientId: CONFIG_ENV.AUTH_CLIENT_ID, clientSecret: CONFIG_ENV.AUTH_CLIENT_SECRET };
+const DELETED_USER = "01920000-0000-7000-8000-0000000000ff";
+const CURSOR_AT_41 = "INSERT INTO auth_deletion_cursor (id, last_seq, last_deleted_at, updated_at) VALUES (1, 41, 1, 0)";
 
 async function scheduledRun(issuer = createAuthHost(), seed?: string, channels = quietChannels) {
   const db = await openBunD1();
@@ -20,7 +22,7 @@ async function scheduledRun(issuer = createAuthHost(), seed?: string, channels =
   const binding: AuthBackChannelBinding = { ...issuer.binding, deletions: (input) => (afters.push(input.after), issuer.binding.deletions(input)) };
   const env = { ...createMinimumEnv(), AUTH: binding, DB: db.binding } as unknown as AppEnv;
   const run = createScheduled(channels)({} as ScheduledController, env, createFakeExecutionContext());
-  return { run, afters, issuer, dispose: () => db.dispose() };
+  return { run, afters, issuer, db: db.binding, dispose: () => db.dispose() };
 }
 
 describe("the auth slice's scheduled entry point", () => {
@@ -40,7 +42,7 @@ describe("the auth slice's scheduled entry point", () => {
   });
 
   it("moves a cursor the pruned feed has outrun to just below its oldest tombstone and pulls again, holding no user rows to reconcile", async () => {
-    const issuer = createAuthHost({ tombstones: [{ seq: 50, userId: "01920000-0000-7000-8000-0000000000ff", deletedAt: 1 }] });
+    const issuer = createAuthHost({ tombstones: [{ seq: 50, userId: DELETED_USER, deletedAt: 1 }] });
     const { run, afters, dispose } = await scheduledRun(issuer);
 
     await expect(run).resolves.toBeUndefined();
@@ -49,10 +51,23 @@ describe("the auth slice's scheduled entry point", () => {
   });
 
   it("reads where to resume from this database's own cursor row", async () => {
-    const { run, afters, dispose } = await scheduledRun(undefined, "INSERT INTO auth_deletion_cursor (id, last_seq, updated_at) VALUES (1, 41, 0)");
+    const issuer = createAuthHost({ tombstones: [{ seq: 41, userId: DELETED_USER, deletedAt: 1 }] });
+    const { run, afters, dispose } = await scheduledRun(issuer, CURSOR_AT_41);
 
     await run;
     expect(afters).toEqual([41]);
+    await dispose();
+  });
+
+  it("moves a cursor past the end of a reset feed back below its oldest tombstone, and resumes the pull from there", async () => {
+    const issuer = createAuthHost({ tombstones: [{ seq: 5, userId: DELETED_USER, deletedAt: 2 }] });
+    const { run, afters, db, dispose } = await scheduledRun(issuer, CURSOR_AT_41);
+
+    await expect(run).resolves.toBeUndefined();
+    expect(afters).toEqual([41, 4]);
+    expect(await db.prepare("SELECT last_seq, last_deleted_at FROM auth_deletion_cursor").all()).toMatchObject({
+      results: [{ last_seq: 5, last_deleted_at: 2 }],
+    });
     await dispose();
   });
 

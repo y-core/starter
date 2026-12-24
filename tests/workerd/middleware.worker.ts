@@ -13,21 +13,16 @@ const pipelineRouteMap = route({ token: get("/fixture/pipeline"), submit: post("
 
 function buildFixtureApp(env: AppEnv) {
   const fixtureApp = createWorker(securityHeaders, env);
-  fixtureApp.map(
-    pipelineRouteMap,
-    createController(pipelineRouteMap, {
-      actions: {
-        token: async (context) => new Response(await issueCsrfToken(context, pipelineRouteMap.submit.href())),
-        submit: {
-          middleware: createMiddleware(requireFormContentType(), createOriginProtection<AppEnv>(originPolicy)),
-          handler: defineAction(pipelineRouteMap.submit, {
-            schema: v.strictObject({ message: createFormText() }),
-            handle: () => new Response("ok"),
-          }),
-        },
+  const controller = createController(pipelineRouteMap, {
+    actions: {
+      token: async (context) => new Response(await issueCsrfToken(context, pipelineRouteMap.submit.href())),
+      submit: {
+        middleware: createMiddleware(requireFormContentType(), createOriginProtection<AppEnv>(originPolicy)),
+        handler: defineAction(pipelineRouteMap.submit, { schema: v.strictObject({ message: createFormText() }), handle: () => new Response("ok") }),
       },
-    }),
-  );
+    },
+  });
+  fixtureApp.map(pipelineRouteMap, controller);
   return fixtureApp;
 }
 

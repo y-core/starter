@@ -63,4 +63,5 @@ These hold whatever the scope:
 - **Read the prose in the diff, not only the code.** Every comment and every README paragraph is in scope. §3c names the question to ask of
   each. A prose finding in a document cites the `doc-standard` rule it breaks by its `DOC-` id, and goes in the §1b report. A review writes
   no correction log.
+- **One home per fact** — calibrated in `CODE_REVIEW.md` §4 (`AGENT_GUIDE.md` §8).
 - **Pre-1.0.** A regression shim, a deprecation alias or a backward-compatibility path is blocking, not a courtesy (§2).

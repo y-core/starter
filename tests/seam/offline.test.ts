@@ -34,7 +34,7 @@ describe("GET /offline", () => {
   it("varies only on the htmx headers its page reads, so never the Vary: * the Cache API refuses to store", async () => {
     const res = await app.request("/offline", {}, minimumEnv);
     expect(res.status).toBe(200);
-    expect(res.headers.get("vary")).toBe("hx-request, hx-request-type");
+    expect(res.headers.get("vary")).toBe("HX-Request, HX-Request-Type");
   });
 });
 

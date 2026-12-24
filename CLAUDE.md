@@ -6,8 +6,9 @@ on its own: fetch-router, Tailwind v4 and HTMX, rendered SSR. While `config/feat
 
 The rules are the governing documents: the canon, which ships in the installed package under `warden/canon/` (`warden/CATALOGUE.md` lists it),
 and forge's consumer docs in the installed package's `docs/`. Cite the canon by document and section (`AGENT_GUIDE.md` §1). **This repository
-adds no governing document and keeps no `docs/`**: a ruling that binds only this app is a budgeted comment at the code it governs, and one that
-would bind every forge app is filed against forge. Put each fact in its one home (`AGENT_GUIDE.md` §8).
+adds no governing document and keeps no `docs/` and no register**, because it owns no ruling another repository would cite. A ruling that binds
+only this app is a budgeted comment at the code it governs, and one that would bind every forge app is filed against forge. Put each fact in its
+one home (`AGENT_GUIDE.md` §8).
 
 Agents are `cc-plan` → `cc-dev` → `cc-test`, with `cc-doc`, `cc-tester`, `cc-prereview` and `cc-reviewer`. A task moved to review ends with the
 `handoff` skill, which records its scope, `uncommitted` or `HEAD~<n>..HEAD`, and dispatches `cc-reviewer` to review it in place. On a clean verdict
@@ -35,9 +36,9 @@ Not findable from `package.json`: `bun run verify --only <step>` runs one step, 
 that every later tier fails. `verify:scheduled` belongs to the release command and the daily cron; agents run it only through a release the user
 asked for. `warden check --diff HEAD` runs the register's review patterns over the uncommitted change.
 
-Use `oxlint` (not `eslint`), `bun fmt` (not `prettier` or `oxfmt`), `bun check` (not `tsc`), and the hand-written `.types/` stubs — never
-`bun-types`, which overrides DOM's `fetch` type. `bun run dev` (`scripts/dev.ts`) starts the Workers the app's bindings reach, then builds
-assets and starts `forge cf dev`, passing it any flags after `--`; `bun run build:assets` is the production asset build.
+Use `bun lint` (not `oxlint` or `eslint`), `bun fmt` (not `prettier` or `oxfmt`), `bun check` (not `tsc`), and the hand-written `.types/`
+stubs — never `bun-types`, which overrides DOM's `fetch` type. `bun run dev` (`scripts/dev.ts`) starts the Workers the app's bindings reach,
+then builds assets and starts `forge cf dev`, passing it any flags after `--`; `bun run build:assets` is the production asset build.
 
 **`@y-core/forge` is the released tarball `bun i` installs, and nothing else.** To work on forge and this app together, `bun run dev:forge` packs
 `/src/forge` as it would publish and extracts the tarball over `node_modules/@y-core/forge`; re-run it after every `bun i` and every forge edit,
@@ -47,7 +48,7 @@ an editor outside the container cannot follow.
 
 ## Architecture
 
-**One composition root.** `createWorker` in `src/worker.ts` (`APP_ARCHITECTURE.md` §1b) is built per isolate from the first request's `env`;
+**One composition root.** `createWorker` in `src/worker.ts` (`APP_ARCHITECTURE.md` §1) is built per isolate from the first request's `env`;
 a test builds its own against the env it drives and reaches `app.request`. What development adds comes through `#app/relax`: its `forge-dev`
 target is `src/app/relax.dev.ts` and its `default` is `src/app/relax.strict.ts` (`APP_ARCHITECTURE.md` §1c). **A `*.dev.ts` module is what only
 that target mounts**, and `validate-dev-boundary` and `validate-dev-bundle` keep every one out of a deploy. An enumerable fact is read off the
@@ -111,7 +112,7 @@ file that owns it: routes in `src/routes.ts`, config in `src/app/config.ts`, bin
 
 ## Where new code goes
 
-Put code in the layer its concern belongs to — concern first, then latency, then thread cost (`APP_ARCHITECTURE.md` §4a) — reuse an export
+Put code in the layer its concern belongs to — concern first, then latency, then thread cost (`APP_ARCHITECTURE.md` §4) — reuse an export
 before adding one, and never duplicate a capability forge provides (`FORGE_CONSUMPTION.md` §1a). **Tests live in `tests/`, one directory per
 question:** `tests/unit/` a module alone, `tests/seam/` through the composition root, `tests/workerd/` under wrangler's harness, `tests/browser/`
 in a real browser; a spec's filename matches the source it covers. A dotted compound names a variant of a module (`home.content.ts`,
@@ -134,7 +135,7 @@ needs one wherever the release or the cron runs.
 | an SSR component | a forge `ui/core` primitive composed in `src/views/` | `FORGE_CONSUMPTION.md` §1b |
 | a configured scalar or a new binding | `src/app/config.ts`, read through the validated accessor | `APP_ARCHITECTURE.md` §3a |
 | client behavior | a mounted scope in `src/client/`, registered from `main.ts` | `BOUNDARIES.md` §1b |
-| a theme token | `src/assets/tailwind.css` — registered, never inlined | `FORGE_CONSUMPTION.md` §5b |
+| a theme token | `src/assets/tailwind.css` — registered, never inlined | `FORGE_CONSUMPTION.md` §5 |
 | a test | `tests/`, in the set decided by what the test needs | `TESTING.md` §2a |
 | a build-time config module — assets, gate step table | `config/<concern>.config.ts`; data those modules share, a plain `.ts` beside them | `CONFIG_BASELINE.md` §6 |
 | a capability a second application would want | upstream in `@y-core/forge`, not a local helper | `FORGE_CONSUMPTION.md` §3a |

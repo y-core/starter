@@ -5,9 +5,7 @@ import { Alert } from "@y-core/forge/ui/core";
 
 import { SIGNING } from "../model/showcase.content";
 import type { SigningDemo } from "../model/types";
-import { CatalogPanel } from "./catalog";
-
-const FACTS_CLASS = "grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]";
+import { CatalogPanel, factsClass } from "./catalog";
 
 const Fact: FC<{ label: string; value: string }> = ({ label, value }) => (
   <>
@@ -24,7 +22,7 @@ export const SigningDemoView: FC<{ data: SigningDemo }> = ({ data }) => {
       <h1 class='text-3xl font-bold text-balance text-foreground'>{SIGNING.title}</h1>
       <p class='text-sm text-muted-foreground'>{SIGNING.lede}</p>
       <CatalogPanel id='signing-sealing' title={SIGNING.sealing.title} description={SIGNING.sealing.description}>
-        <dl class={FACTS_CLASS}>
+        <dl class={factsClass}>
           <Fact label={SIGNING.sealing.labels.sample} value={sealing.sample} />
           <Fact label={SIGNING.sealing.labels.keyId} value={sealing.keyId} />
           <Fact label={SIGNING.sealing.labels.sealedBytes} value={`${sealing.sealedBytes} bytes`} />
@@ -35,7 +33,7 @@ export const SigningDemoView: FC<{ data: SigningDemo }> = ({ data }) => {
         </dl>
       </CatalogPanel>
       <CatalogPanel id='signing-values' title={SIGNING.signing.title} description={SIGNING.signing.description}>
-        <dl class={FACTS_CLASS}>
+        <dl class={factsClass}>
           <Fact label={SIGNING.signing.labels.value} value={signing.value} />
           <Fact label={SIGNING.signing.labels.signature} value={signing.signature} />
           <Fact label={SIGNING.signing.labels.verified} value={signing.verified} />
@@ -43,7 +41,7 @@ export const SigningDemoView: FC<{ data: SigningDemo }> = ({ data }) => {
         </dl>
       </CatalogPanel>
       <CatalogPanel id='signing-pseudonym' title={SIGNING.pseudonym.title} description={SIGNING.pseudonym.description}>
-        <dl class={FACTS_CLASS}>
+        <dl class={factsClass}>
           <Fact label={SIGNING.pseudonym.labels.value} value={pseudonym.value} />
           <Fact label={SIGNING.pseudonym.labels.purpose} value={pseudonym.purpose} />
           <Fact label={SIGNING.pseudonym.labels.pseudonym} value={pseudonym.pseudonym} />
@@ -59,7 +57,7 @@ export const SigningDemoView: FC<{ data: SigningDemo }> = ({ data }) => {
             <Alert.Description>{SIGNING.webhook.unset.description}</Alert.Description>
           </Alert>
         ) : (
-          <dl class={FACTS_CLASS}>
+          <dl class={factsClass}>
             <Fact label={SIGNING.webhook.labels.id} value={webhook.headers["webhook-id"]} />
             <Fact label={SIGNING.webhook.labels.timestamp} value={webhook.headers["webhook-timestamp"]} />
             <Fact label={SIGNING.webhook.labels.signature} value={webhook.headers["webhook-signature"]} />
@@ -72,7 +70,7 @@ export const SigningDemoView: FC<{ data: SigningDemo }> = ({ data }) => {
         )}
       </CatalogPanel>
       <CatalogPanel id='signing-web-bot-auth' title={SIGNING.webBotAuth.title} description={SIGNING.webBotAuth.description}>
-        <dl class={FACTS_CLASS}>
+        <dl class={factsClass}>
           <Fact label={SIGNING.webBotAuth.labels.agent} value={webBotAuth.agent} />
           <Fact label={SIGNING.webBotAuth.labels.tolerances} value={`${webBotAuth.wideTolerance} s, ${webBotAuth.narrowTolerance} s`} />
           <Fact label={SIGNING.webBotAuth.labels.lateWide} value={webBotAuth.lateWide} />

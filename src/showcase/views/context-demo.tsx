@@ -4,9 +4,7 @@ import type { FC } from "@y-core/forge/render/jsx";
 
 import { CONTEXT_LOGGING } from "../model/showcase.content";
 import type { ContextReading } from "../model/types";
-import { CatalogPanel } from "./catalog";
-
-const FACTS_CLASS = "grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]";
+import { CatalogPanel, factsClass } from "./catalog";
 
 const shown = (value: unknown): string => (typeof value === "string" ? value : JSON.stringify(value));
 
@@ -18,7 +16,7 @@ export const ContextDemo: FC<{ reading: ContextReading }> = ({ reading }) => {
       <h1 class='text-3xl font-bold text-balance text-foreground'>{CONTEXT_LOGGING.title}</h1>
       <p class='text-sm text-muted-foreground'>{CONTEXT_LOGGING.lede}</p>
       <CatalogPanel id='context-facts' title={CONTEXT_LOGGING.panel.title} description={CONTEXT_LOGGING.panel.description}>
-        <dl class={FACTS_CLASS}>
+        <dl class={factsClass}>
           <dt class='font-medium text-muted-foreground'>{labels.pattern}</dt>
           <dd class='font-mono text-foreground'>{reading.pattern}</dd>
           <dt class='font-medium text-muted-foreground'>{labels.sample}</dt>
@@ -32,7 +30,7 @@ export const ContextDemo: FC<{ reading: ContextReading }> = ({ reading }) => {
           {reading.records.map((record) => (
             <li class='space-y-2' data-log-record>
               <p class='text-sm font-medium text-foreground'>{`${record.level} · ${record.prefix} · ${record.message}`}</p>
-              <dl class={FACTS_CLASS}>
+              <dl class={factsClass}>
                 {Object.entries(record.data ?? {}).map(([key, value]) => (
                   <>
                     <dt class='font-mono text-muted-foreground'>{key}</dt>

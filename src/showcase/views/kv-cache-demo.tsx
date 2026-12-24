@@ -5,9 +5,7 @@ import { Alert } from "@y-core/forge/ui/core";
 
 import { KV_CACHE } from "../model/showcase.content";
 import type { KvCacheReading } from "../model/types";
-import { CatalogPanel } from "./catalog";
-
-const FACTS_CLASS = "grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]";
+import { CatalogPanel, factsClass } from "./catalog";
 
 /** The KV cache page body: the stamp `getOrSet` answered and whether it was a hit, or the notice that `SHOWCASE_KV` is not bound. @public */
 export const KvCacheDemo: FC<{ reading: KvCacheReading }> = ({ reading }) => {
@@ -18,7 +16,7 @@ export const KvCacheDemo: FC<{ reading: KvCacheReading }> = ({ reading }) => {
       <p class='text-sm text-muted-foreground'>{KV_CACHE.lede}</p>
       {reading.bound ? (
         <CatalogPanel id='kv-cache-stamp' title={KV_CACHE.panel.title} description={KV_CACHE.panel.description}>
-          <dl class={FACTS_CLASS}>
+          <dl class={factsClass}>
             <dt class='font-medium text-muted-foreground'>{labels.outcome}</dt>
             <dd class='text-foreground'>{KV_CACHE.outcomes[reading.outcome]}</dd>
             <dt class='font-medium text-muted-foreground'>{labels.cachedAt}</dt>

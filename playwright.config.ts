@@ -19,17 +19,12 @@ import { authOrigin, STARTER_ORIGIN } from "./tests/integration/auth/hosts";
 
 const { maxClients, compat } = readPlaywrightServers(process.env);
 
-const { command, port, ...SERVED } = readTestServer();
+const { command, port, reuseExistingServer, ...SERVED } = readTestServer();
 const ORIGIN_SPEC = "origin.browser.ts";
 
 const SITE_USE = { ...SERVED, serviceWorkers: "block" as const };
 
-const TEST_SERVER = {
-  stdout: "pipe" as const,
-  // `build:assets` runs Tailwind at boot, so a reused server serves the CSS the source had when it started.
-  reuseExistingServer: false,
-  timeout: 120_000,
-};
+const TEST_SERVER = { stdout: "pipe" as const, reuseExistingServer, timeout: 120_000 };
 
 const INTEGRATION = "integration";
 const integrationOnly = isProjectOnlyRun(process.argv, INTEGRATION);
@@ -45,7 +40,7 @@ const integration: { projects: Project[]; run: Pick<PlaywrightTestConfig, "globa
 // feature:auth:begin
 // Each repository serves itself through the forge it pins, on the origin the suite names.
 function serveOn(origin: string, root?: string): string {
-  return `bun run build:assets && ${readTestServer(root).command} --origin ${origin} --port ${new URL(origin).port}`;
+  return `bun run build:assets && ${readTestServer(root, { origin, port: Number(new URL(origin).port) }).command}`;
 }
 
 // auth-forge first: starter's `AUTH` binding finds it over wrangler's dev registry, and two wranglers booting at once collide.

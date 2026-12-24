@@ -10,7 +10,7 @@ import {
   renderValidationErrors,
 } from "@y-core/forge/render/htmx";
 import type { FC } from "@y-core/forge/render/jsx";
-import { Button, Dialog, FormField, Input } from "@y-core/forge/ui/core";
+import { cn, Button, Dialog, FormField, Input } from "@y-core/forge/ui/core";
 
 import { DIALOG_TOPICS, HEADER_STEPS, OOB_ITEMS, showcaseFeedPage } from "../model/fragments";
 import { SHOWCASE_PATHS } from "../model/paths";
@@ -29,7 +29,7 @@ import { CatalogNote, CatalogPanel } from "./catalog";
 /** The success message the validation-errors form answers when both fields pass. @public */
 export const VALIDATE_FORM_SUCCESS = "Looks good — nothing was saved.";
 
-const FEED_ROW_CLASS = "rounded-lg border border-border bg-card px-3 py-2 text-sm text-card-foreground";
+const feedRowClass = cn("rounded-lg border border-border bg-card px-3 py-2 text-sm text-card-foreground");
 
 /** One page of the infinite list's rows; the last row of a page before the end loads the next when revealed. @public */
 export const FeedFragment: FC<{ data: FeedData }> = ({ data }) => {
@@ -41,7 +41,7 @@ export const FeedFragment: FC<{ data: FeedData }> = ({ data }) => {
         return (
           <li
             key={item}
-            class={FEED_ROW_CLASS}
+            class={feedRowClass}
             {...(sentinel ? createInfiniteScrollAttrs({ get: `${SHOWCASE_PATHS.api.feed}?page=${next}`, target: `#${SHOW_FEED_ID}` }) : {})}>
             {item}
           </li>

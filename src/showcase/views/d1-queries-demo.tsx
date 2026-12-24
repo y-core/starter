@@ -9,7 +9,7 @@ import { NOTE_BODY_MAX, NOTE_TOPICS } from "../model/notes";
 import { SHOWCASE_PATHS } from "../model/paths";
 import { D1_QUERIES } from "../model/showcase.content";
 import type { NotesBoardData, NotesNotice, NotesPageData } from "../model/types";
-import { CatalogPanel } from "./catalog";
+import { CatalogPanel, factsClass } from "./catalog";
 
 /** The id of the board the note form swaps its answer into. @public */
 export const SHOW_NOTES_BOARD_ID = "show-notes-board";
@@ -88,7 +88,7 @@ export const D1QueriesDemo: FC<{ data: NotesPageData }> = ({ data }) => (
       <NotesBoard data={data} />
     </CatalogPanel>
     <CatalogPanel id='d1-queries' title={D1_QUERIES.queries.title} description={D1_QUERIES.queries.description}>
-      <dl class='grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]'>
+      <dl class={factsClass}>
         <dt class='font-medium text-muted-foreground'>{D1_QUERIES.queries.list}</dt>
         <dd class='text-foreground'>
           <code>{data.queries.list}</code>

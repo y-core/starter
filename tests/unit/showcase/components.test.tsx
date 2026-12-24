@@ -63,7 +63,7 @@ describe("ShowcaseContent", () => {
       expect(out.match(/<main[\s>]/g)).toBeNull();
       expect(readInnerMarkup(findElement(out, "h1"))).toBe(`UI Component Showcase — ${PAGE_LABELS[which]}`);
       expect(findTag(out, 'id="flash-container"')).toBe(
-        '<section data-slot="toast-container" data-scope="toast-container" data-position="bottom-right" aria-label="Notifications" class="pointer-events-none fixed z-50 flex max-h-dvh w-full max-w-sm flex-col gap-2 p-4 bottom-4 right-4 items-end" id="flash-container">',
+        '<section data-slot="toast-container" data-scope="toast-container" data-position="bottom-right" aria-label="Notifications" class="pointer-events-none fixed z-50 flex max-h-dvh w-full max-w-sm flex-col gap-2 overflow-y-auto p-4 bottom-4 right-4 items-end" id="flash-container">',
       );
     }
   });
@@ -119,7 +119,7 @@ describe("ShowcaseContent", () => {
   it("links every page from the rail, as a route rather than a fragment", async () => {
     const out = await page();
     const hrefs = ["/showcase/ui", "/showcase/ui/interactive", "/showcase/ui/runtime", "/showcase/ui/htmx", "/showcase/ui/chrome"];
-    // oxlint-disable-next-line forge/exact-markup-assertion -- a coverage sweep over the page list: the substring is how each route is looked for, and the rail's own link set is asserted exactly above
+    // eslint-disable-next-line forge/exact-markup-assertion -- a coverage sweep over the page list: the substring is how each route is looked for, and the rail's own link set is asserted exactly above
     expect(hrefs.filter((href) => !out.includes(`href="${href}"`))).toEqual([]);
   });
 
@@ -168,7 +168,7 @@ describe("ShowcaseContent", () => {
 
   it("renders a section element for every catalog entry, across every page", async () => {
     const all = (await Promise.all(PAGE_ORDER.map((which) => page(which)))).join("");
-    // oxlint-disable-next-line forge/exact-markup-assertion -- a coverage sweep over the catalog: the substring is how a section is looked for across the joined pages, not a claim about the element it landed on
+    // eslint-disable-next-line forge/exact-markup-assertion -- a coverage sweep over the catalog: the substring is how a section is looked for across the joined pages, not a claim about the element it landed on
     const unrendered = SECTIONS.filter((section) => !all.includes(`id="${section.id}"`)).map((section) => section.id);
     expect(unrendered).toEqual([]);
   });
@@ -748,13 +748,13 @@ describe("the UI-feature demos", () => {
 
   it("paints each resolveToneSurfaceClasses cell with the tone recipe and no hover feedback", async () => {
     const body = await bodyOf("tone-surface");
-    expect(readClasses(body, 'class="[--tone:var(--color-success)]')).toEqual([
-      "[--tone:var(--color-success)]",
+    expect(readClasses(body, 'class="[--tone-fg:var(--color-success-foreground)]')).toEqual([
       "[--tone-fg:var(--color-success-foreground)]",
-      "[--tone-text:var(--color-success-text)]",
-      "[--tone-soft:var(--color-status-success-subtle)]",
-      "[--tone-soft-fg:var(--color-status-success-subtle-foreground)]",
       "[--tone-soft-border:var(--color-status-success-border)]",
+      "[--tone-soft-fg:var(--color-status-success-subtle-foreground)]",
+      "[--tone-soft:var(--color-status-success-subtle)]",
+      "[--tone-text:var(--color-success-text)]",
+      "[--tone:var(--color-success)]",
       "border-transparent",
       "bg-(--tone)",
       "text-(--tone-fg)",
@@ -766,7 +766,7 @@ describe("the UI-feature demos", () => {
       "text-sm",
     ]);
     expect(body.match(/hover:/g)).toBeNull();
-    expect(body.match(/<div class="\[--tone:/g)?.length).toBe(TONES.length * 3);
+    expect(body.match(/<div class="\[--tone-fg:/g)?.length).toBe(TONES.length * 3);
   });
 
   it("hands the messages a redirect left to the page's one FlashContainer", async () => {

@@ -4,6 +4,7 @@ export interface AuthDeletionCursorRow {
   id: number;
   last_seq: number;
   updated_at: number;
+  last_deleted_at: number | null;
 }
 
 export interface ShowcaseNotesRow {

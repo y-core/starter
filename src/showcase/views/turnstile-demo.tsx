@@ -6,7 +6,7 @@ import type { TurnstileFailure } from "@y-core/forge/form";
 import { TURNSTILE_FIELD_DEFAULT } from "@y-core/forge/form";
 import { createFormSubmitAttrs, SWAP } from "@y-core/forge/render/htmx";
 import type { FC } from "@y-core/forge/render/jsx";
-import { Alert, Button, Form, FormField, Input, Select, Turnstile } from "@y-core/forge/ui/core";
+import { cn, Alert, Button, Form, FormField, Input, Select, Turnstile } from "@y-core/forge/ui/core";
 
 import { SHOWCASE_PATHS } from "../model/paths";
 import {
@@ -44,10 +44,10 @@ export function turnstileSnippet(options: TurnstileDemoOptions): string {
   return `<Turnstile ${props.join(" ")} />`;
 }
 
-const OPTION_FIELD = "space-y-1";
+const optionField = cn("space-y-1");
 
 const OptionSelect: FC<{ name: string; label: string; children: unknown }> = ({ name, label, children }) => (
-  <FormField class={OPTION_FIELD}>
+  <FormField class={optionField}>
     <FormField.Label name={name}>{label}</FormField.Label>
     <Select name={name} icon={CoreIcon} field={{ name }}>
       {children}
@@ -64,7 +64,7 @@ const options = <T extends string>(values: readonly T[], selected: T) =>
 
 const OptionsForm: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
   <Form method='get' action={SHOWCASE_PATHS.turnstile} class='grid gap-4 sm:grid-cols-2'>
-    <FormField class={OPTION_FIELD}>
+    <FormField class={optionField}>
       <FormField.Label name='key'>Test sitekey</FormField.Label>
       <Select name='key' icon={CoreIcon} field={{ name: "key" }}>
         {TURNSTILE_TEST_KEYS.map((candidate) => (
@@ -89,19 +89,19 @@ const OptionsForm: FC<{ data: TurnstileDemoOptions }> = ({ data }) => (
     <OptionSelect name='language' label='language'>
       {options(LANGUAGES, data.language)}
     </OptionSelect>
-    <FormField class={OPTION_FIELD}>
+    <FormField class={optionField}>
       <FormField.Label name='action'>action</FormField.Label>
       <Input name='action' value={data.action} placeholder='signup' field={{ name: "action" }} />
       <FormField.Description name='action'>Letters, digits, underscore and hyphen, up to 32.</FormField.Description>
     </FormField>
-    <FormField class={OPTION_FIELD}>
+    <FormField class={optionField}>
       <FormField.Label name='cData'>cData</FormField.Label>
       <Input name='cData' value={data.cData} placeholder='order-4821' field={{ name: "cData" }} />
       <FormField.Description name='cData'>
         Returned by siteverify, so a token can be matched to a record. Up to 255 of the same charset.
       </FormField.Description>
     </FormField>
-    <FormField class={OPTION_FIELD}>
+    <FormField class={optionField}>
       <FormField.Label name='tabindex'>tabindex</FormField.Label>
       <Input type='number' name='tabindex' value={data.tabindex === null ? "" : String(data.tabindex)} field={{ name: "tabindex" }} />
     </FormField>

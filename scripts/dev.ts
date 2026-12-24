@@ -68,7 +68,6 @@ async function startAuthForge(): Promise<boolean> {
   }
   let launch: { issuer: string; ip: string };
   try {
-    // auth-forge listens where starter does: loopback, forge's default, unless the developer's `dev.ip` opens it to the proxy.
     launch = await readAuthForgeLaunch();
   } catch (error) {
     if (!(error instanceof CliError || error instanceof LaunchError)) throw error;

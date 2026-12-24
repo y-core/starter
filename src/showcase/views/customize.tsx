@@ -39,7 +39,7 @@ import { SHOWCASE_PATHS } from "../model/paths";
 import type { CustomizeData, CustomizeDial } from "../model/types";
 import { CompositionsSection } from "./compositions";
 
-const LEVER_GRID = "grid items-center gap-x-3 gap-y-2 md:grid-cols-[4.5rem_7rem_minmax(0,1fr)_7rem_minmax(0,1fr)]";
+const leverGrid = cn("grid items-center gap-x-3 gap-y-2 md:grid-cols-[4.5rem_7rem_minmax(0,1fr)_7rem_minmax(0,1fr)]");
 
 const LeverCells: FC<{ dial: CustomizeDial; value: number; labelSpan?: string | undefined; controlSpan?: string | undefined }> = ({
   dial,
@@ -64,7 +64,7 @@ const LeverCells: FC<{ dial: CustomizeDial; value: number; labelSpan?: string | 
 const LeverRow: FC<{ dials: readonly CustomizeDial[]; values: DialValues }> = ({ dials, values }) => {
   const solo = dials.length === 1;
   return (
-    <div class={LEVER_GRID}>
+    <div class={leverGrid}>
       {solo ? null : <span class='text-sm font-medium text-muted-foreground'>{dials[0]?.group}</span>}
       {dials.map((dial) => (
         <LeverCells

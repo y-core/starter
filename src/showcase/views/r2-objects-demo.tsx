@@ -6,9 +6,7 @@ import { Alert, Button, Form, Link } from "@y-core/forge/ui/core";
 import { SHOWCASE_PATHS } from "../model/paths";
 import { R2_OBJECTS } from "../model/showcase.content";
 import type { R2ObjectReading } from "../model/types";
-import { CatalogPanel } from "./catalog";
-
-const FACTS_CLASS = "grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]";
+import { CatalogPanel, factsClass } from "./catalog";
 
 /** The R2 objects page body: the button that writes the object, then its facts and a signed link, or the notice that none is stored yet. @public */
 export const R2ObjectsDemo: FC<{ reading: R2ObjectReading; csrfToken: string }> = ({ reading, csrfToken }) => {
@@ -24,7 +22,7 @@ export const R2ObjectsDemo: FC<{ reading: R2ObjectReading; csrfToken: string }> 
       </Form>
       {reading.stored ? (
         <CatalogPanel id='r2-object' title={R2_OBJECTS.panel.title} description={R2_OBJECTS.panel.description}>
-          <dl class={FACTS_CLASS}>
+          <dl class={factsClass}>
             <dt class='font-medium text-muted-foreground'>{labels.key}</dt>
             <dd class='text-foreground'>{reading.key}</dd>
             <dt class='font-medium text-muted-foreground'>{labels.size}</dt>

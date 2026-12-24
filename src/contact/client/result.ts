@@ -5,7 +5,7 @@ import { ANNOUNCE_FAILURE_ATTR } from "@y-core/forge/ui/contracts";
 export const CONTACT_RESULT_CHANNEL = "contact-result";
 
 // Forge speaks a failure banner, the 503 panel included, on its own channel; only the success
-// fragment has no hook there (`UPGRADING.md` §9).
+// fragment has no hook there.
 document.addEventListener("htmx:after:swap", (event) => {
   const form = event.target instanceof Element ? event.target.closest("[data-ref='contact-form']") : null;
   if (form === null) return;

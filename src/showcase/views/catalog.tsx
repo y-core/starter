@@ -2,7 +2,7 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 
 import type { FC } from "@y-core/forge/render/jsx";
-import { Link } from "@y-core/forge/ui/core";
+import { cn, Link } from "@y-core/forge/ui/core";
 
 import { SHOWCASE_PATHS } from "../model/paths";
 import type { CatalogAlternative, ShowcasePage } from "./types";
@@ -173,6 +173,9 @@ export const CatalogPurpose: FC<{ id: string; best: string; instead: readonly Ca
     ))}
   </CatalogNote>
 );
+
+/** A demo's facts list: each label beside its value from `sm` up, stacked below it. @internal */
+export const factsClass = cn("grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]");
 
 interface CatalogPanelProps extends CatalogSectionProps {
   description: string;

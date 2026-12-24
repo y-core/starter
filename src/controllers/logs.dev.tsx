@@ -17,7 +17,6 @@ const logsController = definePage(logsRoutes.logs, {
   view: (_c, _cfg, state) => state.data,
 });
 
-/** Mounts the log viewer at `/logs`. */
 export function mountLogViewer(app: Forge<AppEnv>): void {
   app.map(logsRoutes, createController(logsRoutes, { actions: { logs: logsController } }));
 }

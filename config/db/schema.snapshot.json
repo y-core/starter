@@ -1,7 +1,7 @@
 {
   "version": 6,
   "desired": {
-    "@y-core/forge/auth/relying/schema.sql": "4302c5bde00562d90643f42c9ac06b93f132ebdc564efff8107ce018559d6be4",
+    "@y-core/forge/auth/relying/schema.sql": "90af26e5c6282ceffc831d086102a33c876c8203c84406257834c0e130c246a2",
     "src/showcase/schema.sql": "3b042878a8cfe910a49554f0681e81d10c474742c403500e4c1fd29d7e1eff5b"
   },
   "declared": {
@@ -13,5 +13,5 @@
       "showcase_notes_topic_id"
     ]
   },
-  "migrationsDigest": "c6435969275888e418b2139573a66f274026f43728deda26d484cf02c75eb5ee"
+  "migrationsDigest": "2cbe083cc328e10dcd228c0d3896c4c84fdde82aef667781f339993d41c77d63"
 }

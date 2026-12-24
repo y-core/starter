@@ -31,34 +31,33 @@ import { showcaseRouteMap } from "./routes";
 
 /** Mounts the showcase slice on the app. */
 export function registerShowcase(app: Forge<AppEnv>): void {
-  app.map(
-    showcaseRouteMap,
-    createController(showcaseRouteMap, {
-      actions: {
-        index: createCatalogController("index"),
-        interactive: createCatalogController("interactive"),
-        runtime: createCatalogController("runtime"),
-        htmx: createCatalogController("htmx"),
-        turnstile: createCatalogController("turnstile"),
-        chrome: createCatalogController("chrome"),
-        theme: themeController,
-        markdown: markdownController,
-        pdf: createInvoicePdfController(),
-        pdfReport: createReportPdfController(),
-        pdfAgreement: createAgreementPdfController(),
-        pdfAttachments: createAttachmentsController(),
-        pdfAttachmentsDownload: createAttachedInvoicePdfController(),
-        kvCache: kvCacheController,
-        r2Objects: createR2ObjectsController(),
-        r2ObjectsWrite: createR2ObjectWriteController(),
-        r2ObjectsDownload: createR2ObjectDownloadController(),
-        d1Queries: createD1QueriesController(),
-        d1QueriesWrite: createD1QueriesWriteController(),
-        signing: createSigningController(),
-        context: createContextController(),
-      },
-    }),
-  );
+  // Named before `app.map`, whose parameter type would otherwise widen the context an action with its own middleware is checked against.
+  const pages = createController(showcaseRouteMap, {
+    actions: {
+      index: createCatalogController("index"),
+      interactive: createCatalogController("interactive"),
+      runtime: createCatalogController("runtime"),
+      htmx: createCatalogController("htmx"),
+      turnstile: createCatalogController("turnstile"),
+      chrome: createCatalogController("chrome"),
+      theme: themeController,
+      markdown: markdownController,
+      pdf: createInvoicePdfController(),
+      pdfReport: createReportPdfController(),
+      pdfAgreement: createAgreementPdfController(),
+      pdfAttachments: createAttachmentsController(),
+      pdfAttachmentsDownload: createAttachedInvoicePdfController(),
+      kvCache: kvCacheController,
+      r2Objects: createR2ObjectsController(),
+      r2ObjectsWrite: createR2ObjectWriteController(),
+      r2ObjectsDownload: createR2ObjectDownloadController(),
+      d1Queries: createD1QueriesController(),
+      d1QueriesWrite: createD1QueriesWriteController(),
+      signing: createSigningController(),
+      context: createContextController(),
+    },
+  });
+  app.map(showcaseRouteMap, pages);
   app.map(
     showcaseRouteMap.api,
     createController(showcaseRouteMap.api, {

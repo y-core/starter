@@ -21,11 +21,11 @@ devctl up starter
 Then browse **[the devbox site](https://starter.devbox.test:8443)**. The same URL works from inside the container, so
 a link you paste from a terminal is the link you open in a browser.
 
-devctl registers the site from the `dev` block in `wrangler.jsonc`. The proxy needs two local overrides in the gitignored
-`.forge/settings.json`: listen on every address, and name the devbox origin, which `forge cf dev` then passes as `SITE_ORIGIN`:
+devctl registers the site from the `dev` block in `wrangler.jsonc`. The proxy needs one local override in the gitignored
+`.forge/settings.json`: the devbox origin, which `forge cf dev` then passes as `SITE_ORIGIN`:
 
 ```json
-{ "dev": { "ip": "0.0.0.0", "origin": "https://starter.devbox.test:8443" } }
+{ "dev": { "origin": "https://starter.devbox.test:8443" } }
 ```
 
 ## Getting started, without the proxy
@@ -95,9 +95,9 @@ top-level Worker, never in an agent workspace. The deploy pipeline's `forge cf s
 the root slots there.
 
 <!-- feature:auth:begin -->
-`AUTH_CLIENT_SECRET` is this app's client secret on the auth host, which never displays it:
-`forge auth client add`, run from the auth host's checkout with `--app` pointing here, writes it into
-this app's local secrets and prints the client id to set as `AUTH_CLIENT_ID`. Name neither `--env` nor
+`AUTH_CLIENT_SECRET` is this app's client secret on the auth host, which never displays it. To mint one,
+run `forge auth client add` from the auth host's checkout, with `--app` pointing here. It writes the secret
+into this app's local secrets and prints the client id to set as `AUTH_CLIENT_ID`. Name neither `--env` nor
 `--app-env`: this app deploys no named environment. The rest is forge's `src/tooling/auth/README.md`.
 <!-- feature:auth:end -->
 
@@ -197,7 +197,7 @@ its vars and resource bindings from that block alone: fill it before turning pre
 section "Deploying").
 
 **A named environment keeps the chain of `secret status --env`, `sync --env --commit` and `deploy --env`**, because `forge cf apply` takes no
-`--env`; this app declares none but the local `dev` and `test`, and forge's `src/tooling/cf/README.md`, section "Running the checks in the deploy
+`--env`. This app declares none but the local `dev` and `test`. Forge's `src/tooling/cf/README.md`, section "Running the checks in the deploy
 pipeline", gives the chain for `staging`.
 
 **The deploy token is user-scoped.** For `forge cf apply --commit` it holds:

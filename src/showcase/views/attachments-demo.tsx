@@ -7,12 +7,10 @@ import { formatEuro } from "../model/invoice";
 import { SHOWCASE_PATHS } from "../model/paths";
 import { PDF_ATTACHMENTS } from "../model/showcase.content";
 import type { AttachedInvoice } from "../model/types";
-import { CatalogPanel } from "./catalog";
-
-const FACTS_CLASS = "grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]";
+import { CatalogPanel, factsClass } from "./catalog";
 
 const Facts: FC<{ facts: readonly (readonly [string, string])[] }> = ({ facts }) => (
-  <dl class={FACTS_CLASS}>
+  <dl class={factsClass}>
     {facts.map(([term, detail]) => (
       <>
         <dt class='font-medium text-muted-foreground'>{term}</dt>

@@ -83,7 +83,6 @@ Workers.
    {
      "dev": {
        "vars": { "AUTH_ISSUER": "https://starter-8786.devbox.test:8443", "AUTH_CLIENT_ID": "<client id>" },
-       "ip": "0.0.0.0",
        "origin": "https://starter.devbox.test:8443"
      }
    }

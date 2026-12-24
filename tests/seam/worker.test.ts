@@ -196,7 +196,6 @@ describe("an unhandled error", () => {
   });
 });
 
-// After the chain rather than in a group (`UPGRADING.md` §6a), so this is the one spec that sees it.
 describe("CORS on /api/*", () => {
   const preflight = (origin: string) =>
     app.request("/api/contact", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST" } }, minimumEnv);

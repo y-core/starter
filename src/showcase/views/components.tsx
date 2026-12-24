@@ -8,6 +8,7 @@ import { Navbar, ThemeToggle } from "@y-core/forge/ui/chrome";
 import type { Appearance, Tone } from "@y-core/forge/ui/contracts";
 import { APPEARANCES, TONES } from "@y-core/forge/ui/contracts";
 import {
+  cn,
   Accordion,
   Alert,
   Avatar,
@@ -1725,8 +1726,8 @@ const TOAST_SAMPLES = [
   { position: "bottom-center", tone: "info", title: "Info", body: "Dismissible — press ×." },
 ] as const;
 
-const TOAST_BOX = "relative h-32 rounded-lg border border-dashed border-border";
-const TOAST_CONTAINER = "absolute w-auto max-w-none p-2";
+const toastBox = cn("relative h-32 rounded-lg border border-dashed border-border");
+const toastContainer = cn("absolute w-auto max-w-none p-2");
 
 const ToastCatalog: FC = () => (
   <CatalogSection id='toast' title='Toast'>
@@ -1745,9 +1746,9 @@ const ToastCatalog: FC = () => (
       </CatalogNote>
       <div class='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
         {TOAST_SAMPLES.map(({ position, tone, title, body }) => (
-          <div key={position} class={TOAST_BOX}>
+          <div key={position} class={toastBox}>
             {/* No container scope: every position sample renders at once, and each would announce its toast on load. */}
-            <Toast.Container position={position} aria-label={`Notifications (${position})`} data-scope={undefined} class={TOAST_CONTAINER}>
+            <Toast.Container position={position} aria-label={`Notifications (${position})`} data-scope={undefined} class={toastContainer}>
               <Toast tone={tone} dismissible={tone === "info"} class='w-auto'>
                 <Toast.Title>{title}</Toast.Title>
                 <Toast.Description>{body}</Toast.Description>
@@ -1755,9 +1756,9 @@ const ToastCatalog: FC = () => (
             </Toast.Container>
           </div>
         ))}
-        <Resumable name={TOAST_CYCLE_SCOPE} class={TOAST_BOX}>
+        <Resumable name={TOAST_CYCLE_SCOPE} class={toastBox}>
           {/* No container scope: it would re-announce the toast every seven seconds for as long as the page is open. */}
-          <Toast.Container position='bottom-right' aria-label='Notifications (bottom-right)' data-scope={undefined} class={TOAST_CONTAINER}>
+          <Toast.Container position='bottom-right' aria-label='Notifications (bottom-right)' data-scope={undefined} class={toastContainer}>
             <Toast dismissible duration={TOAST_CYCLE_DURATION} class='w-auto'>
               <Toast.Title>Timed</Toast.Title>
               <Toast.Description>duration=5000 — returns in 2s.</Toast.Description>

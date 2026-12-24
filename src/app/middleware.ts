@@ -41,6 +41,6 @@ export function registerMiddleware(
     },
     contributions: [LOGS_CONTRIBUTION, ...contributions],
   });
-  // After the chain, so a preflight meets the groups' origin check and limit first (`UPGRADING.md` §6a).
+  // After the chain, so a preflight meets the groups' origin check and limit first.
   app.use("/api/*", createCors<AppEnv>({ origins: (env) => configStore.get(env).site.url.allowedOrigins }));
 }

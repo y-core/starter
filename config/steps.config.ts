@@ -112,11 +112,12 @@ export const stepsConfig = defineStepsConfig({
           createReachableFilesStep({
             root,
             sources: ["src", "tests", "config", "scripts"],
-            // Forge's commands load these by a default path; neither the db nor the env one is on a public subpath.
+            // Forge's commands load these by a default path; none past the first two is on a public subpath.
             appModules: [
               DEFAULT_STEPS_CONFIG,
               DEFAULT_FEATURE_MANIFEST,
               "config/env.config.ts",
+              "config/detector-excludes.config.ts",
               "config/db.config.ts", // feature:db
             ],
             listEntries: () => [

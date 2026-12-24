@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { readAttribute, readAttributes, findElement, findElements, readInnerMarkup, render, findTag } from "@y-core/forge/testing";
+import { readAttribute, readAttributes, findElement, findElements, readInnerMarkup, render, findTag, findTags } from "@y-core/forge/testing";
 import { TURNSTILE_TEST_KEYS } from "@y-core/forge/testing/form";
 
 import { TURNSTILE_DEMO_DEFAULTS } from "../../../src/showcase/model/turnstile";
@@ -166,18 +166,16 @@ describe("the Turnstile playground", () => {
 });
 
 describe("the Turnstile variants band", () => {
-  it("guards each size with its own form, self-scoping widget and distinct email field", async () => {
+  it("guards each size, the default left unstated, with its own form, self-scoping widget and distinct email field", async () => {
     const body = await bodyOf("turnstile-variants");
-    expect([...body.matchAll(/data-slot="turnstile"[^>]*?data-size="([^"]*)"/g)].map((match) => match[1])).toEqual([
-      "normal",
+    expect(findTags(body, 'data-slot="turnstile"').map((tag) => readAttributes(tag)["data-size"])).toEqual([
+      undefined,
       "compact",
       "flexible",
-      "normal",
+      undefined,
     ]);
 
     const forms = [...body.matchAll(/<form([^>]*)>([\s\S]*?)<\/form>/g)];
-    // The showcase adds no scope of its own — each widget carries `data-scope="turnstile"`, which is
-    // the whole wiring a consuming app needs.
     expect(forms.map((form) => readAttributes(`<form${form[1]}>`)["data-scope"])).toEqual([undefined, undefined, undefined, undefined]);
     const widgets = forms.map((form) => (form[2] ?? "").match(/<div[^>]*data-ref="turnstile"[^>]*>/)?.[0] ?? "");
     expect(widgets.map((widget) => readAttribute(widget, "data-scope"))).toEqual(["turnstile", "turnstile", "turnstile", "turnstile"]);

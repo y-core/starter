@@ -82,10 +82,10 @@ describe("SettingsSurface", () => {
     const out = await render(<SettingsSurface />);
     expect(readAttributeValues(out, "for")).toEqual(["field-rows-per-page", "field-row-height"]);
     expect(findTag(out, 'id="field-rows-per-page"')).toBe(
-      '<select data-slot="select" data-size="md" class="state-busy state-invalid field-chrome appearance-none pe-10 focus-ring h-control-md text-sm" name="rows-per-page" id="field-rows-per-page" aria-describedby="field-rows-per-page-description">',
+      '<select data-slot="select" data-size="md" class="state-busy field-chrome appearance-none state-invalid pe-10 focus-ring h-control-md text-sm" name="rows-per-page" id="field-rows-per-page" aria-describedby="field-rows-per-page-description">',
     );
     expect(findTag(out, 'id="field-row-height"')).toBe(
-      '<input data-slot="slider" type="range" data-size="md" class="state-disabled state-busy state-invalid w-full appearance-none rounded-full bg-transparent focus-ring cursor-pointer h-control-md text-sm max-w-xs" data-on-input="sync" name="row-height" min="32" max="64" step="4" value="40" id="field-row-height">',
+      '<input data-slot="slider" type="range" data-size="md" class="state-busy state-disabled w-full appearance-none rounded-full state-invalid bg-transparent focus-ring cursor-pointer h-control-md text-sm max-w-xs" data-on-input="sync" name="row-height" min="32" max="64" step="4" value="40" id="field-row-height">',
     );
   });
 
@@ -102,10 +102,10 @@ describe("FeedbackSurface", () => {
   it("puts Alert and Toast side by side with the line that decides between them", async () => {
     const pair = cardOf(await render(<FeedbackSurface />), "Alert or Toast");
     expect(findTags(pair, 'data-slot="alert"')).toEqual([
-      '<div data-slot="alert" data-tone="warning" data-appearance="soft" class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone:var(--color-warning)] [--tone-fg:var(--color-warning-foreground)] [--tone-text:var(--color-warning-text)] [--tone-soft:var(--color-status-warning-subtle)] [--tone-soft-fg:var(--color-status-warning-subtle-foreground)] [--tone-soft-border:var(--color-status-warning-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]">',
+      '<div data-slot="alert" data-tone="warning" data-appearance="soft" class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone-fg:var(--color-warning-foreground)] [--tone-soft-border:var(--color-status-warning-border)] [--tone-soft-fg:var(--color-status-warning-subtle-foreground)] [--tone-soft:var(--color-status-warning-subtle)] [--tone-text:var(--color-warning-text)] [--tone:var(--color-warning)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]">',
     ]);
     expect(findTags(pair, 'data-slot="toast"')).toEqual([
-      '<div data-slot="toast" data-tone="success" data-appearance="soft" class="pointer-events-auto relative flex w-full items-start gap-3 rounded-box border-field py-4 ps-4 pe-4 shadow-lg [--tone:var(--color-success)] [--tone-fg:var(--color-success-foreground)] [--tone-text:var(--color-success-text)] [--tone-soft:var(--color-status-success-subtle)] [--tone-soft-fg:var(--color-status-success-subtle-foreground)] [--tone-soft-border:var(--color-status-success-border)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]">',
+      '<div data-slot="toast" data-tone="success" data-appearance="soft" class="pointer-events-auto relative flex w-full items-start gap-3 rounded-box border-field py-4 ps-4 pe-4 shadow-lg [--tone-fg:var(--color-success-foreground)] [--tone-soft-border:var(--color-status-success-border)] [--tone-soft-fg:var(--color-status-success-subtle-foreground)] [--tone-soft:var(--color-status-success-subtle)] [--tone-text:var(--color-success-text)] [--tone:var(--color-success)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]">',
     ]);
     expect(readInnerMarkup(findElement(pair, "div", 'data-slot="card-description"'))).toBe(
       "The condition on the left is still true until someone dismisses it, so it stays. The one on the right already happened, so it announces itself and clears.",
