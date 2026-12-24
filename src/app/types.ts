@@ -6,6 +6,7 @@ import type { SecurityHeadersOptions } from "@y-core/forge/security";
 import type { NavContribution, NavState, PrimaryNav } from "@y-core/forge/ui/chrome";
 import type { v } from "@y-core/forge/validation";
 
+import type { Mailer } from "../email/services/mail"; /* feature:email */
 import type { AppConfigSchema } from "./config";
 import type { Env } from "./env.schema";
 
@@ -49,6 +50,7 @@ export type AppContext = ForgeAppContext<AppEnv, Record<string, string>, AppConf
 /** What `#app/relax` adds to the app, which every build but `forge cf dev` resolves to nothing. @public */
 export interface DevWiring {
   csp: Partial<SecurityHeadersOptions>;
+  mail?: Mailer | undefined; // feature:email
   /** Registers dev-only routes, ahead of the asset catch-all. */
   mount?: ((app: Forge<AppEnv>) => void) | undefined;
   /** The bar links to the routes `mount` registers. */

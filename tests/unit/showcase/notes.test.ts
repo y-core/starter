@@ -1,14 +1,15 @@
 import { describe, expect, it } from "bun:test";
 
-import { createD1Client, D1Failure } from "@y-core/forge/storage/db";
+import { convertBytesToUuid, createD1Client, createUuidv7, D1Failure, deriveUuidv7Floor } from "@y-core/forge/storage/db";
 import { createFakeD1 } from "@y-core/forge/testing";
 import { v } from "@y-core/forge/validation";
 
-import { NOTES_KEPT, NOTES_SHOWN, NoteFormSchema, NotesQuerySchema } from "../../../src/showcase/model/notes";
-import { addNote, listNotes, noteIdsByTopic, notesByIds } from "../../../src/showcase/services/notes";
+import { NOTES_KEPT, NOTES_MAX_AGE_MS, NOTES_SHOWN, NoteFormSchema, NotesQuerySchema } from "../../../src/showcase/model/notes";
+import { addNote, listNotes, noteIdsByTopic, notesByIds, pruneNotesBefore } from "../../../src/showcase/services/notes";
 
+const NOW = 1_795_348_800_000;
 const GUARD = "SELECT CASE WHEN changes() = 0 THEN abs(-9223372036854775808) END";
-const createNoteRow = (id: string, body: string) => ({ id, topic: "idea", body, created_at: 1_795_348_800_000 });
+const createNoteRow = (id: string, body: string) => ({ id, topic: "idea", body, created_at: NOW });
 
 describe("noteIdsByTopic and notesByIds", () => {
   it("bind the topic and limit, and the key array, as parameters", () => {
@@ -20,6 +21,24 @@ describe("noteIdsByTopic and notesByIds", () => {
       text: "SELECT id, topic, body, created_at FROM showcase_notes WHERE id IN (SELECT value FROM json_each(?))",
       params: ['["a","b"]'],
     });
+  });
+});
+
+describe("pruneNotesBefore", () => {
+  const cutoff = NOW - NOTES_MAX_AGE_MS;
+
+  it("binds the least uuidv7 minted at the cutoff", () => {
+    expect(pruneNotesBefore(cutoff)).toMatchObject({
+      text: "DELETE FROM showcase_notes WHERE id < ?",
+      params: [convertBytesToUuid(deriveUuidv7Floor(cutoff))],
+    });
+  });
+
+  it("sits above an id minted a millisecond before the cutoff, and at or below one minted at it", () => {
+    const [floor] = pruneNotesBefore(cutoff).params as [string];
+
+    expect(createUuidv7({ now: () => cutoff - 1 })() < floor).toBe(true);
+    expect(createUuidv7({ now: () => cutoff })() >= floor).toBe(true);
   });
 });
 
@@ -35,8 +54,8 @@ describe("listNotes", () => {
     expect(listed).toEqual({
       ok: true,
       data: [
-        { id: "c", topic: "idea", body: "Third", createdAt: 1_795_348_800_000 },
-        { id: "a", topic: "idea", body: "First", createdAt: 1_795_348_800_000 },
+        { id: "c", topic: "idea", body: "Third", createdAt: NOW },
+        { id: "a", topic: "idea", body: "First", createdAt: NOW },
       ],
     });
     expect(db.calls.map((call) => call.params)).toEqual([["idea", NOTES_SHOWN], ['["c","b","a"]']]);
@@ -64,18 +83,20 @@ describe("listNotes", () => {
 describe("addNote", () => {
   const note = { topic: "idea", body: "A note" } as const;
 
-  it("sends the prune, the insert under the new id and the guard as one batch, and answers the filed note", async () => {
+  it("sends the age prune, the topic prune, the insert under the new id and the guard as one batch, and answers the filed note", async () => {
     const db = createFakeD1(undefined, { rowsWritten: (sql) => (sql.startsWith("INSERT") ? 1 : 0) });
 
-    const added = await addNote(createD1Client(db), note, { newId: () => "0193-id", now: () => 42 });
+    const added = await addNote(createD1Client(db), note, { newId: () => "0193-id", now: () => NOW });
 
-    expect(added).toEqual({ ok: true, data: { id: "0193-id", topic: "idea", body: "A note", createdAt: 42 } });
+    expect(added).toEqual({ ok: true, data: { id: "0193-id", topic: "idea", body: "A note", createdAt: NOW } });
     expect(db.calls.map((call) => call.params)).toEqual([
+      [convertBytesToUuid(deriveUuidv7Floor(NOW - NOTES_MAX_AGE_MS))],
       ["idea", "idea", NOTES_KEPT - 1],
-      ["0193-id", "idea", "A note", 42, "idea", "A note"],
+      ["0193-id", "idea", "A note", NOW, "idea", "A note"],
       [],
     ]);
     expect(db.calls.map((call) => call.sql)).toEqual([
+      "DELETE FROM showcase_notes WHERE id < ?",
       "DELETE FROM showcase_notes WHERE topic = ? AND id NOT IN (SELECT id FROM showcase_notes WHERE topic = ? ORDER BY id DESC LIMIT ?)",
       "INSERT INTO showcase_notes (id, topic, body, created_at) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM showcase_notes WHERE topic = ? AND body = ?)",
       GUARD,

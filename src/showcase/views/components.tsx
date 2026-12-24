@@ -690,6 +690,12 @@ const OtpInputSection: FC = () => (
         <FormField.Error name='show-otp-invalid'>That code has expired.</FormField.Error>
       </FormField.Content>
     </FormField>
+    <FormField>
+      <FormField.Label name='show-otp-paste'>Pasted code</FormField.Label>
+      <FormField.Content>
+        <OtpInput field={{ name: "show-otp-paste" }} maxlength={6} pattern='[0-9]{6}' />
+      </FormField.Content>
+    </FormField>
   </CatalogSection>
 );
 

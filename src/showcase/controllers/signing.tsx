@@ -16,8 +16,8 @@ export function createSigningController() {
     cache: "no-store",
     loader: async (c, config) =>
       runSigningDemo(
-        { ring: await resolveObjectLinkRing(c), ...(await resolveShowcaseWebhooks(c)) },
-        { messageId: crypto.randomUUID(), receiverUrl: new URL(WEBHOOK_RECEIVER_PATH, config.site.url.origin).toString() },
+        { ring: await resolveObjectLinkRing(c), webhook: await resolveShowcaseWebhooks(c) },
+        { messageId: crypto.randomUUID(), receiverUrl: new URL(WEBHOOK_RECEIVER_PATH, config.site.url.origin).toString(), now: Date.now },
       ),
     view: (c, _config, state) =>
       renderShell(c, <SigningDemoView data={state.data} />, {

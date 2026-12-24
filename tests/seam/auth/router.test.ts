@@ -18,7 +18,7 @@ import {
 
 import { RATELIMITS } from "../../../src/app/env.schema";
 import type { AppEnv } from "../../../src/app/types";
-import { CONFIG_ENV } from "../../env";
+import { CONFIG_ENV, FORM_ACTION_ORIGINS } from "../../env";
 import { createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
@@ -282,12 +282,13 @@ describe("POST /auth/signout", () => {
     const { visitor } = signedInEnv();
     const csp = (await visitor.send("/")).headers.get("content-security-policy") ?? "";
 
-    expect(
-      csp
-        .split(";")
-        .map((directive) => directive.trim())
-        .find((directive) => directive.startsWith("form-action")),
-    ).toBe(`form-action 'self' ${ISSUER}`);
+    const formAction = csp
+      .split(";")
+      .map((directive) => directive.trim())
+      .find((directive) => directive.startsWith("form-action"));
+
+    expect(formAction).toBe(["form-action 'self'", ...FORM_ACTION_ORIGINS].join(" "));
+    expect(FORM_ACTION_ORIGINS).toContain(ISSUER);
   });
 
   it("clears the session, so the admin page asks the browser to sign in again", async () => {

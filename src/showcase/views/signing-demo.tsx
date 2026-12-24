@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import type { FC } from "@y-core/forge/render/jsx";
+import { Alert } from "@y-core/forge/ui/core";
 
 import { SIGNING } from "../model/showcase.content";
 import type { SigningDemo } from "../model/types";
@@ -17,7 +18,7 @@ const Fact: FC<{ label: string; value: string }> = ({ label, value }) => (
 
 /** The signing page body: one panel per primitive, each showing its success and then its refusals. @public */
 export const SigningDemoView: FC<{ data: SigningDemo }> = ({ data }) => {
-  const { sealing, signing, pseudonym, webhook } = data;
+  const { sealing, signing, pseudonym, webhook, webBotAuth } = data;
   return (
     <div class='mx-auto max-w-5xl min-w-0 flex-1 space-y-6 px-6 py-10 lg:px-10'>
       <h1 class='text-3xl font-bold text-balance text-foreground'>{SIGNING.title}</h1>
@@ -52,15 +53,32 @@ export const SigningDemoView: FC<{ data: SigningDemo }> = ({ data }) => {
         </dl>
       </CatalogPanel>
       <CatalogPanel id='signing-webhook' title={SIGNING.webhook.title} description={SIGNING.webhook.description}>
+        {webhook === null ? (
+          <Alert tone='info'>
+            <Alert.Title>{SIGNING.webhook.unset.title}</Alert.Title>
+            <Alert.Description>{SIGNING.webhook.unset.description}</Alert.Description>
+          </Alert>
+        ) : (
+          <dl class={FACTS_CLASS}>
+            <Fact label={SIGNING.webhook.labels.id} value={webhook.headers["webhook-id"]} />
+            <Fact label={SIGNING.webhook.labels.timestamp} value={webhook.headers["webhook-timestamp"]} />
+            <Fact label={SIGNING.webhook.labels.signature} value={webhook.headers["webhook-signature"]} />
+            <Fact label={SIGNING.webhook.labels.verified} value={webhook.verified} />
+            <Fact label={SIGNING.webhook.labels.verifiedBody} value={webhook.verifiedBody ?? SIGNING.none} />
+            <Fact label={SIGNING.webhook.labels.tamperedBody} value={webhook.tamperedBody} />
+            <Fact label={SIGNING.webhook.labels.stale} value={webhook.stale} />
+            <Fact label={SIGNING.webhook.labels.missingHeader} value={webhook.missingHeader} />
+          </dl>
+        )}
+      </CatalogPanel>
+      <CatalogPanel id='signing-web-bot-auth' title={SIGNING.webBotAuth.title} description={SIGNING.webBotAuth.description}>
         <dl class={FACTS_CLASS}>
-          <Fact label={SIGNING.webhook.labels.id} value={webhook.headers["webhook-id"]} />
-          <Fact label={SIGNING.webhook.labels.timestamp} value={webhook.headers["webhook-timestamp"]} />
-          <Fact label={SIGNING.webhook.labels.signature} value={webhook.headers["webhook-signature"]} />
-          <Fact label={SIGNING.webhook.labels.verified} value={webhook.verified} />
-          <Fact label={SIGNING.webhook.labels.verifiedBody} value={webhook.verifiedBody ?? SIGNING.none} />
-          <Fact label={SIGNING.webhook.labels.tamperedBody} value={webhook.tamperedBody} />
-          <Fact label={SIGNING.webhook.labels.stale} value={webhook.stale} />
-          <Fact label={SIGNING.webhook.labels.missingHeader} value={webhook.missingHeader} />
+          <Fact label={SIGNING.webBotAuth.labels.agent} value={webBotAuth.agent} />
+          <Fact label={SIGNING.webBotAuth.labels.tolerances} value={`${webBotAuth.wideTolerance} s, ${webBotAuth.narrowTolerance} s`} />
+          <Fact label={SIGNING.webBotAuth.labels.lateWide} value={webBotAuth.lateWide} />
+          <Fact label={SIGNING.webBotAuth.labels.lateNarrow} value={webBotAuth.lateNarrow} />
+          <Fact label={SIGNING.webBotAuth.labels.early} value={webBotAuth.early} />
+          <Fact label={SIGNING.webBotAuth.labels.inverted} value={webBotAuth.inverted} />
         </dl>
       </CatalogPanel>
     </div>

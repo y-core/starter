@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test";
 
-import { createFakeR2, issueTestCsrfToken } from "@y-core/forge/testing";
+import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
+import { createFakeR2, findElements, issueTestCsrfToken, readAttribute } from "@y-core/forge/testing";
 
 import { RATELIMITS } from "../../../src/app/env.schema";
 import type { AppEnv } from "../../../src/app/types";
-import { SHOWCASE_PATHS } from "../../../src/showcase/model/paths";
-import { APP_KEY } from "../../env";
+import { SHOWCASE_OUTSIDE_FORM, SHOWCASE_PATHS } from "../../../src/showcase/model/paths";
+import { APP_KEY, FORM_ACTION_ORIGINS } from "../../env";
 import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
@@ -179,5 +180,33 @@ describe("a wrong method on the showcase POSTs", () => {
     );
 
     expect(Object.fromEntries(statuses)).toEqual(Object.fromEntries(Object.keys(POSTS).map((name) => [name, 404])));
+  });
+});
+
+describe("the showcase's off-site form destination", () => {
+  const formActionOf = (res: Response) =>
+    (res.headers.get("content-security-policy") ?? "")
+      .split(";")
+      .map((directive) => directive.trim())
+      .find((directive) => directive.startsWith("form-action"));
+
+  it("is admitted by form-action on every page, beside 'self' and the other slices' origins", async () => {
+    const expected = ["form-action 'self'", ...FORM_ACTION_ORIGINS].join(" ");
+
+    for (const path of ["/", SHOWCASE_PATHS.runtime]) {
+      const res = await app.request(`${SITE_ORIGIN}${path}`, {}, showcaseEnv);
+      expect(formActionOf(res)).toBe(expected);
+    }
+    expect(FORM_ACTION_ORIGINS).toContain(SHOWCASE_OUTSIDE_FORM.origin);
+  });
+
+  it("is posted to by the runtime page's off-site form, which carries no CSRF field", async () => {
+    const html = await (await app.request(`${SITE_ORIGIN}${SHOWCASE_PATHS.runtime}`, {}, showcaseEnv)).text();
+
+    const [form = ""] = findElements(html, "form", `action="${SHOWCASE_OUTSIDE_FORM.action}"`);
+
+    expect(new URL(SHOWCASE_OUTSIDE_FORM.action).origin).not.toBe(new URL(SITE_ORIGIN).origin);
+    expect(readAttribute(form, "method")).toBe("post");
+    expect(findElements(form, "input", `name="${CSRF_FIELD_DEFAULT}"`)).toEqual([]);
   });
 });

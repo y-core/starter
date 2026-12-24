@@ -54,7 +54,6 @@
       "EMAIL_API_KEY", // feature:email
       "TURNSTILE_SECRET_KEY", // feature:turnstile
       "TURNSTILE_SITE_KEY", // feature:turnstile
-      "SHOWCASE_WEBHOOK_SECRET", // feature:showcase
       "HEALTH_SECRET",
     ],
   },
@@ -125,6 +124,7 @@
           "APP_KEY_B",
           "AUTH_CLIENT_SECRET", // feature:auth
           "EMAIL_API_KEY", // feature:email
+          "DEV_MAILBOX_TOKEN", // feature:email
           "TURNSTILE_SECRET_KEY", // feature:turnstile
           "TURNSTILE_SITE_KEY", // feature:turnstile
           "SHOWCASE_WEBHOOK_SECRET", // feature:showcase
@@ -181,6 +181,7 @@
           "APP_KEY_B",
           "AUTH_CLIENT_SECRET", // feature:auth
           "EMAIL_API_KEY", // feature:email
+          "DEV_MAILBOX_TOKEN", // feature:email
           "TURNSTILE_SECRET_KEY", // feature:turnstile
           "TURNSTILE_SITE_KEY", // feature:turnstile
           "SHOWCASE_WEBHOOK_SECRET", // feature:showcase

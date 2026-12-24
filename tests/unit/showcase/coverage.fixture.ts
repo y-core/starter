@@ -497,6 +497,8 @@ export const demoCoverage: readonly CoverageDemo[] = [
       { axis: "length", value: "4", marker: { kind: "class", token: "[--otp-length:4]" } },
       { axis: "size", value: "lg", marker: { kind: "attr", name: "data-size", value: "lg" } },
       { axis: "invalid", value: "true", marker: { kind: "pattern", source: 'data-slot="otp-input"[^>]*aria-invalid="true"' } },
+      { axis: "maxlength", value: "6", marker: { kind: "attr", name: "maxlength", value: "6" } },
+      { axis: "pattern", value: "digits", marker: { kind: "attr", name: "pattern", value: "[0-9]{6}" } },
     ],
   },
   {

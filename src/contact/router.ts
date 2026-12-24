@@ -3,15 +3,16 @@ import { createController } from "@y-core/forge/router";
 
 import type { AppEnv, AppNavContribution } from "../app/types";
 import type { HomeContribution } from "../controllers/home";
+import type { Mailer } from "../email/services/mail";
 import { routes } from "../routes";
 import { renderContactSection } from "./controllers/section";
-import { contactAction } from "./controllers/submit";
+import { createContactAction } from "./controllers/submit";
 import { content } from "./model/contact.content";
 import { contactRouteMap } from "./routes";
 
-/** Mounts the contact slice on the app. */
-export function registerContact(app: Forge<AppEnv>): void {
-  app.map(contactRouteMap, createController(contactRouteMap, { actions: { submit: contactAction } }));
+/** Mounts the contact slice on the app, its submissions mailed through `mailer`, MailChannels when none is given. */
+export function registerContact(app: Forge<AppEnv>, mailer?: Mailer): void {
+  app.map(contactRouteMap, createController(contactRouteMap, { actions: { submit: createContactAction(mailer) } }));
 }
 
 /** The contact slice's bar and footer links. */

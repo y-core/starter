@@ -4,7 +4,7 @@ import { importKeyRing } from "@y-core/forge/crypto/keyring";
 import type { KeyRing } from "@y-core/forge/crypto/keyring";
 import { createWebhookSigning } from "@y-core/forge/security";
 
-import type { SigningDemo } from "../../../src/showcase/model/types";
+import type { SigningDemo, WebhookDemo } from "../../../src/showcase/model/types";
 import { runSigningDemo } from "../../../src/showcase/services/signing";
 import { APP_KEY_SLOTS, SHOWCASE_WEBHOOK_SECRET } from "../../env";
 
@@ -15,16 +15,23 @@ const RECEIVER_URL = "https://example.com/showcase/platform/signing/webhook";
 let ring: KeyRing;
 let demo: SigningDemo;
 
+function webhookOf(signed: SigningDemo): WebhookDemo {
+  if (signed.webhook === null) throw new Error("signing fixture: the demo ran without its webhook keys");
+  return signed.webhook;
+}
+
 beforeAll(async () => {
   ring = await importKeyRing(APP_KEY_SLOTS);
   const secrets = [SHOWCASE_WEBHOOK_SECRET];
   demo = await runSigningDemo(
     {
       ring,
-      webhooks: createWebhookSigning({ secrets, now: () => NOW }),
-      staleWebhooks: createWebhookSigning({ secrets, now: () => NOW - 10 * 60_000 }),
+      webhook: {
+        webhooks: createWebhookSigning({ secrets, now: () => NOW }),
+        staleWebhooks: createWebhookSigning({ secrets, now: () => NOW - 10 * 60_000 }),
+      },
     },
-    { messageId: MESSAGE_ID, receiverUrl: RECEIVER_URL },
+    { messageId: MESSAGE_ID, receiverUrl: RECEIVER_URL, now: () => NOW },
   );
 });
 
@@ -72,17 +79,34 @@ describe("runSigningDemo — pseudonyms", () => {
 
 describe("runSigningDemo — webhook signing", () => {
   it("verifies the signed request and answers the exact body that was signed", () => {
-    expect(demo.webhook.id).toBe(MESSAGE_ID);
-    expect(demo.webhook.headers["webhook-id"]).toBe(MESSAGE_ID);
-    expect(demo.webhook.headers["webhook-timestamp"]).toBe(String(NOW / 1000));
-    expect(demo.webhook.headers["webhook-signature"]).toMatch(/^v1,[A-Za-z0-9+/]+=*$/);
-    expect(demo.webhook.verified).toBe("verified");
-    expect(demo.webhook.verifiedBody).toBe(`{"event":"note.created","id":"${MESSAGE_ID}"}`);
+    const webhook = webhookOf(demo);
+    expect(webhook.id).toBe(MESSAGE_ID);
+    expect(webhook.headers["webhook-id"]).toBe(MESSAGE_ID);
+    expect(webhook.headers["webhook-timestamp"]).toBe(String(NOW / 1000));
+    expect(webhook.headers["webhook-signature"]).toMatch(/^v1,[A-Za-z0-9+/]+=*$/);
+    expect(webhook.verified).toBe("verified");
+    expect(webhook.verifiedBody).toBe(`{"event":"note.created","id":"${MESSAGE_ID}"}`);
   });
 
   it("refuses a changed body, a sender ten minutes behind, and a request without its signature header", () => {
-    expect(demo.webhook.tamperedBody).toBe("signature-mismatch");
-    expect(demo.webhook.stale).toBe("timestamp-too-old");
-    expect(demo.webhook.missingHeader).toBe("missing-header");
+    const webhook = webhookOf(demo);
+    expect(webhook.tamperedBody).toBe("signature-mismatch");
+    expect(webhook.stale).toBe("timestamp-too-old");
+    expect(webhook.missingHeader).toBe("missing-header");
+  });
+});
+
+describe("runSigningDemo — Web Bot Auth", () => {
+  it("judges the demo labels against the clock it is given", () => {
+    expect([demo.webBotAuth.lateWide, demo.webBotAuth.lateNarrow]).toEqual(["unknown-key", "expired"]);
+  });
+});
+
+describe("runSigningDemo — without SHOWCASE_WEBHOOK_SECRET", () => {
+  it("answers no webhook panel, and still runs every key-ring primitive", async () => {
+    const unset = await runSigningDemo({ ring, webhook: null }, { messageId: MESSAGE_ID, receiverUrl: RECEIVER_URL, now: () => NOW });
+
+    expect(unset.webhook).toBeNull();
+    expect([unset.sealing.opened, unset.signing.verified, unset.pseudonym.stable]).toEqual(["4111 1111 1111 1111", "verified", true]);
   });
 });

@@ -77,7 +77,7 @@ export function createWorker(security: SecurityHeadersOptions, env: AppEnv, logC
   registerMiddleware(app, mergeSecurityHeaders(security, wiring.csp), logChannels, middleware, csrfScopes);
   registerRoutes(app, slots, health);
   registerShowcase(app); /* feature:showcase */
-  registerContact(app); /* feature:contact */
+  registerContact(app, wiring.mail); /* feature:contact */
   registerAuth(app, auth); /* feature:auth */
   wiring.mount?.(app);
   applyAssets(app);

@@ -59,8 +59,9 @@ export const EnvSchema = v.object({
   EMAIL_API_KEY: v.string(),
   TURNSTILE_SECRET_KEY: v.string(),
   TURNSTILE_SITE_KEY: v.string(),
-  SHOWCASE_WEBHOOK_SECRET: v.string(),
   HEALTH_SECRET: v.string(),
+  DEV_MAILBOX_TOKEN: v.optional(v.string()),
+  SHOWCASE_WEBHOOK_SECRET: v.optional(v.string()),
   SITE_INDEXABLE: v.optional(v.string()),
   SITE_ORIGIN: v.optional(v.string()),
 });

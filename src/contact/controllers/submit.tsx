@@ -31,6 +31,3 @@ export function createContactAction(mailer: Mailer = mailChannelsMailer) {
     },
   });
 }
-
-/** The contact submission, mailed through MailChannels. */
-export const contactAction = createContactAction();

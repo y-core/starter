@@ -12,7 +12,7 @@ import { TURNSTILE_TEST_KEYS } from "@y-core/forge/testing/form";
 import { configStore } from "../../../src/app/config";
 import { RATELIMITS } from "../../../src/app/env.schema";
 import type { AppConfig, AppEnv } from "../../../src/app/types";
-import { contactAction, createContactAction } from "../../../src/contact/controllers/submit";
+import { createContactAction } from "../../../src/contact/controllers/submit";
 import { ContactSchema } from "../../../src/contact/model/schema";
 import { APP_KEY, CONFIG_ENV } from "../../env";
 import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
@@ -31,7 +31,6 @@ const validForm = new URLSearchParams({
   message: "I would like help building a digital product.",
 });
 
-// Used for tests that need to pass Turnstile verification
 const validFormWithToken = new URLSearchParams(validForm);
 validFormWithToken.set("cf-turnstile-response", "test-token");
 
@@ -539,7 +538,7 @@ describe("POST /api/contact — boundary values", () => {
 
 describe("POST /api/contact — XSS payloads", () => {
   it("accepts a submission with XSS chars in the name and returns the success fragment", async () => {
-    // The outgoing email body's escaping is `tests/unit/email.test.ts`; here it is the response,
+    // The outgoing email body's escaping is `tests/unit/contact/enquiry.test.tsx`; here it is the response,
     // which is the static success fragment and so definitionally reflects nothing.
     const body = new URLSearchParams({
       name: "<script>alert(1)</script>",
@@ -577,7 +576,7 @@ describe("POST /api/contact — Turnstile verification", () => {
 
   it("refuses with a guard-anonymous 422 when the cf-turnstile-response token is missing", async () => {
     const c = createTestContext<AppEnv, AppConfig>(makeRequest(validForm), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
-    const response = await contactAction(c);
+    const response = await createContactAction()(c);
 
     expect(response.status).toBe(422);
   });
@@ -591,7 +590,7 @@ describe("POST /api/contact — Turnstile verification", () => {
 
     try {
       const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
-      const response = await contactAction(c);
+      const response = await createContactAction()(c);
 
       expect(response.status).toBe(422);
     } finally {
@@ -601,7 +600,7 @@ describe("POST /api/contact — Turnstile verification", () => {
 
   it("renders a guard refusal byte-identical to a validation refusal", async () => {
     const c = createTestContext<AppEnv, AppConfig>(makeRequest(validForm), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
-    const response = await contactAction(c);
+    const response = await createContactAction()(c);
 
     // `name` is the schema's first declared field — the guard names it whatever actually failed.
     expect(await response.text()).toBe(refusal("name"));
@@ -621,7 +620,7 @@ describe("POST /api/contact — Turnstile verification", () => {
 
     try {
       const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
-      const response = await contactAction(c);
+      const response = await createContactAction()(c);
 
       expect(response.status).toBe(422);
       expect(await response.text()).toBe(refusal("name"));

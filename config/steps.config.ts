@@ -47,6 +47,7 @@ const CLIENT_SCOPES: string[] = [
 const crossings = new Map<string, string>([
   ["src/worker.ts", "the one composition root, which mounts every slice's routes, middleware and contributions"],
   ["src/app/config.ts", "joins each slice's config entries into the one validated store by an `Object.assign` statement"],
+  ["src/app/relax.dev.ts", "the dev wiring, which mounts the email slice's dev mailer and mailbox"], // feature:email
   ...(CLIENT_SCOPES.length === 0 ? [] : [["src/client/main.ts", `the client entry, which registers ${CLIENT_SCOPES.join(" and ")}`] as const]),
 ]);
 const OPT_INS = {
@@ -65,9 +66,7 @@ export const stepsConfig = defineStepsConfig({
         // `tests/workerd/` and `tests/browser/` are absent by design: each of their specs starts a real
         // process, so they belong to the `scheduled` tier's `test:workerd` and `test:browser` rows instead.
         testSets: [
-          // A module in isolation, no app: the config store, the email service, a view rendered directly.
           { label: "test:unit", sources: ["tests/unit/"] },
-          // Driven through the composition root, which is the only way a guard chain can be observed.
           { label: "test:seam", sources: ["tests/seam/"] },
         ],
         assetConfig: "config/assets.config.ts",
@@ -100,8 +99,7 @@ export const stepsConfig = defineStepsConfig({
       }),
       {
         static: [
-          // Not a bug report against the preset: `FORGE_CONSUMPTION.md` §1d assigns this row to the
-          // consuming app, because only the app knows which of its directories the budget is scanned over.
+          // `FORGE_CONSUMPTION.md` §1d assigns this row to the app, which alone knows the directories the budget scans.
           createCommentBudgetStep({ root, sources: ["src", "config", "tests"] }),
           // The dead-code and discipline rows are opt-ins the preset does not carry; forge's gate README lists each in `static`.
           // No barrel-discipline row: app code imports declaring files, never an app `mod.ts`; only forge is reached by barrel.

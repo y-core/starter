@@ -152,9 +152,23 @@ describe("ControlsDemos", () => {
 
   it("points every standalone label at the control it names", () => {
     expect(findTags(html, 'data-slot="label"')).toEqual(
-      ["native-name", "mirror", "text", "email", "unit", "precision", "level", "zoom", "notes", "summary", "count", "code", "pin", "avatar"].map(
-        (field) => `<label data-slot="label" for="${deriveFieldId(field)}" class="${LABEL_CLASS}">`,
-      ),
+      [
+        "native-name",
+        "mirror",
+        "outside-name",
+        "text",
+        "email",
+        "unit",
+        "precision",
+        "level",
+        "zoom",
+        "notes",
+        "summary",
+        "count",
+        "code",
+        "pin",
+        "avatar",
+      ].map((field) => `<label data-slot="label" for="${deriveFieldId(field)}" class="${LABEL_CLASS}">`),
     );
   });
 
@@ -178,13 +192,14 @@ describe("ControlsDemos", () => {
     expect(findElements(groupBody, "fieldset").map((fieldset) => readAttribute(fieldset, "aria-label"))).toEqual(["Text alignment", "Font weight"]);
   });
 
-  it("shows the same control twice, native beside bound", () => {
+  it("shows the same control twice, native beside bound, then a native form posted off-site", () => {
     const section = body("native-and-reactive");
     expect(findElements(section, "h3")).toEqual([
       '<h3 class="text-sm font-semibold text-foreground">Native SSR</h3>',
       '<h3 class="text-sm font-semibold text-foreground">Bound</h3>',
+      '<h3 class="text-sm font-semibold text-foreground">Posted off-site</h3>',
     ]);
-    expect(findTags(section, 'data-slot="input"').map((tag) => readAttributes(tag)["data-field"])).toEqual([undefined, "mirror"]);
+    expect(findTags(section, 'data-slot="input"').map((tag) => readAttributes(tag)["data-field"])).toEqual([undefined, "mirror", undefined]);
   });
 
   it("lists every band section in the catalog under one group", () => {

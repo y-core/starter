@@ -8,7 +8,10 @@ export const fixtures = {
   APP_KEY_A: "de7bf4aef360e3a4c3254c9cec7e45d0f1fd98cc2219c62b5b07e826ba1bcc6e",
   APP_KEY_B: "6f2b4a7c0d3e5f7a9b1c3d5e9c1c1c5f57bd50b8b2df5b6d5a51c5cb3a8e9d1e",
   AUTH_CLIENT_SECRET: "c3RhcnRlci1maXh0dXJlLWNsaWVudC1zZWNyZXQtMzI", // feature:auth
-  EMAIL_API_KEY: "test-api-key", // feature:email
+  // feature:email:begin
+  EMAIL_API_KEY: "test-api-key",
+  DEV_MAILBOX_TOKEN: "3d9a6f1c8e2b7d4a0f5c9e1b6a3d8f2c7e4b9a1d6f0c3e8b5a2d7f4c9e1b6a3d",
+  // feature:email:end
   // feature:turnstile:begin
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
   TURNSTILE_SITE_KEY: "test-site-key",

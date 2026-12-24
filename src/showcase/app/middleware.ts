@@ -11,7 +11,8 @@ import type { RateLimitOptions, WebhookSigning } from "@y-core/forge/security";
 
 import { configStore, originPolicy } from "../../app/config";
 import type { AppCsrfScope, AppEnv } from "../../app/types";
-import { SHOWCASE_PATHS } from "../model/paths";
+import { SHOWCASE_OUTSIDE_FORM, SHOWCASE_PATHS } from "../model/paths";
+import { STALE_SENDER_LAG_MS } from "../model/webhooks";
 
 /** The `APP_KEY` ring every R2 objects link is signed and verified with. */
 export const objectLinkRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(configStore.get(env).security.appKey);
@@ -19,23 +20,27 @@ export const objectLinkRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(co
 /** `objectLinkRing`, imported once per env. */
 export const resolveObjectLinkRing = createKeyRingResolver(objectLinkRing);
 
-/** The signing page's webhook receiver, and a sender whose clock runs ten minutes behind it. @public */
+/** The signing page's webhook receiver, and a sender whose clock runs `STALE_SENDER_LAG_MS` behind it. @public */
 export interface ShowcaseWebhooks {
   webhooks: WebhookSigning;
   staleWebhooks: WebhookSigning;
 }
 
-const STALE_SENDER_LAG_MS = 10 * 60_000;
+function webhookSecrets(env: AppEnv) {
+  const secret = configStore.get(env).showcase.webhookSecret;
+  if (secret === undefined) throw new Error("SHOWCASE_WEBHOOK_SECRET is unset");
+  return parseWebhookSecrets(secret);
+}
 
-const webhookSecrets = (env: AppEnv) => parseWebhookSecrets(configStore.get(env).showcase.webhookSecret);
 const resolveWebhooks = createWebhookSigningResolver<AppEnv>((env) => ({ secrets: webhookSecrets(env) }));
 const resolveStaleWebhooks = createWebhookSigningResolver<AppEnv>((env) => ({
   secrets: webhookSecrets(env),
   now: () => Date.now() - STALE_SENDER_LAG_MS,
 }));
 
-/** One receiver and one 10-minute-stale sender per env, built on first use. */
-export async function resolveShowcaseWebhooks(c: AppContext<AppEnv>): Promise<ShowcaseWebhooks> {
+/** One receiver and one sender `STALE_SENDER_LAG_MS` behind it per env, built on first use; `null` while `SHOWCASE_WEBHOOK_SECRET` is unset. */
+export async function resolveShowcaseWebhooks(c: AppContext<AppEnv>): Promise<ShowcaseWebhooks | null> {
+  if (configStore.get(c.env).showcase.webhookSecret === undefined) return null;
   const [webhooks, staleWebhooks] = await Promise.all([resolveWebhooks(c), resolveStaleWebhooks(c)]);
   return { webhooks, staleWebhooks };
 }
@@ -61,7 +66,7 @@ const RENDER_ONLY_POSTS = [SHOWCASE_PATHS.api.markdownPreview, SHOWCASE_PATHS.ap
 /** The showcase POSTs' place in the app's CSRF policy. */
 export const showcaseCsrf: AppCsrfScope = { unboundPaths: STATE_CHANGING_POSTS, exclude: RENDER_ONLY_POSTS };
 
-/** The showcase's part of the global chain: its POSTs' shape, origin and rate-limit guards, on the optional `SHOWCASE_RATE_LIMITER` whose absence they answer with 503. */
+/** The showcase's part of the global chain: its POSTs' shape, origin and rate-limit guards, on the optional `SHOWCASE_RATE_LIMITER` whose absence they answer with 503, and the off-site form's origin in form-action. */
 export function createShowcaseMiddleware(): MiddlewareContribution<AppEnv> {
   return {
     bindings: [{ name: "SHOWCASE_RATE_LIMITER", methods: ["limit"], label: "a rate-limiter binding", optional: true }],
@@ -73,6 +78,7 @@ export function createShowcaseMiddleware(): MiddlewareContribution<AppEnv> {
         rateLimit: showcaseLimitPolicy,
       },
     ],
+    formAction: [SHOWCASE_OUTSIDE_FORM.origin],
   };
 }
 

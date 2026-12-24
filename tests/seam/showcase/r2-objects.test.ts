@@ -52,8 +52,8 @@ async function linkFromPage(env: AppEnv): Promise<URL> {
   return new URL((downloadHrefOf(findElement(await res.text(), "main")) ?? "").replaceAll("&amp;", "&"));
 }
 
-function download(link: URL, env: AppEnv): Promise<Response> {
-  return app.request(link.toString(), {}, env);
+function download(link: URL, env: AppEnv, init: RequestInit = {}): Promise<Response> {
+  return app.request(link.toString(), init, env);
 }
 
 beforeEach(() => {
@@ -195,6 +195,53 @@ describe("GET /showcase/platform/r2/download — a verified link", () => {
     expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await res.text()).toBe(BODY);
+  });
+});
+
+async function etagOf(link: URL, env: AppEnv): Promise<string> {
+  const etag = (await download(link, env)).headers.get("etag");
+  if (!etag) throw new Error("R2 objects fixture: the download carried no etag");
+  return etag;
+}
+
+describe("GET /showcase/platform/r2/download — HTTP semantics", () => {
+  const bodyBytes = new TextEncoder().encode(BODY).byteLength;
+
+  it("answers HEAD with the GET's length and etag and no body", async () => {
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() });
+    const link = await linkFromPage(env);
+    const etag = await etagOf(link, env);
+
+    const res = await download(link, env, { method: "HEAD" });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-length")).toBe(String(bodyBytes));
+    expect(res.headers.get("etag")).toBe(etag);
+    expect(await res.text()).toBe("");
+  });
+
+  it("answers 304 with no body to an If-None-Match carrying the GET's etag", async () => {
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() });
+    const link = await linkFromPage(env);
+    const etag = await etagOf(link, env);
+
+    const res = await download(link, env, { headers: { "If-None-Match": etag } });
+
+    expect(res.status).toBe(304);
+    expect(res.headers.get("etag")).toBe(etag);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.text()).toBe("");
+  });
+
+  it("answers a single byte range with 206 and that slice", async () => {
+    const env = createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() });
+
+    const res = await download(await linkFromPage(env), env, { headers: { Range: "bytes=0-6" } });
+
+    expect(res.status).toBe(206);
+    expect(res.headers.get("content-range")).toBe(`bytes 0-6/${bodyBytes}`);
+    expect(res.headers.get("content-length")).toBe("7");
+    expect(await res.text()).toBe("Written");
   });
 });
 

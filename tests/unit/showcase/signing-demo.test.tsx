@@ -38,6 +38,15 @@ const demo: SigningDemo = {
     stale: "timestamp-too-old",
     missingHeader: "missing-header",
   },
+  webBotAuth: {
+    agent: "https://agent.example",
+    wideTolerance: 300,
+    narrowTolerance: 60,
+    lateWide: "unknown-key",
+    lateNarrow: "expired",
+    early: "not-yet-valid",
+    inverted: "expires-before-created",
+  },
 };
 
 const rowsOf = (html: string) => {
@@ -46,7 +55,9 @@ const rowsOf = (html: string) => {
   return Array.from({ length: Math.max(terms.length, values.length) }, (_, at) => [terms[at], values[at]] as const);
 };
 
-const panelRows = async (id: string) => rowsOf(findElement(await render(<SigningDemoView data={demo} />), "section", `id="${id}"`));
+const panelOf = async (id: string, data: SigningDemo = demo) => findElement(await render(<SigningDemoView data={data} />), "section", `id="${id}"`);
+
+const panelRows = async (id: string) => rowsOf(await panelOf(id));
 
 describe("SigningDemoView", () => {
   it("shows the sealed sample opening, then each sealing refusal", async () => {
@@ -92,6 +103,24 @@ describe("SigningDemoView", () => {
       ["Signed 10 minutes ago", "timestamp-too-old"],
       ["Signature header removed", "missing-header"],
     ]);
+  });
+
+  it("shows the Web Bot Auth agent, its two tolerances and each label's verdict", async () => {
+    expect(await panelRows("signing-web-bot-auth")).toEqual([
+      ["Signature-Agent", "https://agent.example"],
+      ["Tolerances", "300 s, 60 s"],
+      ["Expired 2 minutes ago, 300 s tolerance", "unknown-key"],
+      ["Expired 2 minutes ago, 60 s tolerance", "expired"],
+      ["Created 10 minutes from now", "not-yet-valid"],
+      ["Expires before it was created", "expires-before-created"],
+    ]);
+  });
+
+  it("shows the unset notice in place of the webhook facts while SHOWCASE_WEBHOOK_SECRET is unset", async () => {
+    const panel = await panelOf("signing-webhook", { ...demo, webhook: null });
+
+    expect(readInnerMarkup(findElement(panel, "div", 'data-slot="alert-title"'))).toBe("SHOWCASE_WEBHOOK_SECRET is not set");
+    expect(rowsOf(panel)).toEqual([]);
   });
 
   it("shows the sealed sample only as the input and the opened value", async () => {

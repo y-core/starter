@@ -23,7 +23,7 @@ import { Resumable } from "@y-core/forge/ui/server";
 
 import { CONTROLS_DEMO_SCOPE, CONTROLS_DEMO_STATE, controlsReadout } from "../model/controls-demo-contract";
 import { CatalogGroup, CatalogNote, CatalogSection } from "./catalog";
-import { NativeFormDemo } from "./native-form-demo";
+import { NativeFormDemo, OutsideFormDemo } from "./native-form-demo";
 
 const Readout: FC<{ field: string; value: unknown }> = ({ field, value }) => (
   <output {...bindTextAttr(field)} class='text-sm text-muted-foreground tabular-nums'>
@@ -61,6 +61,9 @@ const NativeAndBoundSection: FC = () => (
       <BoundRow field='mirror' label='Display name' value={CONTROLS_DEMO_STATE.mirror}>
         <Input bind='mirror' type='text' field={{ name: "mirror" }} value={CONTROLS_DEMO_STATE.mirror} />
       </BoundRow>
+    </CatalogGroup>
+    <CatalogGroup title='Posted off-site'>
+      <OutsideFormDemo />
     </CatalogGroup>
   </CatalogSection>
 );

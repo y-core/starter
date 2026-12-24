@@ -4,7 +4,8 @@ import type { Result } from "@y-core/forge/result";
 import type { VerifiedWebhook, WebhookRefusal, WebhookSigning } from "@y-core/forge/security";
 
 import type { ShowcaseWebhooks } from "../app/middleware";
-import type { SigningDemo } from "../model/types";
+import type { SigningDemo, WebhookDemo } from "../model/types";
+import { runWebBotAuthDemo } from "./web-bot-auth";
 
 const SEALED_SAMPLE = "4111 1111 1111 1111";
 const SEAL_PURPOSE = "showcase-column";
@@ -74,7 +75,7 @@ async function runPseudonym(ring: KeyRing): Promise<SigningDemo["pseudonym"]> {
   };
 }
 
-async function runWebhook(keys: ShowcaseWebhooks, input: { messageId: string; receiverUrl: string }): Promise<SigningDemo["webhook"]> {
+async function runWebhook(keys: ShowcaseWebhooks, input: { messageId: string; receiverUrl: string }): Promise<WebhookDemo> {
   const { webhooks, staleWebhooks } = keys;
   const body = JSON.stringify({ event: "note.created", id: input.messageId });
   const deliver = (signer: Record<string, string>, payload: string) =>
@@ -95,15 +96,16 @@ async function runWebhook(keys: ShowcaseWebhooks, input: { messageId: string; re
   };
 }
 
-/** Seals, signs, pseudonymizes and webhook-signs fixed samples, answering each primitive's success beside its refusals. */
+/** Seals, signs, pseudonymizes, webhook-signs and Web Bot Auth-judges fixed samples, answering each primitive's success beside its refusals; no webhook without its keys. */
 export async function runSigningDemo(
-  keys: { ring: KeyRing } & ShowcaseWebhooks,
-  input: { messageId: string; receiverUrl: string },
+  keys: { ring: KeyRing; webhook: ShowcaseWebhooks | null },
+  input: { messageId: string; receiverUrl: string; now: () => number },
 ): Promise<SigningDemo> {
   return {
     sealing: await runSealing(keys.ring),
     signing: await runSigning(keys.ring),
     pseudonym: await runPseudonym(keys.ring),
-    webhook: await runWebhook(keys, input),
+    webhook: keys.webhook === null ? null : await runWebhook(keys.webhook, input),
+    webBotAuth: await runWebBotAuthDemo({ targetUrl: input.receiverUrl, now: input.now }),
   };
 }

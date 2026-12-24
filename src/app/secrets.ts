@@ -35,6 +35,12 @@ export const secrets = defineSecrets({
   // feature:auth:end
   // feature:email:begin
   EMAIL_API_KEY: { kind: "provided", source: "an API key from the MailChannels console", schema: v.string(), host: "api.mailchannels.net" },
+  DEV_MAILBOX_TOKEN: {
+    kind: "provided",
+    source: `the bearer token a test sends to read the armed dev build's mailbox — ${OPENSSL_HEX}`,
+    schema: v.pipe(v.string(), v.minLength(32)),
+    optional: true,
+  },
   // feature:email:end
   // feature:turnstile:begin
   TURNSTILE_SECRET_KEY: {
@@ -50,6 +56,7 @@ export const secrets = defineSecrets({
     kind: "provided",
     source: 'the signing page\'s sample webhook secret — generate one with `echo "whsec_$(openssl rand -base64 32)"`',
     schema: WebhookSecretSchema,
+    optional: true,
   },
   // feature:showcase:end
   HEALTH_SECRET: {

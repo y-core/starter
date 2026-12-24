@@ -12,6 +12,9 @@ export const NOTES_SHOWN = 10;
 /** How many notes a topic keeps; each write prunes the topic to make room for itself. @public */
 export const NOTES_KEPT = 20;
 
+/** How long a note is kept; each write prunes notes older than this. @public */
+export const NOTES_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
 /** The index the board's key query reads a topic's newest ids through. @public */
 export const NOTES_INDEX = "showcase_notes_topic_id";
 

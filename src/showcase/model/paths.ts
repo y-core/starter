@@ -41,3 +41,6 @@ export const SHOWCASE_PATHS = {
     markdownTasks: "/showcase/markdown/tasks",
   },
 } as const;
+
+/** Where the runtime page's off-site form posts: an origin every page's form-action admits, and the action URL on it. @public */
+export const SHOWCASE_OUTSIDE_FORM = { origin: "https://example.net", action: "https://example.net/" } as const;

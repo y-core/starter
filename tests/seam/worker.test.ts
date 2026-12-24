@@ -15,6 +15,7 @@ import {
 } from "@y-core/forge/testing";
 
 import { securityHeaders } from "../../src/app/config";
+import { fixtures } from "../../src/app/secrets.fixtures"; /* feature:email */
 import type { AppEnv } from "../../src/app/types";
 import { routes } from "../../src/routes";
 import { createWorker, createWorkerModule } from "../../src/worker";
@@ -125,6 +126,13 @@ describe("GET /* (404 catch-all)", () => {
     const res = await app.request("/unknown-page", { method: "PUT" }, minimumEnv);
     expect(res.status).toBe(403);
   });
+
+  // feature:email:begin
+  it("answers 404 to GET /__dev/mail bearing DEV_MAILBOX_TOKEN, since only an armed build maps the dev mailbox", async () => {
+    const res = await app.request("/__dev/mail", { headers: { authorization: `Bearer ${fixtures.DEV_MAILBOX_TOKEN}` } }, minimumEnv);
+    expect(res.status).toBe(404);
+  });
+  // feature:email:end
 
   it("never echoes the request path", async () => {
     const res = await app.request("/unknown-page-echo-probe", {}, minimumEnv);

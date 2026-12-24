@@ -1,18 +1,24 @@
 import { expect, test } from "@playwright/test";
-import { createD1Client } from "@y-core/forge/storage/db";
+import { createD1Client, createUuidv7 } from "@y-core/forge/storage/db";
 import { explainPlan, openTestD1, hasTableScan, hasIndexLookup } from "@y-core/forge/testing/d1";
 import type { TestD1 } from "@y-core/forge/testing/d1";
 
-import { NOTES_INDEX, NOTES_KEPT } from "../../../src/showcase/model/notes";
+import { NOTES_INDEX, NOTES_KEPT, NOTES_MAX_AGE_MS } from "../../../src/showcase/model/notes";
 import type { NoteTopic } from "../../../src/showcase/model/types";
 import { addNote, listNotes, noteIdsByTopic, notesByIds } from "../../../src/showcase/services/notes";
+
+const NOW = 1_795_348_800_000;
 
 let d1: TestD1;
 let written = 0;
 
 function fileNote(topic: NoteTopic, body: string) {
   const id = `note-${String(written++).padStart(4, "0")}`;
-  return addNote(createD1Client(d1.binding), { topic, body }, { newId: () => id, now: () => 0 });
+  return addNote(createD1Client(d1.binding), { topic, body }, { newId: () => id, now: () => NOW });
+}
+
+function fileNoteAt(topic: NoteTopic, body: string, ms: number) {
+  return addNote(createD1Client(d1.binding), { topic, body }, { newId: createUuidv7({ now: () => ms }), now: () => ms });
 }
 
 const count = async () => (await d1.rows<{ n: number }>("SELECT count(*) AS n FROM showcase_notes"))[0]?.n;
@@ -59,8 +65,8 @@ test.describe("the notes service on wrangler's D1 engine", () => {
     expect(listed).toEqual({
       ok: true,
       data: [
-        { id: "note-0002", topic: "idea", body: "Newer", createdAt: 0 },
-        { id: "note-0000", topic: "idea", body: "Older", createdAt: 0 },
+        { id: "note-0002", topic: "idea", body: "Newer", createdAt: NOW },
+        { id: "note-0000", topic: "idea", body: "Older", createdAt: NOW },
       ],
     });
   });
@@ -78,5 +84,19 @@ test.describe("the notes service on wrangler's D1 engine", () => {
 
     expect(await count()).toBe(NOTES_KEPT + 1);
     expect(await d1.rows("SELECT body FROM showcase_notes WHERE topic = 'idea' ORDER BY id LIMIT 1")).toEqual([{ body: "Note 3" }]);
+  });
+
+  test("prunes every note older than NOTES_MAX_AGE_MS on a write, in any topic, keeping one exactly that old", async () => {
+    const cutoff = NOW - NOTES_MAX_AGE_MS;
+    await fileNoteAt("idea", "A, a millisecond too old", cutoff - 1);
+    await fileNoteAt("praise", "B, a millisecond too old", cutoff - 1);
+    await fileNoteAt("idea", "C, exactly NOTES_MAX_AGE_MS old", cutoff);
+
+    await fileNoteAt("idea", "D, filed now", NOW);
+
+    expect(await d1.rows("SELECT body FROM showcase_notes ORDER BY id")).toEqual([
+      { body: "C, exactly NOTES_MAX_AGE_MS old" },
+      { body: "D, filed now" },
+    ]);
   });
 });

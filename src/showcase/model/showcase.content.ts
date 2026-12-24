@@ -1,4 +1,6 @@
 import type { DialogTopic } from "./types";
+import { EARLY_SECONDS, LATE_SECONDS, NARROW_TOLERANCE_SECONDS, WIDE_TOLERANCE_SECONDS } from "./web-bot-auth";
+import { STALE_SENDER_LAG_MS } from "./webhooks";
 
 /** The alert drawer's copy: a bottom sheet that interrupts for one decision. @internal */
 export const ALERT_DRAWER = {
@@ -108,7 +110,7 @@ export const CONTEXT_LOGGING = {
 /** The signing page's copy: its heading, then each primitive's panel and the rows it shows. @internal */
 export const SIGNING = {
   title: "Signing and sealing",
-  lede: "Every result below is computed on the server for this request, from the APP_KEY key ring and the SHOWCASE_WEBHOOK_SECRET webhook secret. Each primitive is shown succeeding, then refusing.",
+  lede: "Every result below is computed on the server for this request, and each primitive is shown with the verdicts it reaches: succeeding where it can, then refusing.",
   sealing: {
     title: "At-rest sealing",
     description:
@@ -152,8 +154,25 @@ export const SIGNING = {
       verified: "As signed",
       verifiedBody: "Verified body",
       tamperedBody: "Body changed",
-      stale: "Signed 10 minutes ago",
+      stale: `Signed ${STALE_SENDER_LAG_MS / 60_000} minutes ago`,
       missingHeader: "Signature header removed",
+    },
+    unset: {
+      title: "SHOWCASE_WEBHOOK_SECRET is not set",
+      description: "The secret is optional, so the page renders without it. Set it to see a webhook signed and verified.",
+    },
+  },
+  webBotAuth: {
+    title: "Web Bot Auth",
+    description:
+      "verifyWebBotAuth judges each signature label's validity window against the clock, within toleranceSeconds of skew, before it looks up the agent's key. No key resolves here, so a label inside its window stops at unknown-key.",
+    labels: {
+      agent: "Signature-Agent",
+      tolerances: "Tolerances",
+      lateWide: `Expired ${LATE_SECONDS / 60} minutes ago, ${WIDE_TOLERANCE_SECONDS} s tolerance`,
+      lateNarrow: `Expired ${LATE_SECONDS / 60} minutes ago, ${NARROW_TOLERANCE_SECONDS} s tolerance`,
+      early: `Created ${EARLY_SECONDS / 60} minutes from now`,
+      inverted: "Expires before it was created",
     },
   },
   none: "None",

@@ -13,7 +13,7 @@ import type {
   PdfLetterhead,
   PdfTick,
 } from "@y-core/forge/render/pdf";
-import type { WebhookRefusal, WebhookSignatureHeaders } from "@y-core/forge/security";
+import type { WebBotAuthInvalidReason, WebBotAuthUnverifiedReason, WebhookRefusal, WebhookSignatureHeaders } from "@y-core/forge/security";
 import type { D1FailureKind } from "@y-core/forge/storage/db";
 import type { Dial, DialValues, Mode, ScaleFamily } from "@y-core/forge/ui/contracts/theme";
 import type { FlashMessage } from "@y-core/forge/ui/server";
@@ -301,7 +301,32 @@ export interface ContextReading {
   records: readonly LogRecord[];
 }
 
-/** What the signing page renders: each keyring and webhook primitive's success beside its refusals. @public */
+/** The webhook panel's results: the signed headers, and the verdict on the request as signed and on each altered copy. @public */
+export interface WebhookDemo {
+  id: string;
+  headers: WebhookSignatureHeaders;
+  verified: "verified" | WebhookRefusal;
+  verifiedBody: string | null;
+  tamperedBody: "verified" | WebhookRefusal;
+  stale: "verified" | WebhookRefusal;
+  missingHeader: "verified" | WebhookRefusal;
+}
+
+/** What `verifyWebBotAuth` decided for one signature label: verified, or the reason it was not. @public */
+export type WebBotAuthVerdict = "verified" | WebBotAuthUnverifiedReason | WebBotAuthInvalidReason;
+
+/** The Web Bot Auth panel's results: one agent's labels judged under a wide and a narrow clock tolerance. @public */
+export interface WebBotAuthDemo {
+  agent: string;
+  wideTolerance: number;
+  narrowTolerance: number;
+  lateWide: WebBotAuthVerdict;
+  lateNarrow: WebBotAuthVerdict;
+  early: WebBotAuthVerdict;
+  inverted: WebBotAuthVerdict;
+}
+
+/** What the signing page renders: each keyring and webhook primitive's success beside its refusals, the webhook `null` while its secret is unset. @public */
 export interface SigningDemo {
   sealing: {
     sample: string;
@@ -314,15 +339,8 @@ export interface SigningDemo {
   };
   signing: { value: string; signature: string; verified: KeyRingVerdict; tampered: KeyRingVerdict };
   pseudonym: { value: string; purpose: string; pseudonym: string; stable: boolean; otherPurpose: string; otherPseudonym: string };
-  webhook: {
-    id: string;
-    headers: WebhookSignatureHeaders;
-    verified: "verified" | WebhookRefusal;
-    verifiedBody: string | null;
-    tamperedBody: "verified" | WebhookRefusal;
-    stale: "verified" | WebhookRefusal;
-    missingHeader: "verified" | WebhookRefusal;
-  };
+  webhook: WebhookDemo | null;
+  webBotAuth: WebBotAuthDemo;
 }
 
 /** A topic a D1 queries note is filed under. @public */
