@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createD1Client, createUuidv7 } from "@y-core/forge/storage/db";
-import { explainPlan, openTestD1, hasTableScan, hasIndexLookup } from "@y-core/forge/testing/d1";
+import { explainPlan, openTestD1, hasTableScan, hasIndexLookup, hasIndexScan } from "@y-core/forge/testing/d1";
 import type { TestD1 } from "@y-core/forge/testing/d1";
 
 import { NOTES_INDEX, NOTES_KEPT, NOTES_MAX_AGE_MS } from "../../../src/showcase/model/notes";
@@ -8,6 +8,8 @@ import type { NoteTopic } from "../../../src/showcase/model/types";
 import { addNote, listNotes, noteIdsByTopic, notesByIds } from "../../../src/showcase/services/notes";
 
 const NOW = 1_795_348_800_000;
+
+const PRIMARY_KEY_INDEX = "sqlite_autoindex_showcase_notes_1";
 
 let d1: TestD1;
 let written = 0;
@@ -37,22 +39,30 @@ test.beforeEach(async () => {
 });
 
 test.describe("the notes service on wrangler's D1 engine", () => {
-  test("the key query reaches a topic's newest ids through the topic index, scanning no table", async () => {
+  test("the key query reaches a topic's newest ids through the topic index, scanning neither it nor the table", async () => {
     for (const body of ["First", "Second", "Third"]) await fileNote("idea", body);
 
     const query = noteIdsByTopic("idea", 10);
     const plan = await explainPlan(d1, query.text, query.params);
 
-    expect([hasIndexLookup(plan, NOTES_INDEX), hasTableScan(plan, "showcase_notes")]).toEqual([true, false]);
+    expect([hasIndexLookup(plan, NOTES_INDEX), hasIndexScan(plan, NOTES_INDEX), hasTableScan(plan, "showcase_notes")]).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 
-  test("the row loader's statement reaches its rows by primary key, scanning no table", async () => {
+  test("the row loader's statement reaches its rows by primary key, scanning neither its index nor the table", async () => {
     await fileNote("idea", "Loaded by key");
 
     const query = notesByIds(JSON.stringify(["note-0000"]));
     const plan = await explainPlan(d1, query.text, query.params);
 
-    expect(hasTableScan(plan, "showcase_notes")).toBe(false);
+    expect([hasIndexLookup(plan, PRIMARY_KEY_INDEX), hasIndexScan(plan, PRIMARY_KEY_INDEX), hasTableScan(plan, "showcase_notes")]).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 
   test("lists a topic's notes newest first, leaving another topic's out", async () => {

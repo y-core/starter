@@ -78,6 +78,7 @@ import {
   DISABLED_TAB,
   DOWNLOAD_SAMPLE,
   QR_CODE_SAMPLE,
+  QR_CODE_TOO_LONG_SAMPLE,
   TONE_SURFACE_NOTE,
 } from "../model/showcase.content";
 import { TOAST_CYCLE_DURATION, TOAST_CYCLE_SCOPE } from "../model/toast-contract";
@@ -1160,9 +1161,15 @@ const QrCodeSection: FC = () => (
   <CatalogSection id='qr-code' title='QrCode'>
     <CatalogNote>
       Encoded and drawn on the server as one SVG path, dark on a light plate in either theme. The <code>label</code> is what a screen reader
-      announces in place of the image.
+      announces in place of the image. A value too long for its error-correction level renders the <code>fallback</code> instead.
     </CatalogNote>
     <QrCode value={QR_CODE_SAMPLE.value} label={QR_CODE_SAMPLE.label} />
+    <QrCode
+      value={QR_CODE_TOO_LONG_SAMPLE.value}
+      label={QR_CODE_TOO_LONG_SAMPLE.label}
+      ecc={QR_CODE_TOO_LONG_SAMPLE.ecc}
+      fallback={<p class='text-sm'>{QR_CODE_TOO_LONG_SAMPLE.fallback}</p>}
+    />
   </CatalogSection>
 );
 

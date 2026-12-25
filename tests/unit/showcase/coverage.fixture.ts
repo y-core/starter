@@ -891,7 +891,10 @@ export const demoCoverage: readonly CoverageDemo[] = [
     barrel: "core",
     section: "qr-code",
     where: "QrCodeSection",
-    axes: [{ axis: "label", value: "aria-label", marker: { kind: "pattern", source: 'data-slot="qr-code" role="img" aria-label="[^"]+"' } }],
+    axes: [
+      { axis: "label", value: "aria-label", marker: { kind: "pattern", source: 'data-slot="qr-code" role="img" aria-label="[^"]+"' } },
+      { axis: "fallback", value: "text", marker: { kind: "pattern", source: "<p[^>]*>This value is too long for a QR code\\.</p>" } },
+    ],
   },
   {
     name: "CopyButton",

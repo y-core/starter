@@ -184,6 +184,13 @@ export const HTMX_DIALOG_COPY: Readonly<Record<DialogTopic, { title: string; bod
 
 export const QR_CODE_SAMPLE = { value: "https://example.com/showcase/ui", label: "QR code for https://example.com/showcase/ui" } as const;
 
+export const QR_CODE_TOO_LONG_SAMPLE = {
+  value: "https://example.com/".repeat(64),
+  label: "QR code for a value too long to encode",
+  ecc: "H",
+  fallback: "This value is too long for a QR code.",
+} as const;
+
 export const COPY_SAMPLE = { value: "bun add @y-core/forge", label: "Copy command", copied: "Command copied" } as const;
 
 export const DOWNLOAD_SAMPLE = {

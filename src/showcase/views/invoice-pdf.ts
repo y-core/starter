@@ -1,4 +1,4 @@
-import { Field, Heading, Note, Table, Text } from "@y-core/forge/render/pdf";
+import { Field, Heading, Note, QrCode, Table, Text } from "@y-core/forge/render/pdf";
 import type { PdfAttachment } from "@y-core/forge/render/pdf";
 
 import { formatEuro } from "../model/invoice";
@@ -7,6 +7,7 @@ import type { InvoicePdf } from "./types";
 
 export function invoicePdf(summary: InvoiceSummary): InvoicePdf {
   const title = `Invoice ${summary.number}`;
+  const total = formatEuro(summary.totalCents);
   return {
     document: {
       title,
@@ -29,7 +30,8 @@ export function invoicePdf(summary: InvoiceSummary): InvoicePdf {
             Text({ children: formatEuro(line.amountCents) }),
           ]),
         }),
-        Field({ fields: [{ label: "Total due", value: formatEuro(summary.totalCents) }] }),
+        Field({ fields: [{ label: "Total due", value: total }] }),
+        QrCode({ value: `${title}, total due ${total}`, size: 96, alt: `QR code for invoice ${summary.number}` }),
         Note({ children: "Payable within 30 days of issue — thank you." }),
       ],
     },
