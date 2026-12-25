@@ -14,20 +14,16 @@ function testVar(name: string): string {
   return value;
 }
 
-/** auth-forge's origin: the issuer starter's `env.test` names. */
 export const authOrigin = testVar("AUTH_ISSUER");
 
-/** starter's client id on auth-forge, as `env.test` presents it and the global setup registers it. */
+/** `env.test` presents it, and the global setup registers it. */
 export const clientId = testVar("AUTH_CLIENT_ID");
 
-/** starter's origin, on a host of its own. */
 export const STARTER_ORIGIN = "https://starter.localhost:8791";
 
-/** The client's slug on auth-forge. */
 export const CLIENT_SLUG = "starter";
 
-/** The name the global setup registers starter's client under, which auth-forge's pages show the visitor. */
 export const CLIENT_NAME = "Starter";
 
-/** The file recording the last TOTP step each account spent this run; reset per run. */
+/** Reset per run. */
 export const spentSteps = join(root, ".wrangler", "integration-totp.json");

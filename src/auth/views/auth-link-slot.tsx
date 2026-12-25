@@ -4,7 +4,6 @@ import { AUTH_THEME_LINK_SCOPE } from "@y-core/forge/auth";
 import type { NavSlotRender } from "@y-core/forge/ui/chrome";
 import { Button, Menu } from "@y-core/forge/ui/core";
 
-/** An Account-menu link to the auth host: a menu row inside the menu, a ghost button in the drawer. */
 export function authLinkSlot(href: string, label: string, ref: string): NavSlotRender {
   return ({ inMenu }) =>
     inMenu ? (

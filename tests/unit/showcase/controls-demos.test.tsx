@@ -54,7 +54,6 @@ const STATE = {
   pin: "1234",
 };
 
-// Two per control, in render order: the default instance, then the second one in another state.
 const READOUTS: [keyof ControlsDemoState, string][] = [
   ["mirror", "type here"],
   ["text", "Ada Lovelace"],
@@ -185,8 +184,6 @@ describe("ControlsDemos", () => {
   it("names the toggle group from the group itself, never from a standalone label", () => {
     const groupBody = body("controls-toggle-group");
 
-    // Each item is its own `<label>` wrapping a radio — that is what makes the group work with no
-    // script. What must not appear is a *standalone* `Label`, which would name a control twice.
     expect(findTags(groupBody, 'data-slot="label"')).toEqual([]);
     expect(findTags(groupBody, 'data-slot="toggle-group-item"')).toHaveLength(6);
     expect(findElements(groupBody, "fieldset").map((fieldset) => readAttribute(fieldset, "aria-label"))).toEqual(["Text alignment", "Font weight"]);

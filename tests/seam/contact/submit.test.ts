@@ -115,7 +115,6 @@ describe("POST /api/contact", () => {
   });
 
   it("returns the validation fragment naming only the first failing field", async () => {
-    // Three fields are broken; the refusal names one. That is `abortEarly`, not an omission.
     const body = new URLSearchParams({ name: "", email: "not-an-email", phone: "", message: "Too short", "cf-turnstile-response": "test-token" });
 
     const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: body.toString() }, minimumEnv);
@@ -147,6 +146,23 @@ describe("POST /api/contact — the message it delivers", () => {
     expect(status).toBe(200);
     expect(message?.subject).toBe("Enquiry from Jane Example");
     expect(message?.to).toEqual(["to@example.com"]);
+  });
+
+  it("signs the MailChannels message with this deployment's sender name and address", async () => {
+    const savedFetch = globalThis.fetch;
+    const sent: unknown[] = [];
+    globalThis.fetch = async (url, ...args) => {
+      if (url.toString() === EMAIL_API_URL) sent.push(await new Request(url, ...args).json());
+      return savedFetch(url, ...args);
+    };
+    try {
+      const res = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() }, minimumEnv);
+      expect(res.status).toBe(200);
+    } finally {
+      globalThis.fetch = savedFetch;
+    }
+
+    expect(sent.map((message) => (message as { from: unknown }).from)).toEqual([{ email: "from@example.com", name: "Forge Studio" }]);
   });
 
   it("makes the enquirer the address a reply to the mail reaches", async () => {
@@ -203,7 +219,7 @@ describe("POST /api/contact — the htmx-only, CSRF-token and origin guards", ()
   });
 
   it("returns 403 when X-CSRF-Token header is absent", async () => {
-    const headers = { ...HTMX_HEADERS, Origin: SITE_ORIGIN, "CF-Connecting-IP": CALLER_IP }; // no X-CSRF-Token
+    const headers = { ...HTMX_HEADERS, Origin: SITE_ORIGIN, "CF-Connecting-IP": CALLER_IP };
     const response = await app.request("/api/contact", { method: "POST", headers, body: validForm.toString() }, minimumEnv);
 
     expect(response.status).toBe(403);
@@ -459,7 +475,6 @@ describe("POST /api/contact — boundary values", () => {
   });
 
   it("accepts an email of exactly 254 characters (maximum)", async () => {
-    // 242 local chars + "@example.com" (12 chars) = 254 chars
     const body = new URLSearchParams({
       name: "Jane Example",
       email: `${"a".repeat(242)}@example.com`,
@@ -475,7 +490,6 @@ describe("POST /api/contact — boundary values", () => {
   });
 
   it("rejects an email of 255 characters (above maximum)", async () => {
-    // 243 local chars + "@example.com" (12 chars) = 255 chars
     const body = new URLSearchParams({
       name: "Jane Example",
       email: `${"a".repeat(243)}@example.com`,
@@ -538,8 +552,6 @@ describe("POST /api/contact — boundary values", () => {
 
 describe("POST /api/contact — XSS payloads", () => {
   it("accepts a submission with XSS chars in the name and returns the success fragment", async () => {
-    // The outgoing email body's escaping is `tests/unit/contact/enquiry.test.tsx`; here it is the response,
-    // which is the static success fragment and so definitionally reflects nothing.
     const body = new URLSearchParams({
       name: "<script>alert(1)</script>",
       email: "jane@example.com",

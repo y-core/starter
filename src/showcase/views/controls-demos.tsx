@@ -245,7 +245,6 @@ const ControlsCheckboxGroupSection: FC = () => (
   </CatalogSection>
 );
 
-/** The bound-control band: every `ui/controls` variant driven by one resumable scope. @internal */
 export const ControlsDemos: FC = () => (
   <Resumable name={CONTROLS_DEMO_SCOPE} state={{ ...CONTROLS_DEMO_STATE }} class='space-y-10'>
     <NativeAndBoundSection />

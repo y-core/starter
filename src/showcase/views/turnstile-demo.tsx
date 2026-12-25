@@ -22,15 +22,12 @@ import {
 import type { TurnstileDemoOptions, TurnstileVerdict } from "../model/types";
 import { CatalogPanel, CatalogRow } from "./catalog";
 
-/** Where the verdict fragment lands, so the form and the action never drift. @public */
 export const SHOW_TURNSTILE_VERDICT_ID = "show-turnstile-verdict";
 
-/** The sitekey the chosen preset names. @public */
 export function turnstileSiteKey(options: TurnstileDemoOptions): string {
   return (TURNSTILE_TEST_KEYS.find((candidate) => candidate.id === options.key) ?? TURNSTILE_PASS_KEY).siteKey;
 }
 
-/** The `<Turnstile>` call the current options correspond to, as source a reader can copy. @public */
 export function turnstileSnippet(options: TurnstileDemoOptions): string {
   const props = [`siteKey='${turnstileSiteKey(options)}'`];
   if (options.size !== "normal") props.push(`size='${options.size}'`);
@@ -243,8 +240,6 @@ const ResilienceSection: FC = () => (
   </CatalogPanel>
 );
 
-// The customer-data mismatch is left out: spelling it would put a `data-*` name in source that
-// `state-attrs.test.ts` reads as an undeclared state attribute.
 const VERDICT_COPY: Partial<Record<TurnstileFailure, string>> = {
   "missing-token": "No token reached the server — the widget never ran, or its hidden field was stripped.",
   "verification-failed": "Cloudflare refused the token. On the always-blocks key this is the expected answer.",
@@ -255,7 +250,6 @@ const VERDICT_COPY: Partial<Record<TurnstileFailure, string>> = {
   "parse-error": "Siteverify answered something that was not the documented JSON.",
 };
 
-/** The verdict panel the verify action swaps in. @public */
 export const TurnstileVerdictFragment: FC<{ verdict: TurnstileVerdict }> = ({ verdict }) => {
   if (verdict.kind === "unconfigured") {
     return (
@@ -300,7 +294,6 @@ const VerifySection: FC = () => (
   </CatalogPanel>
 );
 
-/** The whole Turnstile page body. @public */
 export const TurnstileDemos: FC<{ data: TurnstileDemoOptions; csrfToken?: string | undefined }> = ({ data, csrfToken }) => (
   <div class='space-y-10'>
     <PlaygroundSection data={data} csrfToken={csrfToken} />

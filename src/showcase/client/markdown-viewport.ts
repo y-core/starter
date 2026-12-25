@@ -45,7 +45,7 @@ function wikiLinkSpans(text: string, pages: WikiPages): DialectSpan[] {
   return spans;
 }
 
-/** Mounts the CodeMirror viewport in place of the pane's textarea, which stays the field htmx posts to the viewer. */
+/** The pane's textarea stays the field htmx posts to the viewer. */
 export function mountShowcaseViewport(pane: Element): () => void {
   const source = byRef<HTMLTextAreaElement>(pane, MARKDOWN_VIEWPORT_SOURCE_REF);
   const scroller = byRef<HTMLElement>(pane, MARKDOWN_VIEWPORT_SCROLLER_REF);

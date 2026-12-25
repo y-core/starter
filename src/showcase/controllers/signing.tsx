@@ -10,7 +10,6 @@ import { SigningDemoView } from "../views/signing-demo";
 
 const WEBHOOK_RECEIVER_PATH = "/showcase/platform/signing/webhook";
 
-/** The signing page, running every sealing, signing, pseudonym and webhook primitive for this request and rendering the results. */
 export function createSigningController() {
   return definePage(showcaseRouteMap.signing, {
     cache: "no-store",

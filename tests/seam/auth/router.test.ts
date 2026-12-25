@@ -443,6 +443,17 @@ describe("the Account menu an identity decides", () => {
     expect(readAttribute(findTag(html, 'data-ref="auth-signin"'), "href")).toBe("/auth/signin?next=%2F");
   });
 
+  it("returns a sign-in or sign-up offered on the not-found page to the home page, never to the missing page", async () => {
+    const { visitor } = signedInEnv();
+    const res = await visitor.send("/no-such-page");
+
+    expect(res.status).toBe(404);
+    expect([...new Set(readAttributeValues(await res.text(), "href", `data-scope="${AUTH_THEME_LINK_SCOPE}"`))]).toEqual([
+      "/auth/signin?next=%2F",
+      "/auth/signup?next=%2F",
+    ]);
+  });
+
   it("returns a sign-in or sign-up offered on a failed callback to the home page, never to the spent callback", async () => {
     const { visitor, issuer } = signedInEnv();
     issuer.state.faults.token = "invalid_grant";

@@ -11,8 +11,7 @@ import { D1_QUERIES } from "../model/showcase.content";
 import type { NotesBoardData, NotesNotice, NotesPageData } from "../model/types";
 import { CatalogPanel, factsClass } from "./catalog";
 
-/** The id of the board the note form swaps its answer into. @public */
-export const SHOW_NOTES_BOARD_ID = "show-notes-board";
+const SHOW_NOTES_BOARD_ID = "show-notes-board";
 
 const NoticeAlert: FC<{ notice: NotesNotice }> = ({ notice }) =>
   notice.reason === "duplicate" ? (
@@ -29,7 +28,6 @@ const NoticeAlert: FC<{ notice: NotesNotice }> = ({ notice }) =>
     </Alert>
   );
 
-/** The D1 queries board: the notice the last call left, then a topic's newest notes with their ids, or the empty notice. @public */
 export const NotesBoard: FC<{ data: NotesBoardData }> = ({ data }) => (
   <div id={SHOW_NOTES_BOARD_ID} class='space-y-3'>
     {data.notice === undefined ? null : <NoticeAlert notice={data.notice} />}
@@ -50,7 +48,6 @@ export const NotesBoard: FC<{ data: NotesBoardData }> = ({ data }) => (
   </div>
 );
 
-/** The D1 queries page body: the topic links, the note form, the board and the SQL text of its key query and row loader. @public */
 export const D1QueriesDemo: FC<{ data: NotesPageData }> = ({ data }) => (
   <div class='mx-auto max-w-5xl min-w-0 flex-1 space-y-6 px-6 py-10 lg:px-10'>
     <h1 class='text-3xl font-bold text-balance text-foreground'>{D1_QUERIES.title}</h1>

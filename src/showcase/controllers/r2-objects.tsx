@@ -15,7 +15,6 @@ import { showcaseRouteMap } from "../routes";
 import { readObjectWithLink, serveStoredObject, writeShowcaseObject } from "../services/r2-objects";
 import { R2ObjectsDemo } from "../views/r2-objects-demo";
 
-/** The R2 objects page, behind the `SHOWCASE_BUCKET` check, reading the stored object and signing a fresh link to it. */
 export function createR2ObjectsController() {
   return {
     middleware: createMiddleware(validateR2Binding("SHOWCASE_BUCKET")),
@@ -37,7 +36,6 @@ export function createR2ObjectsController() {
   };
 }
 
-/** The page's form action, behind the `SHOWCASE_BUCKET` check: writes the object, then redirects to the page. */
 export function createR2ObjectWriteController() {
   return {
     middleware: createMiddleware(validateR2Binding("SHOWCASE_BUCKET")),
@@ -52,7 +50,6 @@ export function createR2ObjectWriteController() {
   };
 }
 
-/** The download route, behind the `SHOWCASE_BUCKET` check then the link's signature, serving the object it names as an attachment. */
 export function createR2ObjectDownloadController() {
   return {
     middleware: createMiddleware(validateR2Binding("SHOWCASE_BUCKET"), createSignedObjectGuard<AppEnv>({ ring: objectLinkRing })),

@@ -31,14 +31,12 @@ const integrationOnly = isProjectOnlyRun(process.argv, INTEGRATION);
 // The gate's reachability probe takes the integration run too, since only it declares that run's setup and teardown.
 const integrationRun = integrationOnly || isPlaywrightProbe(process.env);
 
-/** The integration projects the slices add, and the servers and setup a run of that project alone starts. */
 const integration: { projects: Project[]; run: Pick<PlaywrightTestConfig, "globalSetup" | "globalTeardown" | "webServer"> } = {
   projects: [],
   run: {},
 };
 
 // feature:auth:begin
-// Each repository serves itself through the forge it pins, on the origin the suite names.
 function serveOn(origin: string, root?: string): string {
   return `bun run build:assets && ${readTestServer(root, { origin, port: Number(new URL(origin).port) }).command}`;
 }
@@ -55,7 +53,6 @@ const local = enableLocalOrigins(
   // A run's own dev registry, so a killed run's `auth-forge-test` entry cannot capture starter's `AUTH`.
   { registry: true },
 );
-// `fullyParallel: false`: `auth.integration.ts` says why its cases run in order.
 integration.projects.push({
   ...createChromiumProject(
     { baseURL: STARTER_ORIGIN, ignoreHTTPSErrors: true, serviceWorkers: "block", connectOptions: local.connectOptions },
@@ -68,8 +65,6 @@ integration.run = {
   // Runs after `webServer` starts, so it provisions the state each server just cleared.
   globalSetup: "./tests/integration/auth/global.setup.ts",
   globalTeardown: "./tests/integration/auth/global.teardown.ts",
-  // Each a TCP probe on its origin's port.
-  // Each server's log lines carry its own prefix, so a reader can tell auth-forge's from starter's.
   webServer: local.webServer.map((server) => ({
     ...server,
     ...TEST_SERVER,
@@ -94,8 +89,7 @@ export default defineConfig({
     // Always registered: a worker process re-reads this config without the runner's `--project`, so it must find the project.
     ...integration.projects,
   ],
-  // Each workerd spec serves its own Worker through `serveWorker`, so a run of that project alone has no use for the shared dev server; an
-  // integration run starts what its slices name instead.
+  // Each workerd spec serves its own Worker through `serveWorker`, so a run of that project alone needs no shared dev server.
   ...(isWorkerdOnlyRun(process.argv)
     ? {}
     : integrationRun

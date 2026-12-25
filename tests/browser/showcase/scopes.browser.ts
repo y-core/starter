@@ -72,6 +72,30 @@ test("a dismissible toast is removed by its close button", async ({ page }) => {
   await expect(untimedDismissible).toHaveCount(before - 1);
 });
 
+test("the cycling toast, once dismissed, leaves its box empty and then returns with its own timer running", async ({ page }) => {
+  await page.goto("/showcase/ui/interactive");
+  const toast = page.locator("[data-scope='show-toast-cycle'] [data-slot~='toast']");
+  await expect(toast).toHaveCount(1);
+
+  await toast.locator("[data-slot~='toast-close']").click();
+  await page.mouse.move(0, 0);
+
+  await expect(toast).toHaveCount(0);
+  await expect(toast).toHaveCount(1);
+  await expect(toast).toContainText("Timed");
+  await expect(toast).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("the carousel dots follow the strip before any dot is pressed", async ({ page }) => {
+  await page.goto("/showcase/ui/interactive");
+  const current = page.locator("[data-scope='show-carousel']").first().locator("[data-slot~='carousel-dots'] [aria-current]");
+  await expect(current).toHaveAttribute("href", "#show-carousel-1");
+
+  await page.locator("#show-carousel-2").evaluate((slide) => slide.scrollIntoView({ inline: "start", block: "center" }));
+
+  await expect(current).toHaveAttribute("href", "#show-carousel-2");
+});
+
 test("the lazy panel shows its pending line and no rows until it is scrolled into view", async ({ page }) => {
   await page.goto("/showcase/ui/runtime");
   const anchor = page.locator(LAZY_PANEL);

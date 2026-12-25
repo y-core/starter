@@ -7,10 +7,8 @@ import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 import { ISSUER, createAuthHost } from "./host";
 
-/** The address every visitor's requests carry as `CF-Connecting-IP`. */
 export const VISITOR_IP = "203.0.113.7";
 
-/** A fake auth host and the minimum env wired to it, with limiters that admit every call so the relying routes' and console's limits pass. */
 export function createAuthEnv(issuer = createAuthHost(), overrides: Record<string, unknown> = {}) {
   const env = {
     ...createMinimumEnv(),
@@ -22,7 +20,6 @@ export function createAuthEnv(issuer = createAuthHost(), overrides: Record<strin
   return { env, issuer };
 }
 
-/** One browser on the app's origin over the production app, keeping every cookie the app sets and dropping one it expires. */
 export function createVisitor(env: AppEnv) {
   const jar = new Map<string, string>();
   async function send(path: string, init: RequestInit = {}): Promise<Response> {

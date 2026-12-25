@@ -11,7 +11,6 @@ interface AuthRefusalViewProps {
   readonly actionRef: string;
 }
 
-/** The page a refused visitor gets in place of the one they asked for, with the one way on it offers. */
 export const AuthRefusalView: FC<AuthRefusalViewProps> = ({ content, actionHref, actionRef }) => (
   <div class='mx-auto w-full max-w-2xl px-6 py-24'>
     <EmptyState>

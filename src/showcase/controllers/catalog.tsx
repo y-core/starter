@@ -23,7 +23,6 @@ const pageActions: Partial<Record<ShowcasePage, string>> = {
   turnstile: showcaseRouteMap.api.turnstileVerify.href(),
 };
 
-/** Creates the controller for one catalog page, rendered inside this app's shell with any flash the last redirect left and a token for its form. */
 export function createCatalogController(page: ShowcasePage) {
   const action = pageActions[page];
   return definePage(showcaseRouteMap[page], {
@@ -41,7 +40,6 @@ export function createCatalogController(page: ShowcasePage) {
   });
 }
 
-/** The Flash band's form action: writes one message with `createFlash`, then redirects to the band that reads it. */
 export function createFlashController() {
   return defineAction(showcaseRouteMap.api.flash, {
     schema: v.strictObject({}),

@@ -11,9 +11,8 @@
 .forge/
 .wrangler/
 
-# `cloudflare.d.ts` is regenerated on every `verify`, so tracking it means a permanently dirty tree.
-# `worker-configuration.d.ts` is what a bare `wrangler types` writes: it can enumerate `.dev.vars`,
-# and `validate-generated-types` fails while it exists — `Env` comes from `src/app/env.schema.ts`.
+# Every `verify` regenerates `cloudflare.d.ts`. A bare `wrangler types` writes `worker-configuration.d.ts`,
+# which can enumerate `.dev.vars`.
 .types/cloudflare.d.ts
 .types/worker-configuration.d.ts
 
@@ -43,10 +42,8 @@ tmp/
 .claude/launch.json
 .claude/routines
 .claude/scheduled_tasks.json
-# Local skills stay untracked, but warden's synced ones are tracked exactly as `.claude/agents/` is:
-# the drift step fails on a missing file, so an ignored sync target is a red gate on a fresh clone.
-# `/*` rather than the bare directory, because git does not reconsider a negation inside an
-# excluded directory.
+# The drift step fails on a missing synced skill, so warden's are tracked and local ones are not. `/*`, not the
+# bare directory: git does not reconsider a negation inside an excluded directory.
 .claude/skills/*
 !.claude/skills/warden-review/
 !.claude/skills/handoff/

@@ -19,13 +19,12 @@ import { SHOWCASE_PATHS } from "../model/paths";
 import type { DependentData, PaginateData, PreviewData, SearchData, ToastData, ValidateData } from "../model/types";
 import { CatalogNote, CatalogPanel } from "./catalog";
 
-/** @public */ export const SHOW_SEARCH_ID = "show-search-results";
-/** @public */ export const SHOW_VALIDATE_ID = "show-validate-field";
-/** @public */ export const SHOW_PAGINATE_ID = "show-paginate-table";
-/** @public */ export const SHOW_DEPENDENT_ID = "show-dependent-select";
-/** @public */ export const SHOW_PREVIEW_ID = "show-preview-button";
+const SHOW_SEARCH_ID = "show-search-results";
+const SHOW_VALIDATE_ID = "show-validate-field";
+const SHOW_PAGINATE_ID = "show-paginate-table";
+const SHOW_DEPENDENT_ID = "show-dependent-select";
+const SHOW_PREVIEW_ID = "show-preview-button";
 
-/** Live button preview from tone + appearance + size query params. @public */
 export const PreviewFragment: FC<{ data: PreviewData }> = ({ data }) => (
   <div id={SHOW_PREVIEW_ID} class='flex items-center justify-center rounded-box border border-border bg-muted p-8'>
     <Button tone={data.tone} appearance={data.appearance} size={data.size}>
@@ -34,7 +33,6 @@ export const PreviewFragment: FC<{ data: PreviewData }> = ({ data }) => (
   </div>
 );
 
-/** Inline email validation field fragment. @public */
 export const ValidateFragment: FC<{ data: ValidateData }> = ({ data }) => {
   const isValid = data.valid;
   const showError = data.email.length > 0 && !isValid;
@@ -65,7 +63,6 @@ export const ValidateFragment: FC<{ data: ValidateData }> = ({ data }) => {
   );
 };
 
-/** Filtered component search results list. @public */
 export const SearchFragment: FC<{ data: SearchData }> = ({ data }) => (
   <ul id={SHOW_SEARCH_ID} class='grid grid-cols-2 gap-2 sm:grid-cols-3'>
     {data.results.length === 0 ? (
@@ -80,7 +77,6 @@ export const SearchFragment: FC<{ data: SearchData }> = ({ data }) => (
   </ul>
 );
 
-/** Paginated table fragment with next/prev links. @public */
 export const PaginateFragment: FC<{ data: PaginateData }> = ({ data }) => {
   const paginateAttrs = (p: number) => createPaginatedTableLinkAttrs({ get: SHOWCASE_PATHS.api.paginate, target: `#${SHOW_PAGINATE_ID}`, page: p });
 
@@ -125,7 +121,6 @@ export const PaginateFragment: FC<{ data: PaginateData }> = ({ data }) => {
   );
 };
 
-/** Repopulated select fragment for the chosen category. @public */
 export const DependentFragment: FC<{ data: DependentData }> = ({ data }) => (
   <FormField id={SHOW_DEPENDENT_ID} class='gap-1.5'>
     <FormField.Label for='dependent-item'>Item</FormField.Label>
@@ -139,7 +134,6 @@ export const DependentFragment: FC<{ data: DependentData }> = ({ data }) => (
   </FormField>
 );
 
-/** OOB flash toast fragment. @public */
 export const ToastFragment: FC<{ data: ToastData }> = ({ data }) => {
   const { type } = data;
   const messages: { type: FlashType; text: string; title: string }[] = [
@@ -148,7 +142,6 @@ export const ToastFragment: FC<{ data: ToastData }> = ({ data }) => {
   return <FlashOob messages={messages} />;
 };
 
-/** Preview demo: choose tone, appearance and size, see a live Button. @public */
 export const PreviewSection: FC = () => (
   <CatalogPanel id='demo-preview' title='Live Preview' description='Choose tone, appearance and size — the button updates live via HTMX GET.'>
     <form
@@ -192,7 +185,6 @@ export const PreviewSection: FC = () => (
   </CatalogPanel>
 );
 
-/** Validate demo: inline email validation. @public */
 export const ValidateSection: FC = () => (
   <CatalogPanel
     id='demo-validate'
@@ -207,7 +199,6 @@ export const ValidateSection: FC = () => (
   </CatalogPanel>
 );
 
-/** Search demo: live-filtered component list. @public */
 export const SearchSection: FC = () => (
   <CatalogPanel id='demo-search' title='Live Search' description='Filter components by name — results update as you type via HTMX GET.'>
     <div class='space-y-4'>
@@ -229,7 +220,6 @@ export const SearchSection: FC = () => (
   </CatalogPanel>
 );
 
-/** Paginate demo: table with next/prev navigation. @public */
 export const PaginateSection: FC = () => (
   <CatalogPanel id='demo-paginate' title='Paginated Table' description='Navigate pages — the table body swaps via HTMX GET.'>
     <div class='overflow-x-auto rounded-xl border border-border'>
@@ -241,7 +231,6 @@ export const PaginateSection: FC = () => (
   </CatalogPanel>
 );
 
-/** Dependent select demo: category drives items. @public */
 export const DependentSection: FC = () => (
   <CatalogPanel id='demo-dependent' title='Dependent Select' description='Choose a food category — the items select repopulates via HTMX GET.'>
     <div class='flex max-w-sm flex-wrap gap-6'>
@@ -267,7 +256,6 @@ export const DependentSection: FC = () => (
   </CatalogPanel>
 );
 
-/** Toast demo: trigger OOB flash toasts. @public */
 export const ToastSection: FC = () => (
   <CatalogPanel id='demo-toast' title='Flash Toast (OOB)' description='Click a type — a toast is injected OOB into #flash-container via HTMX GET.'>
     <div class='flex flex-wrap gap-3'>

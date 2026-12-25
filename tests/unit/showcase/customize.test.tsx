@@ -340,9 +340,7 @@ describe("CustomizeContent", () => {
   it("emits a scheme file whose shape is a scheme file", async () => {
     const dials = readDials(new URLSearchParams("?gh=256&gc=45"));
     const emitted = readInnerMarkup(findElement(await page("?gh=256&gc=45"), "pre", "data-scheme-output"));
-    // The waiver's apostrophes arrive as entities, which is what the renderer owes any text node.
     expect(emitted).toBe(`<code>${formatSchemeCss(buildTheme(dials), dials).replaceAll("'", "&#39;")}</code>`);
-    // Unmoved shape dials emit no shape block, so the scheme's own `:root` is the only one.
     expect(emitted.split(":root {").length - 1).toBe(1);
     expect(emitted.split(".dark {").length - 1).toBe(0);
   });
@@ -384,7 +382,6 @@ describe("CustomizeContent", () => {
       expect(readAttribute(out, COPY_BUTTON_ATTRS.failed, button)).toBe(target.failed);
       expect(readInnerMarkup(findElement(out, "button", button))).toBe(target.label);
     }
-    // The outcome is spoken through the layout's announcer, so no copy control opens a region of its own.
     expect(out.includes(`role="status"`)).toBe(false);
   });
 
@@ -428,7 +425,6 @@ describe("formatSchemeCss", () => {
         expect(css.split(`--${family}-${step}:`).length - 1).toBe(1);
       }
     }
-    // The default shape emits no shape block, so the scheme's own `:root` is the only one.
     expect(css.split(":root {").length - 1).toBe(1);
     expect(css).not.toContain(".dark {");
   });

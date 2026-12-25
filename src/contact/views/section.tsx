@@ -7,15 +7,13 @@ import { Button, Card, Form, FormField, Input, Spinner, Textarea, Turnstile } fr
 import { CONTACT_TURNSTILE_ACTION } from "../model/schema";
 import type { ContactContent } from "../model/types";
 
-/** What the contact section renders against: its copy, and the per-request token and widget key. @public */
-export interface ContactSectionProps {
+interface ContactSectionProps {
   content: ContactContent;
   csrfToken: string;
   turnstileSiteKey: string;
   submitHref: string;
 }
 
-/** The enquiry section the contact slice contributes to the home page. @public */
 export function ContactSection({ content, csrfToken, turnstileSiteKey, submitHref }: ContactSectionProps) {
   return (
     <section id='contact' class='px-6 py-20 lg:px-10'>

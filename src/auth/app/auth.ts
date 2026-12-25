@@ -18,18 +18,13 @@ const relyingLimitPolicy = { binding: "AUTH_RATE_LIMITER" } satisfies RateLimitO
 
 const resolveSessionRing: KeyRingResolver<AppEnv> = (env) => importKeyRing(configStore.get(env).security.appKey);
 
-/** The query parameter the relying routes read the same-origin return-to from, handed to the kit as its `returnParam`. */
 export const RETURN_TO_PARAM = "next";
 
 // The auth host holds what can be revoked, so the cookie carries only this app's own session token.
-/** The signed session every auth guard and route reads. */
 export const authSessionGuard: SessionMiddleware = createAnonymousSession<AppEnv>({ storage: "cookie", ring: resolveSessionRing });
 
-/** Central auth as this app mounts it: the routes, guards, nav, account link and deletion cron over the `AUTH` binding. */
 export type AuthKit = AuthRelyingKit<AppEnv>;
 
-// The issuer, client id and public origin are vars, so the kit is built from an env.
-/** Builds central auth from an env's validated config, signing in against `AUTH_ISSUER` and returning visitors to `SITE_ORIGIN`. */
 export function createAuthKit(env: AppEnv, logger?: Logger): AuthKit {
   const config = configStore.get(env);
   return createAuthRelying<AppEnv>({
@@ -49,8 +44,7 @@ export function createAuthKit(env: AppEnv, logger?: Logger): AuthKit {
     signOut: { global: "back-channel" },
     deletions: {
       db: (e) => createD1Client(e.DB, logger === undefined ? {} : { logger }),
-      // No table here holds a `user_id`, so neither a deletion nor a pruned feed leaves rows to remove
-      // or reconcile; `tests/unit/auth/auth.test.ts` fails once one does.
+      // No table here holds a `user_id`, so neither a deletion nor a pruned feed leaves rows to remove or reconcile.
       onDeletions: () => undefined,
       reconcileGap: () => Promise.resolve(true),
       ...(logger === undefined ? {} : { logger: () => logger }),

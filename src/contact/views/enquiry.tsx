@@ -3,7 +3,6 @@
 
 import type { ContactSubmission } from "../model/types";
 
-/** The HTML body of one enquiry's email, each field under its label and the message's line breaks kept. @public */
 export function EnquiryEmail({ submission }: { submission: ContactSubmission }) {
   const lines = submission.message.split("\n");
   return (

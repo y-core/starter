@@ -23,7 +23,6 @@ async function renderTurnstileVerdict(verdict: TurnstileVerdict): Promise<Respon
   return createFragmentResponse(body, verdict.kind === "rejected" ? 422 : 200);
 }
 
-/** The Turnstile playground's verify action, which reports its verdict and calls siteverify only when given a secret. */
 export function createTurnstileVerifyController(
   secretKey?: ActionTurnstileOptions<AppEnv, RouteParams<typeof showcaseRouteMap.api.turnstileVerify>, AppConfig>["secretKey"],
 ) {

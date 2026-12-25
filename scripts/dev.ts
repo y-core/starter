@@ -113,7 +113,6 @@ if (!stopping) {
   if (built.status !== 0) stop(built.status ?? 1);
 }
 if (!stopping) {
-  // Flags after `bun run dev --`, such as `--origin`, are starter's own.
   const app = spawn("forge", ["cf", "dev", ...process.argv.slice(2)], {
     stdio: "inherit",
     env: { ...process.env, WRANGLER_LOG_PATH: STARTER_LOG_DIR },

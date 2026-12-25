@@ -6,23 +6,19 @@ import type { D1Client, D1Failure, SqlFragment } from "@y-core/forge/storage/db"
 import { NOTES_KEPT, NOTES_MAX_AGE_MS, NOTES_SHOWN } from "../model/notes";
 import type { NoteInput, NoteTopic, ShowcaseNote, ShowcaseNoteRow } from "../model/types";
 
-/** The key query: a topic's newest `limit` note ids, read through the topic index. */
 export function noteIdsByTopic(topic: NoteTopic, limit: number): SqlFragment {
   return sql`SELECT id FROM showcase_notes WHERE topic = ${topic} ORDER BY id DESC LIMIT ${limit}`;
 }
 
-/** The row loader's statement: every note whose id is in the JSON array `keysJson`. */
 export function notesByIds(keysJson: string): SqlFragment {
   return sql`SELECT id, topic, body, created_at FROM showcase_notes WHERE id IN (SELECT value FROM json_each(${keysJson}))`;
 }
 
-/** The age prune: every note, in any topic, whose uuidv7 id was minted before `cutoffMs`. */
 export function pruneNotesBefore(cutoffMs: number): SqlFragment {
   // row-removal-authorized-by: the NOTES_MAX_AGE_MS retention on this public demo table
   return sql`DELETE FROM showcase_notes WHERE id < ${convertBytesToUuid(deriveUuidv7Floor(cutoffMs))}`;
 }
 
-/** A topic's newest notes, newest first: their ids by the key query, then every row in one statement through `createRowLoader`. */
 export async function listNotes(db: D1Client, topic: NoteTopic): Promise<Result<readonly ShowcaseNote[], D1Failure>> {
   const ids = await db.query<{ id: string }>(noteIdsByTopic(topic, NOTES_SHOWN));
   if (!ids.ok) return err(ids.error);
@@ -36,7 +32,6 @@ export async function listNotes(db: D1Client, topic: NoteTopic): Promise<Result<
   return ok(notes);
 }
 
-/** Files a note under a fresh uuidv7 id, pruning notes past `NOTES_MAX_AGE_MS` and its topic to make room, or refuses it as a duplicate of a note already in the topic. */
 export async function addNote(
   db: D1Client,
   note: NoteInput,

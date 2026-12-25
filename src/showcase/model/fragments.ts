@@ -9,64 +9,47 @@ const PREVIEW_SIZES = ["sm", "md", "lg"] as const satisfies readonly Size[];
 
 const FLASH_TYPES = ["success", "info", "warning", "error"] as const satisfies readonly FlashType[];
 
-/** The preview fragment's query: an absent control takes the section's initial value. @public */
 export const PreviewQuerySchema = v.object({
   tone: v.optional(v.picklist(TONES), "primary"),
   appearance: v.optional(v.picklist(APPEARANCES), "solid"),
   size: v.optional(v.picklist(PREVIEW_SIZES), "md"),
 });
 
-/** The inline-validation fragment's query: the address as typed, empty when absent. @public */
 export const ValidateQuerySchema = v.object({ email: v.optional(v.string(), "") });
 
-/** What the inline-validation fragment accepts as an address. @public */
 export const ShowcaseEmailSchema = v.pipe(v.string(), v.email());
 
-/** The toast fragment's query. @public */
 export const ToastQuerySchema = v.object({ type: v.optional(v.picklist(FLASH_TYPES), "success") });
 
-/** How many rows one page of the infinite list answers. @public */
 export const FEED_PAGE_SIZE = 8;
 
-/** How many pages the infinite list holds before it ends. @public */
 export const FEED_PAGES = 5;
 
-/** The topics the async dialog loads a body for. @public */
 export const DIALOG_TOPICS = ["swap", "trigger", "target"] as const;
 
-/** The items the out-of-band demo can add. @public */
 export const OOB_ITEMS = ["alpha", "beta", "gamma"] as const;
 
-/** The steps the response-headers demo pushes onto the URL. @public */
 export const HEADER_STEPS = ["1", "2", "3"] as const;
 
-/** The infinite list's query: an absent page is the first, and a page outside the list is refused. @public */
 export const FeedQuerySchema = v.object({
   page: v.optional(v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), v.integer(), v.minValue(1), v.maxValue(FEED_PAGES)), "1"),
 });
 
-/** The async dialog's query. @public */
 export const DialogQuerySchema = v.object({ topic: v.optional(v.picklist(DIALOG_TOPICS), "swap") });
 
-/** The out-of-band demo's query. @public */
 export const OobQuerySchema = v.object({ item: v.optional(v.picklist(OOB_ITEMS), "alpha") });
 
-/** The validation-errors form's query: each field as typed, empty when absent. @public */
 export const ValidateFormQuerySchema = v.object({ name: v.optional(v.string(), ""), email: v.optional(v.string(), "") });
 
-/** What the validation-errors form accepts. @public */
 export const ShowcaseSignupSchema = v.object({
   name: v.pipe(v.string(), v.trim(), v.minLength(2, "Name must be at least 2 characters.")),
   email: v.pipe(v.string(), v.email("Enter a valid email address.")),
 });
 
-/** The response-headers demo's query. @public */
 export const HeadersQuerySchema = v.object({ step: v.optional(v.picklist(HEADER_STEPS), "1") });
 
-/** The longest search term the live search input accepts. @public */
 export const SEARCH_TERM_MAX = 64;
 
-/** The categories the dependent select offers. @public */
 export const DEPENDENT_CATEGORIES = ["fruit", "vegetable", "grain"] as const;
 
 const SEARCH_CORPUS = [
@@ -115,7 +98,6 @@ const TABLE_ROWS: readonly TableRow[] = [
 
 const TABLE_PAGE_SIZE = 6;
 
-/** How many pages the paginated table holds. @public */
 export const tablePages = Math.ceil(TABLE_ROWS.length / TABLE_PAGE_SIZE);
 
 const CATEGORY_ITEMS: Readonly<Record<DependentCategory, readonly string[]>> = {
@@ -124,24 +106,19 @@ const CATEGORY_ITEMS: Readonly<Record<DependentCategory, readonly string[]>> = {
   grain: ["Barley", "Millet", "Oats", "Quinoa", "Wheat"],
 };
 
-/** The live search's query: the term as typed, empty when absent. @public */
 export const SearchQuerySchema = v.object({ q: v.optional(v.pipe(v.string(), v.maxLength(SEARCH_TERM_MAX)), "") });
 
-/** The paginated table's query: an absent page is the first, and a page outside the table is refused. @public */
 export const PaginateQuerySchema = v.object({
   page: v.optional(v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), v.integer(), v.minValue(1), v.maxValue(tablePages)), "1"),
 });
 
-/** The dependent select's query. @public */
 export const DependentQuerySchema = v.object({ category: v.optional(v.picklist(DEPENDENT_CATEGORIES), "fruit") });
 
-/** The components whose name contains the term, ignoring case and surrounding space; every one for an empty term. @public */
 export function showcaseSearch(q: string): SearchData {
   const term = q.trim().toLowerCase();
   return { results: SEARCH_CORPUS.filter((name) => name.toLowerCase().includes(term)) };
 }
 
-/** The paginated table's rows for one page, and the pages either side of it or null at an end. @public */
 export function showcaseTablePage(page: number): PaginateData {
   return {
     page,
@@ -152,12 +129,10 @@ export function showcaseTablePage(page: number): PaginateData {
   };
 }
 
-/** The items the dependent select lists for one category. @public */
 export function showcaseCategoryItems(category: DependentCategory): DependentData {
   return { category, items: CATEGORY_ITEMS[category] };
 }
 
-/** The infinite list's rows for one page, and the page after it or null on the last. @public */
 export function showcaseFeedPage(page: number): FeedData {
   const first = (page - 1) * FEED_PAGE_SIZE + 1;
   return { page, items: Array.from({ length: FEED_PAGE_SIZE }, (_, index) => `Item ${first + index}`), next: page < FEED_PAGES ? page + 1 : null };

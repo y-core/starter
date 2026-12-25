@@ -15,14 +15,12 @@ function showcaseStore(c: AppContext<AppEnv>): ObjectStore {
   return createObjectStore(createR2Backend(c.env.SHOWCASE_BUCKET), { prefix: "showcase" });
 }
 
-/** Writes the R2 objects page's text object under its fixed, server-chosen key. */
 export async function writeShowcaseObject(c: AppContext<AppEnv>, { now }: { now: () => number }): Promise<Result<void>> {
   const body = `Written by the forge showcase at ${new Date(now()).toISOString()}.\n`;
   const stored = await showcaseStore(c).put(OBJECT_KEY, body, { contentType: "text/plain; charset=utf-8" });
   return stored.ok ? ok(undefined) : stored;
 }
 
-/** Reads the stored object's facts without writing, signing a fresh link to it against the download route at `linkBase`. */
 export async function readObjectWithLink(
   c: AppContext<AppEnv>,
   { ring, linkBase }: { ring: KeyRing; linkBase: string },
@@ -35,7 +33,6 @@ export async function readObjectWithLink(
   return ok({ stored: true, key: found.data.key, size: found.data.size, link, expiresAt });
 }
 
-/** Serves the object a verified link named, as an attachment. */
 export function serveStoredObject(c: AppContext<AppEnv>, key: string): Promise<Result<Response>> {
   return showcaseStore(c).serveObject(c.request, key, { contentDisposition: "attachment" });
 }

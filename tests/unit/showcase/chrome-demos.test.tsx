@@ -136,8 +136,6 @@ describe("ChromeNavbarSection", () => {
   it("starts the filtered Admin link hidden and leaves the unfiltered links untouched", async () => {
     const links = slotTags(await bodyOf("chrome-navbar"), "navbar-link");
     const unfiltered = (n: number) => Array.from({ length: n }, () => [undefined, false]);
-    // Overview, the Sections menu's four links in its disclosure, the megamenu's five in the popover
-    // and again in its disclosure, then Admin; the rail renders the disclosures only.
     const bar = [...unfiltered(1 + 4 + 5 + 5), ["admin", true]];
     const rail = [...unfiltered(1 + 4 + 5), ["admin", true]];
     expect(links.map((tag) => readAttributes(tag)).map((attrs) => [attrs["data-filter"], attrs.hidden === ""])).toEqual([

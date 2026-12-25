@@ -32,10 +32,8 @@ const refuseIntoForm = refuseAsFragment<AppEnv>({
 });
 
 // Nothing posted here comes from a session holder, so its token binds no subject.
-/** The submit route's place in the app's CSRF policy. */
 export const contactCsrf: AppCsrfScope = { unboundPaths: [contactRouteMap.submit.href()] };
 
-/** The contact slice's part of the global chain: the submit route's shape, origin and rate-limit guards. */
 export function createContactMiddleware(): MiddlewareContribution<AppEnv> {
   return {
     guards: [

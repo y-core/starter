@@ -4,7 +4,6 @@ import { secret } from "../../app/secrets";
 
 const webhookSecret = secret("SHOWCASE_WEBHOOK_SECRET");
 
-/** The showcase slice's entries in `AppConfigSchema`, spread into it by the core config. @public */
 export const ShowcaseConfigEntries = {
   showcase: v.object({
     // KV refuses a write whose `expirationTtl` is under 60 seconds, so a shorter TTL fails every miss.
@@ -13,5 +12,4 @@ export const ShowcaseConfigEntries = {
   }),
 };
 
-/** The showcase slice's entries in `appConfig`, every leaf a string or a declared secret as `createConfig` maps them. @public */
 export const showcaseConfig = { showcase: { kvCacheTtl: "60", webhookSecret } };

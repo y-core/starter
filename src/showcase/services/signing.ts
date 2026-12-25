@@ -96,7 +96,6 @@ async function runWebhook(keys: ShowcaseWebhooks, input: { messageId: string; re
   };
 }
 
-/** Seals, signs, pseudonymizes, webhook-signs and Web Bot Auth-judges fixed samples, answering each primitive's success beside its refusals; no webhook without its keys. */
 export async function runSigningDemo(
   keys: { ring: KeyRing; webhook: ShowcaseWebhooks | null },
   input: { messageId: string; receiverUrl: string; now: () => number },

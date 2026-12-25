@@ -13,7 +13,7 @@ import { ShowcaseConfigEntries, showcaseConfig } from "../showcase/app/config"; 
 import { secret } from "./secrets";
 import type { AppEnv } from "./types";
 
-/** The canonical production origin, and the fallback when the environment's `SITE_ORIGIN` is unset. */
+/** The fallback when the environment's `SITE_ORIGIN` is unset. */
 export const SITE_ORIGIN = "https://forge-starter.workers.dev";
 
 const WIDGET_ORIGINS: string[] = [];
@@ -21,7 +21,7 @@ WIDGET_ORIGINS.push(TURNSTILE_CSP); /* feature:turnstile */
 
 // Adding a key here is a regression rather than hardening: `styleSrc`, `fontSrc`, COOP, CORP and
 // HSTS are forge's defaults already, and naming a `permissionsPolicy` feature *enables* it.
-/** The production CSP, layered by `#app/relax` alone and never widened here. */
+/** Layered by `#app/relax` alone and never widened here. */
 export const securityHeaders: SecurityHeadersOptions = {
   scriptSrc: ["'self'", nonceKey, ...WIDGET_ORIGINS],
   connectSrc: ["'self'", ...WIDGET_ORIGINS],
@@ -58,11 +58,10 @@ Object.assign(appConfig, showcaseConfig); /* feature:showcase */
 // request input, and an extra binding is not an attack surface the way an extra form field is.
 export const configStore = createConfig(appConfig, AppConfigSchema);
 
-/** The one origin allowlist — every origin guard and auth guard group check against it. */
+/** Every origin guard and auth guard group checks against this one list. */
 export const originPolicy: OriginProtectionOptions<AppEnv> = { allowedOrigins: (c) => configStore.get(c.env).site.url.allowedOrigins };
 
-/** Admits an uptime monitor to the deep health route: its `x-health-secret` header must equal `HEALTH_SECRET`. */
+/** Admits a request only when its `x-health-secret` header equals `HEALTH_SECRET`. */
 export const monitorAccess = createSharedSecretCheck<AppEnv>("x-health-secret", (env) => configStore.get(env).security.healthSecret);
 
-/** The `APP_KEY` ring every CSRF guard and minter here verifies and signs with. */
 export const resolveCsrfRing: KeyRingResolver<AppEnv> = (bindings) => importKeyRing(configStore.get(bindings).security.appKey);

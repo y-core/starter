@@ -17,7 +17,7 @@ import type { SeededUser } from "./seeded";
 
 const STEP_MS = 30_000;
 
-/** Every spec's `test`: failed with one line when auth-forge is absent, and with Turnstile's widget stood in on each context it opens. */
+/** Fails with one line when auth-forge is absent, and stands in Turnstile's widget on each context it opens. */
 export const test = base.extend<{ standIn: undefined }>({
   standIn: [
     async ({ context }, use) => {
@@ -29,7 +29,6 @@ export const test = base.extend<{ standIn: undefined }>({
   ],
 });
 
-/** Runs `forge` from `root`'s own install in `root`, returning its stdout and throwing on a non-zero exit. */
 export function runForge(root: string, args: readonly string[], input = ""): string {
   const run = spawnSync(join(root, "node_modules", ".bin", "forge"), args, { cwd: root, input, encoding: "utf8" });
   if (run.error !== undefined) throw run.error;
@@ -37,7 +36,6 @@ export function runForge(root: string, args: readonly string[], input = ""): str
   return run.stdout;
 }
 
-/** Matches a URL beginning with `prefix`. */
 export function startsWith(prefix: string): (url: URL) => boolean {
   return (url) => url.href.startsWith(prefix);
 }
@@ -71,7 +69,6 @@ async function readNewCode(page: Page, email: string, seen: number): Promise<str
   throw new Error(`readNewCode: no new sign-in code reached ${email}`);
 }
 
-/** Clicks `name` once its form's Turnstile widget, if it has one, has rendered. */
 export async function submitOnceArmed(page: Page, name: string): Promise<void> {
   const submit = page.getByRole("button", { name, exact: true });
   const form = page.locator("form", { has: submit });
@@ -81,13 +78,11 @@ export async function submitOnceArmed(page: Page, name: string): Promise<void> {
   await submit.click();
 }
 
-/** Fills `label` with `code` and submits the verify page's Verify code. */
 export async function confirmCode(page: Page, label: string, code: string): Promise<void> {
   await page.getByLabel(label).fill(code);
   await submitOnceArmed(page, "Verify code");
 }
 
-/** Submits `email` on the form `page` shows under `button`, and confirms the code it mails. */
 export async function confirmMailedCode(page: Page, email: string, button: string): Promise<void> {
   const seen = (await readMail(page, email)).length;
   await page.getByLabel("Email address").fill(email);
@@ -104,7 +99,7 @@ function readSpentSteps(): Record<string, number> {
   }
 }
 
-/** A code for the step after the one `email` last spent, waiting until that step is within the one-step drift window ahead of now. */
+/** Waits until the step after the one `email` last spent is within the one-step drift window ahead of now. */
 export async function nextTotpCode(uri: string, email: string): Promise<string> {
   const spent = readSpentSteps();
   const step = Math.max((spent[email] ?? -1) + 1, Math.floor(Date.now() / STEP_MS));
@@ -115,7 +110,7 @@ export async function nextTotpCode(uri: string, email: string): Promise<string> 
   return (await deriveTotpCodes(uri, step * STEP_MS)).current;
 }
 
-/** Enrolls the account just verified: the authenticator app it must hold, then a recovery-code set marked saved, short of its Continue. */
+/** Leaves the recovery-code page short of its Continue. */
 export async function enrollNewAccount(page: Page): Promise<void> {
   await expect(page).toHaveURL(startsWith(`${authOrigin}/auth/enroll/totp`));
   await page.getByRole("button", { name: "Set up authenticator app" }).click();
@@ -131,7 +126,6 @@ export async function enrollNewAccount(page: Page): Promise<void> {
   await page.getByLabel("I have saved my recovery codes").check();
 }
 
-/** Submits `user`'s sign-in on the auth-forge sign-in form `page` shows: the mailed code, then the seeded authenticator app's. */
 export async function submitSignIn(page: Page, user: SeededUser): Promise<void> {
   const { email } = SEEDED_USERS[user];
   await expect(page).toHaveURL(startsWith(`${authOrigin}/auth/signin`));
@@ -141,13 +135,11 @@ export async function submitSignIn(page: Page, user: SeededUser): Promise<void> 
   await confirmCode(page, "Authenticator app code", await nextTotpCode(seededTotpUri, email));
 }
 
-/** Signs `user` in as `submitSignIn` does, waiting until the page has left the verify step. */
 export async function signIn(page: Page, user: SeededUser): Promise<void> {
   await submitSignIn(page, user);
   await expect(page).not.toHaveURL(/\/auth\/verify(\?|$)/);
 }
 
-/** Stops the auth-forge server: every process in the group of the one Playwright started on its origin. */
 export function stopAuthForge(): void {
   // Read from `/proc`: busybox has no `lsof -t`.
   const served = readdirSync("/proc")

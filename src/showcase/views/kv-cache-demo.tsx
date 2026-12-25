@@ -7,7 +7,6 @@ import { KV_CACHE } from "../model/showcase.content";
 import type { KvCacheReading } from "../model/types";
 import { CatalogPanel, factsClass } from "./catalog";
 
-/** The KV cache page body: the stamp `getOrSet` answered and whether it was a hit, or the notice that `SHOWCASE_KV` is not bound. @public */
 export const KvCacheDemo: FC<{ reading: KvCacheReading }> = ({ reading }) => {
   const { labels } = KV_CACHE;
   return (

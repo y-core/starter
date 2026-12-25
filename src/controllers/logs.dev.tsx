@@ -21,5 +21,4 @@ export function mountLogViewer(app: Forge<AppEnv>): void {
   app.map(logsRoutes, createController(logsRoutes, { actions: { logs: logsController } }));
 }
 
-/** The navbar link to the log viewer. */
 export const logsNav: AppNavContribution<"logs"> = { items: [{ label: "Logs", href: "logs" }], hrefs: { logs: logsRoutes.logs.href() } };

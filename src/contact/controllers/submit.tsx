@@ -15,7 +15,6 @@ import { EnquiryEmail } from "../views/enquiry";
 
 const SUCCESS_MESSAGE = "Thanks. We'll review your note and get back to you soon.";
 const FAILURE_MESSAGE = "Something went wrong. Please try again or contact us directly.";
-/** Builds the contact submission over `mailer`, its `handle` reached only through a passing parse. */
 export function createContactAction(mailer: Mailer = mailChannelsMailer) {
   return defineAction(contactRouteMap.submit, {
     schema: ContactSchema,

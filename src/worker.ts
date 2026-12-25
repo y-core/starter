@@ -35,7 +35,6 @@ const productionChannels: AppLogChannels = (env) =>
   env.LOGS_KV ? [createConsoleChannel(), createKvLogChannel(env.LOGS_KV)] : [createConsoleChannel()];
 
 // `env` is the first request's: a slice whose wiring reads a var at registration is built once per isolate from it.
-/** Builds the Forge app against the given CSP, widened by whatever `#app/relax` resolves to, logging to `logChannels`. */
 export function createWorker(security: SecurityHeadersOptions, env: AppEnv, logChannels: AppLogChannels = productionChannels) {
   const wiring = devWiring();
   const auth = createAuthKit(env); /* feature:auth */
@@ -84,7 +83,6 @@ export function createWorker(security: SecurityHeadersOptions, env: AppEnv, logC
   return app;
 }
 
-/** Wraps an app builder as the module a Wrangler entry point exports, building the app once per isolate from the first request's env. */
 export function createWorkerModule(build: (env: AppEnv) => ReturnType<typeof createWorker>) {
   let forge: ReturnType<typeof createWorker> | undefined;
   return {
@@ -96,9 +94,7 @@ export function createWorkerModule(build: (env: AppEnv) => ReturnType<typeof cre
 }
 // feature:auth:begin
 
-/** The worker module's `scheduled` handler, pulling the auth host's account deletions and logging to `logChannels`. */
 export function createScheduled(logChannels: AppLogChannels = productionChannels) {
-  // The cron is a second entry point, not a route, so `scheduled` has nowhere else to live.
   return async (_event: ScheduledController, env: AppEnv, _ctx: ExecutionContext): Promise<void> => {
     const logger = createLogger("auth", { channels: logChannels(env), minLevel: "info" });
     try {

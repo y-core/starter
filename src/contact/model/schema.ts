@@ -10,10 +10,8 @@ const PHONE_PATTERN = /^[\d\s\-+()]*$/;
 // carries forge's own copy — `v.rfcEmail` alone admits `ada@localhost`, which nothing can reply to.
 const DELIVERABLE_DOMAIN = /@[^@]+\.[^@]+$/;
 
-/** The action the contact route requires a Turnstile token to carry, and its widget renders as `data-action`. */
 export const CONTACT_TURNSTILE_ACTION = "contact";
 
-/** The contact form's shape: `v.strictObject`, which refuses an undeclared field, over form-aware string types. */
 export const ContactSchema = v.strictObject({
   name: v.pipe(
     createFormText(),

@@ -20,7 +20,6 @@ const Facts: FC<{ facts: readonly (readonly [string, string])[] }> = ({ facts })
   </dl>
 );
 
-/** The attachments page body: the file read back out of the invoice PDF, then the invoice its JSON carries. @public */
 export const AttachmentsDemo: FC<{ data: AttachedInvoice }> = ({ data: { file, invoice } }) => {
   const { file: fileCopy, invoice: invoiceCopy } = PDF_ATTACHMENTS;
   return (

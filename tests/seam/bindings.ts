@@ -9,7 +9,6 @@ import { createAuthHost } from "./auth/host"; /* feature:auth */
 
 const DUMP = "PRAGMA defer_foreign_keys=TRUE;\nCREATE TABLE notes (id TEXT PRIMARY KEY);\n";
 
-/** One dump of `db_local` taken at `takenAt`, with its sidecar unless `complete` is false, keyed as `forge db backup` keeps them. */
 export function backupObjects(takenAt: string, complete = true): Record<string, string> {
   const key = `d1-backups/db_local/${takenAt}-00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683.sql`;
   if (!complete) return { [key]: DUMP };
@@ -38,10 +37,9 @@ function createTestBindings(): Record<string, unknown> {
   return bindings;
 }
 
-/** The origin the minimum env names, which the specs drive and send as `Origin`. */
 export const SITE_ORIGIN = "https://example.com";
 
-/** The smallest env the app boots on, fresh per call so no spec reads another's store, with assets that serve no path. */
+/** Fresh per call, so no spec reads another's store; its assets serve no path. */
 export function createMinimumEnv(): AppEnv {
   return { ASSETS: createFakeAssetsFetcher({}), SITE_ORIGIN, ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
 }

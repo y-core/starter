@@ -43,7 +43,6 @@ const BackupRow: FC<{ content: BackupsContent; backup: BackupEntry }> = ({ conte
   </Table.Row>
 );
 
-/** The administrator's read-only list of the database's dumps, each marked by whether its run finished. */
 export const BackupsView: FC<BackupsViewProps> = ({ content, backups }) => (
   <Card class='w-full'>
     <Card.Header>

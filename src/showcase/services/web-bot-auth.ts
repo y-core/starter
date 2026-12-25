@@ -48,7 +48,6 @@ function verdictOf(verdicts: Record<string, WebBotAuthVerdict>, label: DemoLabel
   return verdict;
 }
 
-/** Judges one agent's late, early and inverted signature labels under the wide and then the narrow clock tolerance, no key ever resolving. */
 export async function runWebBotAuthDemo(input: { targetUrl: string; now: () => number }): Promise<WebBotAuthDemo> {
   const request = buildSignedRequest(input.targetUrl, Math.floor(input.now() / 1000));
   const wide = await judge(request, input.now, WIDE_TOLERANCE_SECONDS);

@@ -8,7 +8,6 @@ import { R2_OBJECTS } from "../model/showcase.content";
 import type { R2ObjectReading } from "../model/types";
 import { CatalogPanel, factsClass } from "./catalog";
 
-/** The R2 objects page body: the button that writes the object, then its facts and a signed link, or the notice that none is stored yet. @public */
 export const R2ObjectsDemo: FC<{ reading: R2ObjectReading; csrfToken: string }> = ({ reading, csrfToken }) => {
   const { labels } = R2_OBJECTS;
   return (

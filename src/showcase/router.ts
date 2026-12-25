@@ -29,7 +29,6 @@ import { themeController } from "./controllers/theme";
 import { createTurnstileVerifyController } from "./controllers/turnstile-verify";
 import { showcaseRouteMap } from "./routes";
 
-/** Mounts the showcase slice on the app. */
 export function registerShowcase(app: Forge<AppEnv>): void {
   // Named before `app.map`, whose parameter type would otherwise widen the context an action with its own middleware is checked against.
   const pages = createController(showcaseRouteMap, {
@@ -83,7 +82,6 @@ export function registerShowcase(app: Forge<AppEnv>): void {
   );
 }
 
-/** The showcase slice's menu on the primary navbar. */
 export const showcaseNav: AppNavContribution<string> = {
   items: [
     {

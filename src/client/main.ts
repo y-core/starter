@@ -1,6 +1,5 @@
 import "../showcase/client/scopes"; /* feature:showcase */
 import "../contact/client/result"; /* feature:contact */
-// Side-effect-imports `ui/core/client`.
 import "@y-core/forge/ui/chrome/client";
 import "@y-core/forge/auth/client"; /* feature:auth */
 import { resume } from "@y-core/forge/ui/client";
@@ -12,6 +11,4 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register(SERVICE_WORKER_PATH).catch(() => undefined);
 }
 
-// The side-effect imports above register the `navbar` and `turnstile` scopes, so `resume()` is the
-// whole of the mounting this app does.
 resume();

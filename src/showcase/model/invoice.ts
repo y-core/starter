@@ -20,7 +20,6 @@ const InvoiceSchema = v.strictObject({
   ),
 });
 
-/** The one invoice the showcase renders as a PDF. @public */
 export const SHOWCASE_INVOICE: Invoice = {
   number: "FS-2026-0042",
   issuedOn: "2026-10-21",
@@ -33,13 +32,12 @@ export const SHOWCASE_INVOICE: Invoice = {
   ],
 };
 
-/** Prices each line of an invoice and totals them, in whole cents. @public */
+/** Every amount is in whole cents. */
 export function summarizeInvoice(invoice: Invoice): InvoiceSummary {
   const lines = invoice.lines.map((line) => ({ ...line, amountCents: line.quantity * line.unitCents }));
   return { ...invoice, lines, totalCents: lines.reduce((total, line) => total + line.amountCents, 0) };
 }
 
-/** Formats whole cents as a euro amount with thousands separators. @public */
 export function formatEuro(cents: number): string {
   const whole = Math.floor(cents / 100)
     .toString()
@@ -47,7 +45,6 @@ export function formatEuro(cents: number): string {
   return `€${whole}.${(cents % 100).toString().padStart(2, "0")}`;
 }
 
-/** The invoice as the JSON data file its PDF carries, dated the day it was issued. @public */
 export function invoiceAttachment(invoice: Invoice): PdfAttachment {
   return {
     name: `invoice-${invoice.number}.json`,
@@ -59,7 +56,7 @@ export function invoiceAttachment(invoice: Invoice): PdfAttachment {
   };
 }
 
-/** Reads the invoice back out of a PDF's JSON data attachment, failing on a PDF that carries none or data that is not an invoice. @public */
+/** Fails on a PDF that carries no JSON data attachment, or one whose data is not an invoice. */
 export async function readAttachedInvoice(pdf: Uint8Array): Promise<Result<AttachedInvoice>> {
   const read = await readPdfAttachments(pdf);
   if (!read.ok) return read;

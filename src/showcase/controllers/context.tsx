@@ -12,7 +12,6 @@ import { ContextDemo } from "../views/context-demo";
 
 const DEMO_EMAIL = "ada@example.com";
 
-/** The context page, behind its own stamp and request logger, logging one record and showing what the handler read from the context. */
 export function createContextController() {
   return {
     middleware: createMiddleware(stampContext, contextRequestLogger),

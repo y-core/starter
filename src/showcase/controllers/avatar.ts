@@ -8,7 +8,6 @@ const AVATAR_SVG =
   '<path d="M8 64a24 24 0 0 1 48 0Z" fill="#f2e2d2"/>' +
   "</svg>";
 
-/** Serves the showcase's own avatar portrait, so the catalog never reaches for a remote image. */
 export const avatarController = definePage(showcaseRouteMap.api.avatar, {
   view: () => new Response(AVATAR_SVG, { headers: { "content-type": "image/svg+xml" } }),
 });

@@ -14,7 +14,6 @@ const Fact: FC<{ label: string; value: string }> = ({ label, value }) => (
   </>
 );
 
-/** The signing page body: one panel per primitive, each showing its success and then its refusals. @public */
 export const SigningDemoView: FC<{ data: SigningDemo }> = ({ data }) => {
   const { sealing, signing, pseudonym, webhook, webBotAuth } = data;
   return (

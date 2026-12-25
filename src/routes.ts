@@ -12,5 +12,5 @@ export const routes = route({
   sitemap: get(SITEMAP_PATH),
 });
 
-/** The log viewer's path, which only a `forge cf dev` build mounts and links. */
+/** Mounted and linked only by a `forge cf dev` build. */
 export const logsRoutes = route({ logs: get("/logs") });

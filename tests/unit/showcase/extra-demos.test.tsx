@@ -14,7 +14,6 @@ const page = (which: ShowcasePage) => render(<ShowcaseContent data={{ turnstile:
 
 const bodyOf = async (which: ShowcasePage, id: string) => {
   const body = sectionBodies(await page(which)).get(id) ?? "";
-  // `sectionBodies` slices to the next section, so the page's last one would swallow the shared FlashContainer.
   const end = body.indexOf("</section>");
   return end === -1 ? body : body.slice(0, end);
 };

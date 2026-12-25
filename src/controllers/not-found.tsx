@@ -8,7 +8,6 @@ import type { AppEnv } from "../app/types";
 import { routes } from "../routes";
 import { NotFoundView } from "../views/not-found";
 
-/** The one answer to an unmatched URL, passed to `createApp` as `notFound`. */
 export function notFoundController(context: AppContext<AppEnv>, _config: unknown): Promise<Response> {
   notFoundCtx.set(context, true);
   return renderShell(

@@ -1,9 +1,6 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 
-// forge ships `style-src 'self'` with no style nonce and `render-to-string.ts` drops inline-style
-// attributes, so the swatches are painted through CSSOM by the eager `customize` scope.
-
 import { CoreIcon } from "@assets";
 import type { FC, JSXNode } from "@y-core/forge/render/jsx";
 import {
@@ -84,7 +81,6 @@ const PresetPicker: FC<{ dials: DialValues }> = ({ dials }) => {
       <Label for={deriveFieldId(PRESET_PARAM)}>Theme preset</Label>
       {/* Not a bound control: a signal here would be written from the repaint effect, which the reactive rule forbids. */}
       <Select data-on-change={PRESET_ACTION} data-preset-picker='' field={{ name: PRESET_PARAM }} icon={CoreIcon}>
-        {/* Always rendered: the client selects it the moment a slider moves off a preset. */}
         <Select.Option value={PRESET_CUSTOM} disabled {...(current === undefined ? { selected: true } : {})}>
           custom
         </Select.Option>
@@ -304,7 +300,6 @@ const OutputSection: FC<{ theme: GeneratedTheme; dials: DialValues }> = ({ theme
   );
 };
 
-/** The theme customizer page. @public */
 export const CustomizeContent: FC<{ data: CustomizeData }> = ({ data }) => {
   const theme = buildTheme(data.dials);
   return (

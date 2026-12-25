@@ -6,7 +6,6 @@ import { definePage } from "../app/handlers";
 import { routes } from "../routes";
 import { OfflineView } from "../views/offline";
 
-/** The offline page the service worker precaches and serves when a navigation fails. */
 export const offlineController = definePage(routes.offline, {
   cache: "no-store",
   view: (c) =>

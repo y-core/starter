@@ -8,7 +8,7 @@ import type { KvCacheReading, KvCacheStamp } from "../model/types";
 
 const STAMP_KEY = "kv-cache-stamp";
 
-/** Reads the KV cache page's stamp through `getOrSet`, writing a fresh one under `ttl` seconds on a miss, or answers that `SHOWCASE_KV` is not bound. */
+/** `ttl` is in seconds. */
 export async function readKvCache(c: AppContext<AppEnv>, { ttl, now }: { ttl: number; now: () => number }): Promise<Result<KvCacheReading>> {
   const store = resolveKVStore<AppEnv, KvCacheStamp>(c, {
     binding: (cc) => cc.env.SHOWCASE_KV,

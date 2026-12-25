@@ -25,7 +25,6 @@ const wikiPages: WikiPages = {
   markdown: showcaseRouteMap.markdown.href(),
 };
 
-/** The markdown page, opening its editor on the sample and its preview on the sample's rendering, and its task form on the task sample. */
 export const markdownController = definePage(showcaseRouteMap.markdown, {
   loader: () => ({
     source: MARKDOWN_SAMPLE,
@@ -37,7 +36,6 @@ export const markdownController = definePage(showcaseRouteMap.markdown, {
     renderShell(c, <MarkdownDemo data={state.data} />, { mount: "showcase", page: "markdown", meta: { title: "Markdown", robots: "noindex" } }),
 });
 
-/** The markdown page's preview action, answering the posted source rendered as a fragment. */
 export function createMarkdownPreviewController() {
   return defineAction(showcaseRouteMap.api.markdownPreview, {
     schema: MarkdownPreviewSchema,
@@ -45,7 +43,6 @@ export function createMarkdownPreviewController() {
   });
 }
 
-/** The markdown page's task action, answering the source with the posted boxes ticked, or 409 naming the lines that hold no box. */
 export function createMarkdownTasksController() {
   return defineAction(showcaseRouteMap.api.markdownTasks, {
     schema: MarkdownTasksSchema,

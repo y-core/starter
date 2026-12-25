@@ -8,7 +8,6 @@ interface DraftAutosaveOptions {
   now: () => Date;
 }
 
-/** The editor's autosave, whose save writes the time and the draft's length to the status sink and keeps nothing. @internal */
 export function createDraftAutosave(options: DraftAutosaveOptions): Autosave {
   const { read, status, timers, now } = options;
   return createAutosave({

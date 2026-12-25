@@ -14,7 +14,6 @@ async function fetchBuiltAsset(c: AppContext<AppEnv>, key: string): Promise<Resu
   return fetched.data.ok ? fetched : err(new Error(`the report cannot load ${key}: ${fetched.data.status}`));
 }
 
-/** Loads the report's letterhead mark and chart from the asset build's output, checking the mark and decoding the chart. */
 export async function loadReportArtwork(c: AppContext<AppEnv>): Promise<Result<ReportArtwork>> {
   const [markRes, chartRes] = await Promise.all([fetchBuiltAsset(c, REPORT_ASSETS.mark), fetchBuiltAsset(c, REPORT_ASSETS.chart)]);
   if (!markRes.ok) return markRes;

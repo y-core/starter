@@ -10,8 +10,8 @@ of this page is the manual run on the dev profile, for a signed-in admin you can
 bun run test:integration
 ```
 
-It serves auth-forge from `AUTH_FORGE_DIR` (default `../auth-forge`) and starter, both on the tests profile, provisions starter's client and
-its accounts without the UI, and runs `auth.integration.ts` in Chromium. `hosts.ts` holds the origins.
+It serves both Workers on the tests profile, auth-forge from `AUTH_FORGE_DIR` (default `../auth-forge`), and provisions starter's client and
+accounts itself.
 
 **If auth-forge's own browser set is running, the two runs collide** (`docs/INTEGRATION.md` §4), and they also share auth-forge's
 `.wrangler/test-state`. Run one at a time.
@@ -55,8 +55,7 @@ Workers.
 | auth-forge | `AUTH_FORGE_DIR` (default `../auth-forge`), port 8786 | the browser for sign-in pages, leaving starter's page and returning; starter only over `AUTH` |
 | `AUTH` binding | wrangler's dev registry, a local directory | starter's server side; it never leaves this container |
 
-- **`bun run dev` in starter starts both,** auth-forge first (`scripts/dev.ts`). auth-forge's output also goes to
-  `.wrangler/auth-forge.log`, truncated each run. Ctrl-C stops both.
+- **`bun run dev` in starter starts both,** and Ctrl-C stops both.
 - **Both Workers run in this container.** The dev registry is local, so a binding cannot reach a Worker in another workspace.
 - **Each Worker needs its own host name, not just its own port.** Both set a cookie named `__Host-session`, and cookies ignore ports.
 - **This is the dev profile**: each developer's own secrets and database, never shared with the suite's tests profile.

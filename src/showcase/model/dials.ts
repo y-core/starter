@@ -21,7 +21,6 @@ function applyPreset(params: URLSearchParams, dials: DialValues): void {
   }
 }
 
-/** Reads every theme customizer dial off the query string — the URL is the whole of the page's state. @public */
 export function readDials(params: URLSearchParams): DialValues {
   const dials: DialValues = {};
   for (const dial of DIALS) dials[dial.field] = readDial(params, dial);

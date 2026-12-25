@@ -8,7 +8,6 @@ import { CatalogPanel, factsClass } from "./catalog";
 
 const shown = (value: unknown): string => (typeof value === "string" ? value : JSON.stringify(value));
 
-/** The context page body: the pattern, segment and context variable the handler read, then each record its logger wrote. @public */
 export const ContextDemo: FC<{ reading: ContextReading }> = ({ reading }) => {
   const { labels } = CONTEXT_LOGGING;
   return (

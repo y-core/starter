@@ -20,7 +20,6 @@ function createAttachedInvoiceRender(): () => Promise<Uint8Array<ArrayBuffer>> {
   };
 }
 
-/** Serves the showcase invoice as a download carrying its JSON data as an attached file. */
 export function createAttachedInvoicePdfController() {
   const render = createAttachedInvoiceRender();
   const disposition = new ContentDisposition({ type: "attachment", filename: `invoice-${SHOWCASE_INVOICE.number}-with-data.pdf` }).toString();
@@ -29,7 +28,6 @@ export function createAttachedInvoicePdfController() {
   });
 }
 
-/** The attachments page, reading the invoice back out of a fresh render of the PDF that carries it. */
 export function createAttachmentsController() {
   const render = createAttachedInvoiceRender();
   return definePage(showcaseRouteMap.pdfAttachments, {

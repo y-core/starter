@@ -49,8 +49,12 @@ git clone https://github.com/y-core/starter.git starter && cd starter
 bun install
 bunx forge curate --list                    # the features, and what each requires
 bunx forge curate ../my-app --keep contact  # contact and what it requires; every other feature dropped
-cd ../my-app && bun i && bun run build:assets && bun run verify
+cd ../my-app && git init && bun i && bun fmt && bunx warden sync
+bun run build:assets && bun run verify
 ```
+
+The gate fails on a copy that skips one of these. It reads the copy's git work tree, the lines around a dropped feature can fall out of format,
+and the synced agents name the checkout they work in.
 
 `--drop showcase` instead drops showcase and everything that requires it. What the copy holds and every flag are forge's
 `src/tooling/curate/README.md`, section "Running a curation".
@@ -131,14 +135,14 @@ without `--commit` prints the plan and changes nothing. Its steps are forge's `s
 deploy pipeline".
 
 **This template defines no `cf:*` script**, because every resource id in `wrangler.jsonc` is a local placeholder (forge's `CONFIG_BASELINE.md`
-§4); a fork adds them in the commit that gives it real ids. On your own machine the credentials go in the shell, never in a file.
+§4). A fork adds them in the commit that gives it real ids. On your own machine the credentials go in the shell, never in a file.
 
-**Every production deploy syncs the zone**, because `config/site.config.ts` declares a `zone` and `forge cf apply --commit` skips the zone step
-only when the site config declares none. While that block stays, each deploy fails without `CLOUDFLARE_ZONE_ID`. A fork with no routed zone yet
-removes the `zone` block from `config/site.config.ts`, together with `tests/unit/site.config.test.ts`, which fails without it.
+**Every production deploy syncs the zone**, because `config/site.config.ts` declares a `zone`. While that block stays, each deploy fails without
+`CLOUDFLARE_ZONE_ID`. A fork with no routed zone yet removes the `zone` block from `config/site.config.ts`, together with
+`tests/unit/site.config.test.ts`, which fails without it.
 
-**Route the Worker onto the zone in one commit**: `routes` in `wrangler.jsonc`, with `exposure: { require: "unroutable" }` relaxed in
-`config/steps.config.ts`, and `SITE_ORIGIN` in `src/app/config.ts` set to that origin. `config/site.config.ts` derives the allowed paths from
+**Route the Worker onto the zone in one commit.** Set `routes` in `wrangler.jsonc`, relax `exposure: { require: "unroutable" }` in
+`config/steps.config.ts`, and set `SITE_ORIGIN` in `src/app/config.ts` to that origin. `config/site.config.ts` derives the allowed paths from
 every route map. Before the first deploy, compare and write the rules from your shell:
 
 ```sh
@@ -149,7 +153,7 @@ bunx forge cf sync zone --commit   # write them
 
 **Sync the zone, then push, then deploy.** Allowing a route early is harmless; deploying a route the zone does not allow challenges every real
 visitor. Run it without `--commit` first, and confirm that every rule added in the dashboard reads `kept`. The token holds the zone permissions
-the deploy token table below lists. The rest, a code 10000 failure included, is forge's `src/tooling/cf/README.md`, section "Reconciling zone
+the deploy token table below lists. For the rest, such as a code 10000 failure, see forge's `src/tooling/cf/README.md`, section "Reconciling zone
 rules".
 
 <!-- feature:db:begin -->
@@ -193,12 +197,11 @@ bunx forge cf apply --commit
 ```
 
 Set the non-production branch deploy command to `bunx forge cf preview`. The `previews` block in `wrangler.jsonc` is empty, and a preview takes
-its vars and resource bindings from that block alone: fill it before turning previews on in Workers Builds (forge's `src/tooling/cf/README.md`,
-section "Deploying").
+its vars and resource bindings from that block alone. Fill it before you turn previews on in Workers Builds (forge's
+`src/tooling/cf/README.md`, section "Deploying").
 
-**A named environment keeps the chain of `secret status --env`, `sync --env --commit` and `deploy --env`**, because `forge cf apply` takes no
-`--env`. This app declares none but the local `dev` and `test`. Forge's `src/tooling/cf/README.md`, section "Running the checks in the deploy
-pipeline", gives the chain for `staging`.
+**`forge cf apply` takes no `--env`**, and this app declares no named environment but the local `dev` and `test`. To add one, follow the chain in
+forge's `src/tooling/cf/README.md`, section "Running the checks in the deploy pipeline".
 
 **The deploy token is user-scoped.** For `forge cf apply --commit` it holds:
 
@@ -208,8 +211,8 @@ pipeline", gives the chain for `staging`.
 | `Zone → Zone WAF → Edit` and `Zone → Dynamic Redirect → Edit`, with `Zone → Zone → Read` | the zone step |
 | Edit on each other resource type `wrangler.jsonc` declares, and `Workers CI → Write` | the sync step, as forge's `src/tooling/cf/README.md`, section "Setting up credentials", lists them |
 
-**The pipeline never deletes a secret.** To delete a stale one, run `forge cf sync --commit --prune` with its name, or `--prune-key` for a key
-root's slot or a key ring (forge's `src/tooling/cf/README.md`, section "Running the checks in the deploy pipeline").
+**The pipeline never deletes a secret.** To delete a stale one, run `forge cf sync --commit --prune` with its name. For a key
+root's slot or a key ring, use `--prune-key` (forge's `src/tooling/cf/README.md`, section "Running the checks in the deploy pipeline").
 
 `public/` is generated and gitignored, so never force a deploy past a failed asset build.
 
@@ -217,7 +220,7 @@ root's slot or a key ring (forge's `src/tooling/cf/README.md`, section "Running 
 
 **If the browser uses an origin that `SITE_ORIGIN` does not name, every form POST fails the origin check with a 403**, because
 `allowedOrigins` derives from it. `forge cf dev` sets `SITE_ORIGIN` to the origin it serves, or to a profile's `origin` in
-`.forge/settings.json`, as the devbox does; `FORGE_DEV_ORIGINS` under `dev.vars` admits a second origin (`WORKERS_PLATFORM.md` §4e).
+`.forge/settings.json`, as the devbox does. `FORGE_DEV_ORIGINS` under `dev.vars` admits a second origin (`WORKERS_PLATFORM.md` §4e).
 Production falls through to the literal in `src/app/config.ts`.
 
 **Nothing installs the browser.** The workspace image bakes Chromium and sets `CHROME_PATH`, which `playwright.config.ts` uses.

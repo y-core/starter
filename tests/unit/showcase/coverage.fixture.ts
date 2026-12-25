@@ -19,22 +19,20 @@ interface CoverageAxis {
 interface CoverageDemo {
   name: string;
   barrel: CoverageBarrel | "extra";
-  /** The catalog section that demonstrates it, or `PAGE_WIDE` for a component the shell or the app layout mounts. */
+  /** `PAGE_WIDE` for a component the shell or the app layout mounts. */
   section: string;
   where: string;
   axes: readonly CoverageAxis[];
 }
 
-/** What the rendered catalog demonstrates, and what it does not. @internal */
 export interface CoverageReport {
   covered: readonly string[];
   uncovered: readonly string[];
 }
 
-/** One coverage key the catalog does not yet demonstrate, and the task that owes it. @internal */
 export interface CoverageGap {
   key: string;
-  /** The ledger task that closes it. Mandatory and non-empty. */
+  /** A ledger task id, never empty. */
   owner: string;
 }
 
@@ -50,9 +48,7 @@ const PAGE_WIDE = "*";
 const MISSING_FILE = "tests/unit/showcase/coverage-missing.fixture.ts";
 const COMPONENTS_FILE = "src/showcase/views/components.tsx";
 
-// Bands nest, so a body runs to its own matching `</section>`: slicing at the next opening tag
-// would cut a parent's body off at its first child.
-/** Every catalog section body, keyed by its id. @internal */
+// Bands nest, so a body runs to its own matching `</section>`, not to the next opening tag.
 export function sectionBodies(html: string): Map<string, string> {
   const bodies = new Map<string, string>();
   const tags = [...html.matchAll(SECTION_TAG)];
@@ -94,20 +90,17 @@ function marked(body: string, marker: CoverageMarker): boolean {
   return new RegExp(marker.source).test(body);
 }
 
-/** Every key the manifest can produce — one per demo, one per axis. @internal */
 export function coverageKeys(demos: readonly CoverageDemo[]): readonly string[] {
   return demos.flatMap((demo) => [demoKey(demo), ...demo.axes.map((axis) => axisKey(demo, axis))]);
 }
 
-/** Splits the manifest into what the rendered catalog demonstrates and what it does not. @internal */
 export function coverageReport({ html, sectionIds, demos }: CoverageReportOptions): CoverageReport {
   const bodies = new Map(html.flatMap((page) => [...sectionBodies(page)]));
   const declared = new Set(sectionIds);
   const covered: string[] = [];
   const uncovered: string[] = [];
 
-  // `FlashContainer` and the layout's `Announcer` are mounted once per page outside every section, so
-  // section-scoping them would report a gap that is a property of the contract rather than of the catalog.
+  // Mounted once per page outside every section, so section-scoping them would report a gap the catalog cannot close.
   const wholePage = html.join("");
 
   for (const demo of demos) {
@@ -132,7 +125,6 @@ function markerPhrase(marker: CoverageMarker): string {
   return `markup matching /${marker.source}/`;
 }
 
-/** Says what the catalog must render for an uncovered key, and what to delete once it does. @internal */
 export function explainGap(key: string, demos: readonly CoverageDemo[]): string {
   const [head, tail] = key.split("#");
   const demo = demos.find((candidate) => demoKey(candidate) === head);
@@ -149,7 +141,6 @@ export function explainGap(key: string, demos: readonly CoverageDemo[]): string 
   return `${key} — ${site} renders no element with ${markerPhrase(axis.marker)}. Add one, then ${removal}`;
 }
 
-/** Says that an excused key is now covered and the excuse must go. @internal */
 export function explainStale(key: string): string {
   return `${key} is listed in COVERAGE_MISSING but the catalog now covers it. Delete the entry — the list only shrinks.`;
 }
@@ -182,7 +173,6 @@ function asChildLink(slot: string): CoverageAxis {
   return { axis: "asChild", value: "link", marker: { kind: "pattern", source: `<a [^>]*data-slot="(?:[^"]* )?${slot}(?:[ "])` } };
 }
 
-/** Every component the showcase owes a demo, and every axis that demo owes. @internal */
 export const demoCoverage: readonly CoverageDemo[] = [
   {
     name: "Accordion",
@@ -557,8 +547,7 @@ export const demoCoverage: readonly CoverageDemo[] = [
     barrel: "core",
     section: "skeleton",
     where: "SkeletonSection",
-    // Skeleton declares no variants at all — it is sized entirely by the caller's class, so the one
-    // thing there is to assert is that the block it always renders is present.
+    // Skeleton declares no variants: the one thing to assert is that the block it always renders is present.
     axes: [{ axis: "shape", value: "caller-sized", marker: { kind: "class", token: "motion-safe:animate-pulse" } }],
   },
   {

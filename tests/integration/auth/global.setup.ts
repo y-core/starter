@@ -27,7 +27,6 @@ async function waitForOk(url: string): Promise<void> {
   }
 }
 
-/** Waits for both Workers, then migrates the state each server cleared at start and provisions starter's client and accounts on auth-forge. */
 export default async function globalSetup(): Promise<void> {
   if (!authForgePresent) throw new Error(`test:integration: ${absentReason}`);
   rmSync(spentSteps, { force: true });

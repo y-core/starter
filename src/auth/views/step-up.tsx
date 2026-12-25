@@ -11,7 +11,6 @@ interface AuthStepUpViewProps {
   readonly stepUpHref: string;
 }
 
-/** The page a stale step-up is answered with in place of the redirect, linking to the step-up at the auth host. */
 export const AuthStepUpView: FC<AuthStepUpViewProps> = ({ content, stepUpHref }) => (
   <div class='mx-auto w-full max-w-2xl px-6 py-24'>
     <EmptyState>

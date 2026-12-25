@@ -237,7 +237,6 @@ describe("ShowcaseContent", () => {
   it("renders the dialog anatomy in trigger, header, body, footer order with a close in each end", async () => {
     const body = await bodyOf("dialog");
     expect([...body.matchAll(/data-slot="([^"]*)"/g)].map((match) => match[1])).toEqual([
-      // The band's purpose line, which links each alternative the catalog rules for.
       "link",
       "link",
       "dialog-trigger",
@@ -248,14 +247,12 @@ describe("ShowcaseContent", () => {
       "dialog-content",
       "dialog-footer",
       "dialog-close",
-      // The open, non-modal one: no trigger, because it is already showing.
       "dialog",
       "dialog-header",
       "dialog-title",
       "dialog-content",
       "dialog-footer",
       "dialog-close",
-      // The alert dialog: named by its title, described by its description, and dismissed only by a button or Escape.
       "dialog-trigger",
       "dialog",
       "dialog-header",
@@ -361,7 +358,6 @@ describe("ShowcaseContent", () => {
 
   it("gives each of the six boxes a different tone, in position order", async () => {
     const body = await bodyOf("toast");
-    // The first six only: the tone × appearance matrix below the grid emits its own toasts.
     expect(
       findTags(body, 'data-slot="toast"')
         .slice(0, 6)
@@ -433,7 +429,6 @@ describe("ShowcaseContent", () => {
     const classes = [...body.matchAll(/<button[^>]*>/g)].map((match) => readClasses(match[0]));
     const having = (...tokens: string[]) => classes.filter((list) => tokens.every((token) => list.includes(token))).length;
     expect({
-      // Five appearances in the tone matrix, plus resting, disabled and loading in the state grid.
       destructive: having("[--tone:var(--color-destructive)]"),
       iconSm: having("rounded-field", "w-control-sm", "px-0"),
       iconMd: having("rounded-field", "w-control-md", "px-0"),
@@ -449,7 +444,6 @@ describe("ShowcaseContent", () => {
     const body = await bodyOf("button");
     const tags = [...body.matchAll(/<button[^>]*>/g)].map((match) => match[0]);
     const toneOf = (tag: string) => readAttribute(tag, "class").match(/\[--tone:var\(--color-([a-z]+)\)\]/)?.[1] ?? null;
-    // The state grid is the section's last band: three tones by resting, disabled, loading.
     expect(tags.slice(-9).map((tag) => [toneOf(tag), /\sdisabled[\s>]/.test(tag), readAttributes(tag)["aria-busy"]])).toEqual([
       ["primary", false, undefined],
       ["foreground", false, undefined],

@@ -123,7 +123,6 @@ export const SHOWCASE_PAGES: Record<ShowcasePage, { label: string; needs: string
   },
 };
 
-/** The order the pages are offered in — the rail lists them, and nothing else orders pages. */
 export const PAGE_ORDER: ShowcasePage[] = ["index", "interactive", "runtime", "htmx", "turnstile", "chrome"];
 
 const GROUP_ORDER: ShowcaseGroup[] = [
@@ -465,7 +464,6 @@ const IconSection: FC = () => (
       <CoreIcon name='monitor' width={20} height={20} />
       <CoreIcon name='hamburger' width={20} height={20} />
       <CoreIcon name='close' width={20} height={20} />
-      {/* An icon carrying its own meaning: `aria-label` swaps the default `aria-hidden` for `role="img"`. */}
       <CoreIcon name='spinner' width={20} height={20} aria-label='Loading' />
     </div>
   </CatalogSection>
@@ -625,7 +623,6 @@ const FileInputSection: FC = () => (
         <CoreIcon name='upload' width={16} height={16} />
       </span>
     </div>
-    {/* The shared edge on a control that is not a button: the end cap and the field are one shape. */}
     <Join>
       <Button tone='neutral' appearance='outline' shape='icon' aria-label='Choose a file to upload'>
         <CoreIcon name='upload' width={16} height={16} />
@@ -1093,7 +1090,6 @@ const MeterSection: FC = () => (
       <Meter.Track id='show-meter-disk' value={0.72} low={0.3} high={0.8} optimum={0.2} />
       <Meter.Value>72% of 500 GB</Meter.Value>
     </Meter>
-    {/* No thresholds at all: the bare track, which is what a plain quantity looks like. */}
     <Meter>
       <Meter.Label for='show-meter-bare'>Battery</Meter.Label>
       <Meter.Track id='show-meter-bare' value={0.41} />
@@ -1289,7 +1285,6 @@ const DialogSection: FC = () => (
         <Dialog.Close for='show-dialog'>Close</Dialog.Close>
       </Dialog.Footer>
     </Dialog>
-    {/* `open` is the platform's non-modal spelling: no backdrop, no top layer, the page behind stays live. */}
     <Dialog id='show-dialog-inline' open titled class='max-w-sm'>
       <Dialog.Header>
         <Dialog.Title for='show-dialog-inline' class='text-foreground'>
@@ -1334,7 +1329,6 @@ const PopoverSection: FC = () => (
         { when: "offering a list of commands from a trigger", id: "menu" },
       ]}
     />
-    {/* `side=top` opens over whatever sits directly above the trigger, so this row keeps a gutter above it. */}
     <div class='mt-6 flex w-full flex-wrap items-start justify-between gap-4'>
       <Popover>
         <Popover.Trigger for='show-popover'>Details</Popover.Trigger>
@@ -1717,7 +1711,6 @@ const ToggleGroupSection: FC = () => (
   </CatalogSection>
 );
 
-// The sixth box is the live one — see `TOAST_CYCLE_SCOPE`.
 const TOAST_SAMPLES = [
   { position: "top-left", tone: "neutral", title: "Default", body: "A plain notification." },
   { position: "top-center", tone: "success", title: "Success", body: "Action completed." },
@@ -1985,7 +1978,6 @@ const PAGE_BODY: Record<ShowcasePage, FC<PageBodyProps>> = {
   chrome: ChromeBody,
 };
 
-/** One showcase page. @public */
 export const ShowcaseContent: FC<{ data: ShowcaseData; page?: ShowcasePage | undefined }> = ({ data, page = "index" }) => {
   const { turnstile, flash, csrfToken } = data;
   const { label, needs } = SHOWCASE_PAGES[page];

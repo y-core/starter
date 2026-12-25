@@ -32,7 +32,6 @@ describe("configStore — SITE_ORIGIN falls through to the literal", () => {
   });
 
   it("still refuses a secret the environment does not carry", () => {
-    // The origin gained a default; nothing else did. Each `APP_KEY` slot remains fail-closed.
     expect(() => configStore.get(envWithout("APP_KEY_A"))).toThrow();
   });
 });

@@ -1,10 +1,9 @@
-/** The base32 authenticator secret every provisioned account's confirmed TOTP app holds: a test fixture, piped to `forge auth user add`. */
+/** A base32 test fixture, piped to `forge auth user add`. */
 export const SEEDED_TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
 
-/** The provisioning URI an authenticator app enrolled with the seeded secret would read, at forge's SHA-1, six-digit, 30-second defaults. */
+/** At forge's SHA-1, six-digit, 30-second defaults. */
 export const seededTotpUri = `otpauth://totp/seeded?secret=${SEEDED_TOTP_SECRET}&algorithm=SHA1&digits=6&period=30`;
 
-/** Each provisioned account: an auth-forge administrator or not, and its role on starter's client. */
 export const SEEDED_USERS = {
   admin: { email: "admin@example.com", admin: true, role: "admin" },
   member: { email: "member@example.com", admin: false, role: "member" },

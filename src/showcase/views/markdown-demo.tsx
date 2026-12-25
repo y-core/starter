@@ -20,14 +20,11 @@ import { SHOW_SCOPES } from "../model/scope-contract";
 import type { MarkdownDemoData, ShowcaseTaskList } from "../model/types";
 import { CatalogPanel } from "./catalog";
 
-/** The element the preview action's fragment replaces the contents of. @public */
-export const SHOW_MARKDOWN_PREVIEW_ID = "show-markdown-preview";
+const SHOW_MARKDOWN_PREVIEW_ID = "show-markdown-preview";
 
-/** The form the task action's fragment replaces the contents of. @public */
-export const SHOW_MARKDOWN_TASKS_ID = "show-markdown-tasks";
+const SHOW_MARKDOWN_TASKS_ID = "show-markdown-tasks";
 
-/** The element the CodeMirror editor's posts replace the contents of. @public */
-export const SHOW_MARKDOWN_VIEWER_ID = "show-markdown-viewer";
+const SHOW_MARKDOWN_VIEWER_ID = "show-markdown-viewer";
 
 const renderedClass = cn(
   "markdown text-sm text-foreground [&_.callout]:space-y-2 [&_.callout]:rounded-lg [&_.callout]:border-s-4 [&_.callout]:p-4 [&_.callout-note]:border-status-info-border [&_.callout-note]:bg-status-info-subtle [&_.callout-note]:text-status-info-subtle-foreground [&_.callout-tip]:border-status-success-border [&_.callout-tip]:bg-status-success-subtle [&_.callout-tip]:text-status-success-subtle-foreground [&_.callout-title]:font-semibold [&_.callout-warning]:border-status-warning-border [&_.callout-warning]:bg-status-warning-subtle [&_.callout-warning]:text-status-warning-subtle-foreground [&_svg]:h-auto [&_svg]:max-w-full",
@@ -50,7 +47,6 @@ const paneHeadClass = cn(
   "flex min-h-12 w-full items-center border-b border-border bg-muted px-4 py-2 text-xs leading-normal font-medium text-muted-foreground",
 );
 
-/** The task form's contents: the source it was rendered from, the rendering with its boxes, and the tally. @public */
 export const MarkdownTasksFields: FC<{ tasks: ShowcaseTaskList }> = ({ tasks }) => (
   <>
     <input type='hidden' name='source' value={tasks.source} />
@@ -61,7 +57,6 @@ export const MarkdownTasksFields: FC<{ tasks: ShowcaseTaskList }> = ({ tasks }) 
   </>
 );
 
-/** The markdown page body: a source editor beside the preview it refreshes, the same split over a lazily loaded CodeMirror editor, then a task list that posts each tick. @public */
 export const MarkdownDemo: FC<{ data: MarkdownDemoData }> = ({ data }) => (
   <div class='mx-auto max-w-5xl min-w-0 flex-1 space-y-6 px-6 py-10 lg:px-10'>
     <h1 class='text-3xl font-bold text-balance text-foreground'>Markdown</h1>

@@ -235,7 +235,7 @@ test("8. the navbar's Sign in leaves for auth-forge's sign-in and returns to the
 
 test("9. the navbar's Sign up leaves for auth-forge's sign-up, and the new account returns signed in to the page it left", async ({ page }) => {
   const email = "redirect-newcomer@example.com";
-  // An invite-only client sends a new account to the access-denied page, as case 1 shows; an open one grants it `member`.
+  // An invite-only client sends a new account to the access-denied page; an open one grants it `member`.
   runForge(authForgeDir, ["auth", "client", "update", CLIENT_SLUG, "--tests", "--policy", "open", "--default-role", "member", "--yes"]);
   try {
     await page.goto(homeUrl);
@@ -255,7 +255,6 @@ test("9. the navbar's Sign up leaves for auth-forge's sign-up, and the new accou
 test("10. a stale-stepped administrator's change to /admin/backups is answered with Confirm it's you, which steps up at auth-forge and returns", async ({
   page,
 }) => {
-  // Case 4 withdrew the role.
   runForge(authForgeDir, ["auth", "client", "grant", CLIENT_SLUG, SEEDED_USERS.admin.email, "--role", "admin", "--tests"]);
   expect(await signInAtBackups(page, "admin")).toBe(200);
   // workerd's clock cannot be moved, so the parent session's step-up is backdated past starter's 15-minute window.
@@ -399,7 +398,7 @@ test("15. two tabs that start a sign-in at once both finish it, each back at the
 
   await submitSignIn(page, "admin");
   await expectSignedInAt(page, homeUrl);
-  // auth-forge recovers the stale form and forwards the session to its next: tests/seam/auth.test.ts, "a sign-in or sign-up form left open in a second tab".
+  // auth-forge recovers the stale form and forwards the session to its next.
   await other.getByLabel("Email address").fill(SEEDED_USERS.admin.email);
   await submitOnceArmed(other, "Send a code");
 

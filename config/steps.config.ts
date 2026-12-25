@@ -59,23 +59,19 @@ export const stepsConfig = defineStepsConfig({
   tiers: mergeTiers(
     mergeTiers(
       createCloudflareWorkerSteps({
-        // Pinned rather than left at `process.cwd()`, so every row addresses this repository whatever
-        // directory the gate was started from.
+        // Not the default `process.cwd()`, so every row addresses this repository whatever directory the gate starts in.
         root,
         sources: ["src/", "tests/", "config/", "playwright.config.ts"],
-        // `tests/workerd/` and `tests/browser/` are absent by design: each of their specs starts a real
-        // process, so they belong to the `scheduled` tier's `test:workerd` and `test:browser` rows instead.
+        // `tests/workerd/` and `tests/browser/` start real processes, so the `scheduled` tier runs them instead.
         testSets: [
           { label: "test:unit", sources: ["tests/unit/"] },
           { label: "test:seam", sources: ["tests/seam/"] },
         ],
         assetConfig: "config/assets.config.ts",
         workerConfig: "wrangler.jsonc",
-        // `"unroutable"` demands the values that keep this Worker off the public internet, not merely
-        // that they are stated. A fork opening a public route relaxes this in the same commit.
+        // Demands the values that keep this Worker off the public internet; a fork opening a public route relaxes it in the same commit.
         exposure: { require: "unroutable" },
-        // `main.ts` is the esbuild entry and so the only basename the Worker's tree may name inside a
-        // client directory; everything else there is bundled for the browser and has no server build.
+        // The esbuild entry is the only client module the Worker's tree may name.
         ssrBoundary: { clientDirs: CLIENT_DIRS, serverDirs: SERVER_DIRS, sources: ["src"], entryPoints: ["main.ts"] },
         ...OPT_INS,
         // `accepted` is `config/contrast.ts`, not forge's table: `custom.css` re-declares the gray ramp
@@ -92,16 +88,16 @@ export const stepsConfig = defineStepsConfig({
         // `design.sources` stays defaulted to `["src/"]`: the top-level `sources` above names `tests/`,
         // whose specs hold deliberately self-conflicting class literals `validate-class-order` would fail.
         design: { stylesheet: "src/assets/tailwind.css", cssDir: "src/assets" },
-        // `.oxfmtrc.json` ignores `**/*.md`, so this row is the only thing holding prose to a layout.
         markdown: MARKDOWN,
-        // No `jsx`: the row demands a per-file pragma pair, which duplicates the `jsxImportSource` this
-        // app's own `tsconfig.json` already states once for the whole tree.
+        // No `jsx`: the row demands a per-file pragma pair, duplicating the `jsxImportSource` that `tsconfig.json` states once.
       }),
       {
         static: [
-          // `FORGE_CONSUMPTION.md` §1d assigns this row to the app, which alone knows the directories the budget scans.
-          createCommentBudgetStep({ root, sources: ["src", "config", "tests"] }),
-          // The dead-code and discipline rows are opt-ins the preset does not carry; forge's gate README lists each in `static`.
+          createCommentBudgetStep({
+            root,
+            sources: ["src", "config", "tests", "scripts", "playwright.config.ts", ".types/forge.d.ts"],
+            coverTracked: true,
+          }),
           // No barrel-discipline row: app code imports declaring files, never an app `mod.ts`; only forge is reached by barrel.
           createUnusedExportsStep({
             root,
@@ -133,8 +129,7 @@ export const stepsConfig = defineStepsConfig({
         scheduled: [createCrossEngineStep()],
       },
     ),
-    // No `decisionsDir`: this app owns no governing prose, and naming a directory that does not exist
-    // is itself a failure here. `CLAUDE.md` and the front page are what the check reads by default.
+    // No `decisionsDir`: this app owns no governing prose, and naming a directory that does not exist is itself a failure.
     createWardenAppSteps({ root, packageName: pkg.name }),
   ),
 });

@@ -14,11 +14,10 @@ import { site, siteMeta } from "../model/site.content";
 
 interface LayoutProps {
   ctx: RenderContext;
-  /** Merged over `siteMeta`; the shell is the only caller, and a `ShellSlot` always resolves one. */
   meta: PageMeta;
   primaryNav: AppPrimaryNav;
   homeHref: string;
-  /** The content brings its own `<main>`, as forge's auth pages do, so the shell's region is a plain `div` and the page keeps one main landmark. */
+  /** Set where the content brings its own `<main>`, as forge's auth pages do, so the page keeps one main landmark. */
   contentOwnsMain: boolean;
   children?: JSXNode | undefined;
 }
@@ -44,7 +43,7 @@ export function Layout({ ctx, meta, primaryNav, homeHref, contentOwnsMain, child
           <link rel={link.rel} href={link.href} type={link.type} sizes={link.sizes} />
         ))}
 
-        {/* FOUC_SCRIPT before stylesheet to set data-theme-preference */}
+        {/* Ahead of the stylesheet, so the first paint already has `data-theme-preference`. */}
         <script nonce={nonce}>{markSafeHtml(FOUC_SCRIPT)}</script>
 
         <link rel='stylesheet' href={assets.path("css/main.css")} />

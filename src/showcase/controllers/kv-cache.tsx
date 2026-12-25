@@ -7,7 +7,6 @@ import { showcaseRouteMap } from "../routes";
 import { readKvCache } from "../services/kv-cache";
 import { KvCacheDemo } from "../views/kv-cache-demo";
 
-/** The KV cache page, reading its stamp through `getOrSet` under the configured TTL. */
 export const kvCacheController = definePage(showcaseRouteMap.kvCache, {
   loader: async (c, config) => {
     const reading = await readKvCache(c, { ttl: config.showcase.kvCacheTtl, now: Date.now });

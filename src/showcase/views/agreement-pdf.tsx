@@ -20,7 +20,6 @@ import {
 import type { Agreement } from "../model/types";
 import type { AgreementPdf } from "./types";
 
-/** The showcase agreement as a tagged PDF authored in JSX, with the base-14 options it is rendered and audited under. @public */
 export function agreementPdf(agreement: Agreement): AgreementPdf {
   return {
     document: {

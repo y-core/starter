@@ -19,14 +19,12 @@ const consoleLimitPolicy: RateLimitOptions<AppEnv> = { ...rateLimitPolicy, keySu
 
 type AuthRefusalPage = (c: AppContext<AppEnv>) => Response | Promise<Response>;
 
-/** The pages for the refusals auth renders itself: a signed-in visitor without the `admin` role, the auth host out of reach, and a stale step-up returning to `next`. */
 export interface AuthRefusalPages {
   readonly forbidden: AuthRefusalPage;
   readonly unavailable: AuthRefusalPage;
   readonly stepUp: (c: AppContext<AppEnv>, next: string) => Response | Promise<Response>;
 }
 
-/** Auth's part of the global chain: the cookie session, the navbar identity, the relying routes' guards and the admin pages' role gate. */
 export function createAuthMiddleware(kit: AuthKit, pages: AuthRefusalPages): MiddlewareContribution<AppEnv> {
   // `auth` is the auth host failing to answer for a signed-in visitor (`FORGE_ERRORS.md` §3e): an outage, never a refusal.
   const onRefuse: RefuseHook<AppEnv> = (c, refusal) => {

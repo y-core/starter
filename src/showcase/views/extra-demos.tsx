@@ -54,7 +54,6 @@ const FLASH_SAMPLE: FlashMessage[] = [
 
 const OOB_MARKUP = '<div hx-swap-oob="beforeend:#flash-container"> … </div>';
 
-/** The Flash channel demo — server-pushed messages into the page's toast container. @internal */
 export const FlashSection: FC<{ csrfToken?: string | undefined }> = ({ csrfToken }) => (
   <CatalogSection id='flash' title='Flash'>
     <CatalogNote>
@@ -91,7 +90,6 @@ export const FlashSection: FC<{ csrfToken?: string | undefined }> = ({ csrfToken
   </CatalogSection>
 );
 
-/** The `registerLazyImport()` demo — a module held back until its anchor enters the viewport. @internal */
 export const LazySection: FC = () => (
   <CatalogSection id='lazy' title='Lazy'>
     <Resumable name={LAZY_DEMO_SCOPE} class='w-full space-y-3'>
@@ -125,7 +123,6 @@ function rovingItemState(kind: RovingItem["kind"]): Record<string, string | bool
   return {};
 }
 
-/** The `mountRovingFocus` demo — one Tab stop over a vertical rail of items. @internal */
 export const RovingFocusSection: FC = () => (
   <CatalogSection id='roving-focus' title='Roving focus'>
     <CatalogPurpose
@@ -160,7 +157,6 @@ export const RovingFocusSection: FC = () => (
   </CatalogSection>
 );
 
-/** The `mountNavDrawer` demo — a disclosure that acts modal while it is open. @internal */
 export const NavDrawerSection: FC = () => (
   <CatalogSection id='nav-drawer' title='Nav drawer'>
     <CatalogPurpose
@@ -196,7 +192,6 @@ export const NavDrawerSection: FC = () => (
   </CatalogSection>
 );
 
-/** The `registerAfterTransitions` demo — a status line that waits for a fade to settle. @internal */
 export const AfterTransitionsSection: FC = () => (
   <CatalogSection id='after-transitions' title='registerAfterTransitions'>
     <Resumable name={TRANSITION_DEMO_SCOPE} class='w-full space-y-3'>

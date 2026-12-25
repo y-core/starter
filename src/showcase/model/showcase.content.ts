@@ -2,7 +2,6 @@ import type { DialogTopic } from "./types";
 import { EARLY_SECONDS, LATE_SECONDS, NARROW_TOLERANCE_SECONDS, WIDE_TOLERANCE_SECONDS } from "./web-bot-auth";
 import { STALE_SENDER_LAG_MS } from "./webhooks";
 
-/** The alert drawer's copy: a bottom sheet that interrupts for one decision. @internal */
 export const ALERT_DRAWER = {
   trigger: "Discard draft",
   title: "Discard this draft?",
@@ -11,7 +10,6 @@ export const ALERT_DRAWER = {
   confirm: "Discard",
 } as const;
 
-/** The alert dialog's copy: a modal that only Escape or a button closes. @internal */
 export const ALERT_DIALOG = {
   trigger: "Delete project",
   title: "Delete this project?",
@@ -20,20 +18,16 @@ export const ALERT_DIALOG = {
   confirm: "Delete",
 } as const;
 
-/** The disabled tab's label and the panel it pairs with. @internal */
 export const DISABLED_TAB = { label: "Archived", panel: "Archived projects are read-only, so this panel stays hidden." } as const;
 
-/** The note above the tone-surface matrix. @internal */
 export const TONE_SURFACE_NOTE =
   "resolveToneSurfaceClasses paints a surface in the same tone and appearance as resolveToneClasses, without the hover feedback, for a box the pointer cannot act on.";
 
-/** The flash-after-redirect demo's copy: the form's button and the message the next page shows. @internal */
 export const FLASH_REDIRECT = {
   submit: "Flash after a redirect",
   message: "Written by createFlash before the redirect, read once by this page.",
 } as const;
 
-/** The attachments page's copy: its heading, its two bands and the download link. @internal */
 export const PDF_ATTACHMENTS = {
   title: "PDF attachments",
   lede: "The invoice PDF carries its own JSON data as an attached file. This page renders that PDF and reads the file back out of it in the same request.",
@@ -52,7 +46,6 @@ export const PDF_ATTACHMENTS = {
   },
 } as const;
 
-/** The KV cache page's copy: its heading, the outcome it names, and the notice an unbound namespace shows. @internal */
 export const KV_CACHE = {
   title: "KV cache",
   lede: "getOrSet reads one key from the SHOWCASE_KV namespace and runs its factory only on a miss, writing the result under a TTL. Reload within the TTL for a hit.",
@@ -65,7 +58,6 @@ export const KV_CACHE = {
   },
 } as const;
 
-/** The R2 objects page's copy: its heading, the stored object's facts and the download link. @internal */
 export const R2_OBJECTS = {
   title: "R2 objects",
   lede: "The button writes a text object of its own to the SHOWCASE_BUCKET bucket under a key the server chooses. This page only reads it, signing a fresh expiring link with createSignedObjectUrl; the download route verifies the link before serveObject sends the object as an attachment.",
@@ -76,7 +68,6 @@ export const R2_OBJECTS = {
   empty: { title: "No object yet", description: "SHOWCASE_BUCKET holds no showcase object. Write one to see its facts and a signed link to it." },
 } as const;
 
-/** The D1 queries page's copy: its heading, the board, the note form, the SQL text of its key query and row loader, and the notices a call can leave. @internal */
 export const D1_QUERIES = {
   title: "D1 queries",
   lede: "Notes live in showcase_notes, a table this slice owns. A write files one row under a uuidv7 id in a guarded batch; a read takes a topic's newest ids through the topic index, then loads every row in one statement with createRowLoader.",
@@ -94,7 +85,6 @@ export const D1_QUERIES = {
   failed: { title: "The database call failed", description: "classifyD1Error classified the failure as" },
 } as const;
 
-/** The context page's copy: its heading, the facts its handler read, and the logged records. @internal */
 export const CONTEXT_LOGGING = {
   title: "Context & logging",
   lede: "The route's own middleware sets a createContextVar variable and swaps in a request logger whose channel keeps this request's records in memory. The handler reads the variable and matchedRoutePattern, logs one record carrying a demo email, and shows what the channel received after redaction.",
@@ -107,7 +97,6 @@ export const CONTEXT_LOGGING = {
   },
 } as const;
 
-/** The signing page's copy: its heading, then each primitive's panel and the rows it shows. @internal */
 export const SIGNING = {
   title: "Signing and sealing",
   lede: "Every result below is computed on the server for this request, and each primitive is shown with the verdicts it reaches: succeeding where it can, then refusing.",
@@ -178,7 +167,6 @@ export const SIGNING = {
   none: "None",
 } as const;
 
-/** The async dialog's body for each topic, which the dialog route loads when the dialog opens. @internal */
 export const HTMX_DIALOG_COPY: Readonly<Record<DialogTopic, { title: string; body: string }>> = {
   swap: {
     title: "Swapped in on open",
@@ -194,13 +182,10 @@ export const HTMX_DIALOG_COPY: Readonly<Record<DialogTopic, { title: string; bod
   },
 };
 
-/** The QR code demo's sample: the URL it encodes and the name it is announced by. @internal */
 export const QR_CODE_SAMPLE = { value: "https://example.com/showcase/ui", label: "QR code for https://example.com/showcase/ui" } as const;
 
-/** The copy demo's sample: the text written to the clipboard, and the second button's own label and spoken outcome. @internal */
 export const COPY_SAMPLE = { value: "bun add @y-core/forge", label: "Copy command", copied: "Command copied" } as const;
 
-/** The download demo's sample: the file it saves. @internal */
 export const DOWNLOAD_SAMPLE = {
   filename: "showcase-sample.txt",
   value: "Saved by DownloadButton from a blob: URL, with no server round trip.\n",

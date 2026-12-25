@@ -78,8 +78,8 @@ import {
 
 type ValueControl = Element & { value?: string | undefined };
 
-// Eager: `contextmenu` is not a delegated `SCOPE_EVENT`, so there is no `data-on-*` in the markup
-// for a lazy scope to resume on.
+// `eager` is set where setup must run before any `data-on-*` event, the only thing a lazy scope resumes on;
+// `contextmenu` is not among the events forge delegates.
 registerScope(SHOW_SCOPES.contextMenu, {
   eager: true,
   setup: ({ root, state }) => {
@@ -97,11 +97,8 @@ registerScope(SHOW_SCOPES.contextMenu, {
   },
 });
 
-// Eager: the keys are bound before the first keystroke, and a textarea stamps no `data-on-*` for a lazy
-// scope to resume on.
 registerScope(SHOW_SCOPES.markdown, { eager: true, setup: ({ root }) => mountMarkdownTextarea(root) });
 
-// Eager because `registerLazyImport` owns the waiting: CodeMirror is imported only once the editor pane is first seen.
 registerScope(SHOW_SCOPES.markdownViewport, {
   eager: true,
   setup: ({ root }) => {
@@ -123,7 +120,6 @@ registerScope(SHOW_SCOPES.markdownViewport, {
 
 registerScope(SHOW_SCOPES.toc, { eager: true, setup: ({ root }) => mountScrollSpy({ root }) });
 
-// Eager, and a demo device rather than a `Toast` behavior — `model/toast-contract.ts` says why.
 registerScope(TOAST_CYCLE_SCOPE, {
   eager: true,
   setup: ({ root }) => {
@@ -135,8 +131,6 @@ registerScope(TOAST_CYCLE_SCOPE, {
     const observerCtor = (win as Window & { MutationObserver?: typeof MutationObserver | undefined }).MutationObserver;
     if (typeof observerCtor !== "function") return;
 
-    // Cloned before the first cycle removes it: the node itself is what the toast scope deletes, and
-    // a template read afterwards would have nothing to read.
     const template = toast.cloneNode(true) as HTMLElement;
     let pending = 0;
 
@@ -162,8 +156,6 @@ registerScope(TOAST_CYCLE_SCOPE, {
   },
 });
 
-// Eager: the dots must already follow the strip when the reader presses the first one — there is no
-// earlier interaction for a lazy scope to resume on.
 registerScope(SHOW_SCOPES.carousel, {
   eager: true,
   setup: ({ root }) => {
@@ -264,8 +256,6 @@ registerScope(CUSTOMIZE_SCOPE, {
     createEffect(() => {
       const { dials, generated } = theme.value;
 
-      // One value per property, both modes inside it: the browser picks the branch, so nothing here
-      // has to notice the theme toggle rewriting `<html>`'s class list.
       for (const [name, value] of listScaleVars("gray", generated.gray)) set(html, name, value);
       for (const [name, value] of listScaleVars("accent", generated.accent)) set(html, name, value);
       set(html, RADIUS_PROPERTY, `${dials.radius ?? 10}px`);
@@ -303,13 +293,9 @@ registerScope(CUSTOMIZE_SCOPE, {
         if (readout != null) readout.textContent = `${dials[dial.field] ?? dial.fallback}${dial.unit}`;
       }
 
-      // The picker names the scheme on the page, so a lever dragged off a preset must move it to
-      // `custom`; which preset the dials name is derived, so it is painted and never stored.
       const picked = matchPreset(dials)?.id ?? PRESET_CUSTOM;
       if (picker !== null && picker.value !== picked) picker.value = picked;
 
-      // `formatSchemeCss` rebuilds the whole stylesheet text, and the effect runs once per dial input —
-      // so a drag paid for a dozen rebuilds nobody could read. Only the last one before paint is.
       pending = { generated, dials };
       if (frame === 0) frame = view.requestAnimationFrame(paintText);
     });
@@ -321,8 +307,6 @@ registerScope(CUSTOMIZE_SCOPE, {
     };
   },
   on: {
-    // Translating a preset into dial values is this page's business, not the control's
-    // (`UI_SSR_COMPONENTS.md` §2a).
     [PRESET_ACTION]: ({ el, state }) => {
       const preset = SCHEME_PRESETS.find((candidate) => candidate.id === (el as ValueControl).value);
       if (preset === undefined) return;
@@ -334,8 +318,6 @@ registerScope(CUSTOMIZE_SCOPE, {
   },
 });
 
-// Eager: a bound control stamps `data-field` and no `data-on-*`, so a lazy scope has nothing to
-// resume on.
 registerScope(CONTROLS_DEMO_SCOPE, {
   eager: true,
   setup: ({ root, state }) => {
@@ -408,8 +390,6 @@ registerScope(SHOW_SCOPES.filter, {
   },
 });
 
-// Eager because the deferral belongs to the module, not the scope: the observer has to be
-// watching before the panel is scrolled to, and `registerLazyImport` owns the waiting from there.
 registerScope(LAZY_DEMO_SCOPE, {
   eager: true,
   setup: ({ root }) => {
@@ -420,8 +400,6 @@ registerScope(LAZY_DEMO_SCOPE, {
       init: (mod, el) => mod.mountLazyPanel(el),
     });
 
-    // `onError` is the only channel a caller learns a failed attempt on, so the counter is written
-    // from there.
     let attempt = 0;
     const status = root.querySelector(`[data-ref='${LAZY_RETRY_STATUS_REF}']`);
     const stopRetry = registerLazyImport({
@@ -445,7 +423,6 @@ registerScope(LAZY_DEMO_SCOPE, {
   },
 });
 
-// Lazy: the button stamps `data-on-click`, which is exactly what a lazy scope resumes on.
 registerScope(TRANSITION_DEMO_SCOPE, {
   on: {
     [TRANSITION_TOGGLE]: ({ root }) => {

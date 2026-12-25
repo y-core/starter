@@ -100,17 +100,14 @@ function createHandlers(pages: WikiPages): MarkdownNodeHandlers {
 
 const RENDER_OPTIONS = { schema: SCHEMA, links: { rel: "nofollow noopener" }, headingOffset: 1, breaks: true } as const;
 
-/** Renders a showcase markdown source through the page's allowlist, resolving wiki links against `pages`. @public */
 export function renderShowcaseMarkdown(source: string, pages: WikiPages): SafeHtml {
   return markSafeHtml(renderMarkdownHtml(parseMarkdown(source, showcaseSyntax), { ...RENDER_OPTIONS, handlers: createHandlers(pages) }));
 }
 
-/** Renders a showcase markdown source as the CodeMirror viewport's `html` rendering, each top-level block anchored to its source line. @public */
 export function renderShowcaseViewportHtml(source: string, pages: WikiPages): string {
   return renderMarkdownHtml(parseMarkdown(source, showcaseSyntax), { ...RENDER_OPTIONS, handlers: createHandlers(pages), lineAnchors: true });
 }
 
-/** Renders a showcase markdown source with each task box a `task` field, counting the boxes and the ticked ones. @public */
 export function renderShowcaseTasks(source: string, pages: WikiPages): ShowcaseTaskList {
   const document = parseMarkdown(source, showcaseSyntax);
   const tasks = listTasks(document);
@@ -122,23 +119,20 @@ export function renderShowcaseTasks(source: string, pages: WikiPages): ShowcaseT
   };
 }
 
-/** Ticks the task boxes on `ticked` lines and unticks every other, or fails with the lines that hold no box. @public */
+/** Unticks every box off the `ticked` lines, and fails with the lines that hold no box. */
 export function tickShowcaseTasks(source: string, ticked: readonly number[]): Result<string, readonly number[]> {
   return setTasks(source, parseMarkdown(source, showcaseSyntax), new Set(ticked));
 }
 
-/** The longest source the preview action accepts. @public */
-export const MARKDOWN_SOURCE_MAX_LENGTH = 10_000;
+const MARKDOWN_SOURCE_MAX_LENGTH = 10_000;
 
-/** The preview action's form body. @public */
 export const MarkdownPreviewSchema = v.strictObject({ source: v.pipe(createFormMultilineText(), v.maxLength(MARKDOWN_SOURCE_MAX_LENGTH)) });
 
-/** The form field each task box posts its line under. @public */
-export const TASK_FIELD = "task";
+const TASK_FIELD = "task";
 
 const TaskLineSchema = v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), v.minValue(1));
 
-/** The task form's body: the source, and the line of each ticked box, which a form posts once or repeated. @public */
+/** A form posts one ticked box as a string and several as an array. */
 export const MarkdownTasksSchema = v.strictObject({
   source: MarkdownPreviewSchema.entries.source,
   [TASK_FIELD]: v.optional(
@@ -150,7 +144,6 @@ export const MarkdownTasksSchema = v.strictObject({
   ),
 });
 
-/** The document the editor opens on, exercising each construct the dialect adds. @public */
 export const MARKDOWN_SAMPLE = `# Markdown, rendered on the server
 
 Every element passes through an allowlist writer, so **nothing outside it can reach the page**.
@@ -173,7 +166,6 @@ Wiki links resolve against the showcase: [[Theme customizer]], [[Components|the 
 [^1]:Rendered after the document.
 `;
 
-/** The task list the task form opens on. @public */
 export const MARKDOWN_TASK_SAMPLE = `Release checklist
 
 - [x] Tag the release

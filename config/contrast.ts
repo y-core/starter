@@ -12,5 +12,4 @@ const BORDER: AcceptedContrastRow = {
     "decorative separation only — a hairline, a divider, a surface edge. It identifies no control and reports no state, so WCAG 1.4.11 does not bind. This app's ramp carries chroma where forge's is achromatic, which moves every figure and is why the row is re-measured here rather than inherited.",
 };
 
-/** Every pair no criterion binds, with this app's `--border` replacing the inherited one. @public */
 export const accepted: readonly AcceptedContrastRow[] = [BORDER, ...ACCEPTED_CONTRAST.filter((row) => row.token !== BORDER.token)];

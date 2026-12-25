@@ -2,7 +2,6 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { Button, EmptyState } from "@y-core/forge/ui/core";
 
-/** The page a navigation falls back to when the service worker cannot reach the network. */
 export function OfflineView({ homeHref }: { homeHref: string }) {
   return (
     <div class='mx-auto w-full max-w-2xl px-6 py-24'>

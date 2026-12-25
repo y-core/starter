@@ -7,10 +7,8 @@ import { cn, Link } from "@y-core/forge/ui/core";
 import { SHOWCASE_PATHS } from "../model/paths";
 import type { CatalogAlternative, ShowcasePage } from "./types";
 
-/** The bands the table of contents reads in — a catalog entry names one, and nothing else groups. */
 export type ShowcaseGroup = "Primitives" | "Forms & Controls" | "Bound Controls" | "Interaction & Overlay" | "Feedback" | "Chrome" | "Behavior";
 
-/** Every catalog entry, keyed by the kebab-cased name of the component it shows. */
 export const SECTIONS: { id: string; label: string; group: ShowcaseGroup; page: ShowcasePage }[] = [
   { id: "accordion", label: "Accordion", group: "Behavior", page: "index" },
   { id: "alert", label: "Alert", group: "Feedback", page: "interactive" },
@@ -112,10 +110,8 @@ const CatalogHeading: FC<{ children: unknown }> = ({ children }) => (
   <h2 class='border-b border-border pb-2 text-base font-semibold text-foreground'>{children}</h2>
 );
 
-/** A row of specimens, wrapping — the shape a band takes when its children are variants of one thing. @internal */
 export const CatalogRow: FC<{ children: unknown }> = ({ children }) => <div class='flex flex-wrap items-start gap-4'>{children}</div>;
 
-/** One catalog band: an anchored section headed by its component's name. @internal */
 export const CatalogSection: FC<CatalogSectionProps> = ({ id, title, children }) => (
   <section id={id} class='scroll-mt-24 space-y-4'>
     <CatalogHeading>{title}</CatalogHeading>
@@ -123,7 +119,6 @@ export const CatalogSection: FC<CatalogSectionProps> = ({ id, title, children })
   </section>
 );
 
-/** The same band, for a demo that is one column rather than a row of specimens. @internal */
 export const CatalogStack: FC<CatalogSectionProps> = ({ id, title, children }) => (
   <section id={id} class='scroll-mt-24 space-y-4'>
     <CatalogHeading>{title}</CatalogHeading>
@@ -133,10 +128,8 @@ export const CatalogStack: FC<CatalogSectionProps> = ({ id, title, children }) =
 
 // `w-full` and no cap: a band is a flex row, and an item measured at a cap leaves room on its line
 // for the next specimen to land beside the sentence.
-/** A band's own note — a line about the specimens, on a row of its own. @internal */
 export const CatalogNote: FC<{ children: unknown }> = ({ children }) => <p class='w-full text-sm text-pretty text-muted-foreground'>{children}</p>;
 
-/** A titled column within a band, for a demo read as two things side by side. @internal */
 export const CatalogGroup: FC<{ title: string; children: unknown }> = ({ title, children }) => (
   <div class='min-w-56 flex-1 space-y-2'>
     <h3 class='text-sm font-semibold text-foreground'>{title}</h3>
@@ -144,7 +137,6 @@ export const CatalogGroup: FC<{ title: string; children: unknown }> = ({ title, 
   </div>
 );
 
-// Varied so a band with three alternatives does not read as a list of identical clauses.
 const ALTERNATIVE_VERDICT = ["is likely more useful", "is the better choice", "is the better fit"] as const;
 
 function sectionHref(id: string): string {
@@ -154,10 +146,7 @@ function sectionHref(id: string): string {
 
 const sectionLabel = (id: string): string => SECTIONS.find((entry) => entry.id === id)?.label ?? id;
 
-/** What a band's component is best at, and which neighbor answers the jobs it does not. @internal */
 export const CatalogPurpose: FC<{ id: string; best: string; instead: readonly CatalogAlternative[] }> = ({ id, best, instead }) => (
-  // `tone='secondary'` keeps every link on the same muted step as the sentence around it: the line is
-  // a note, and the underline is enough of an affordance without a second color in it.
   <CatalogNote>
     {sectionLabel(id)} is best when {best}.{" "}
     {instead.map((alternative, index) => (
@@ -174,14 +163,12 @@ export const CatalogPurpose: FC<{ id: string; best: string; instead: readonly Ca
   </CatalogNote>
 );
 
-/** A demo's facts list: each label beside its value from `sm` up, stacked below it. @internal */
 export const factsClass = cn("grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]");
 
 interface CatalogPanelProps extends CatalogSectionProps {
   description: string;
 }
 
-/** A card-shaped band: a heading, a line saying what it demonstrates, and the demo itself. @internal */
 export const CatalogPanel: FC<CatalogPanelProps> = ({ id, title, description, children }) => (
   <section id={id} class='scroll-mt-24 space-y-4 rounded-2xl border border-border bg-card p-6'>
     <div>

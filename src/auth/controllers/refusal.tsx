@@ -10,7 +10,6 @@ import { authRelyingRouteMap } from "../routes";
 import { AuthRefusalView } from "../views/refusal";
 import { AuthStepUpView } from "../views/step-up";
 
-/** The pages auth's guards answer with: 403 for a visitor without the `admin` role, linking to `accountUrl`, 503 while the auth host is out of reach, and 403 linking a stale step-up to the auth host and back to `next`. */
 export function createAuthRefusalPages(accountUrl: string): AuthRefusalPages {
   return {
     forbidden: (c) =>

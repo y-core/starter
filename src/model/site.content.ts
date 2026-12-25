@@ -11,7 +11,6 @@ export const site = {
 
 // The origin is a parameter rather than a read: `canonical` and `og.image` must be absolute and
 // forge derives neither, because a Worker behind a proxy sees a `c.url` that is not the public one.
-/** The base every page's own descriptor is merged over — the site speaking for itself. */
 export function siteMeta(baseUrl?: string): PageMeta {
   const home = baseUrl === undefined ? undefined : `${baseUrl}/`;
   return {

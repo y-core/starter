@@ -10,7 +10,6 @@ import { content } from "../model/contact.content";
 import { contactRouteMap } from "../routes";
 import { ContactSection } from "../views/section";
 
-/** Renders the home page's contact section, carrying a token minted for the route its form posts to. */
 export async function renderContactSection(c: ForgeAppContext<AppEnv>): Promise<JSXNode> {
   const submitHref = contactRouteMap.submit.href();
   const csrfToken = await issueCsrfToken(c, submitHref);

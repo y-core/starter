@@ -8,7 +8,6 @@ export const LANGUAGES = ["auto", "en", "de", "fr", "es", "ja", "ar"] as const;
 
 // A fixed list rather than a free-text sitekey: a key off the query string would be an attacker's
 // widget rendered under this origin's name, and no demonstration needs that.
-/** The key every band other than the playground renders, and the playground's own default. @public */
 export const TURNSTILE_PASS_KEY: TurnstileTestKey = {
   id: "pass",
   siteKey: "1x00000000000000000000AA",
@@ -16,7 +15,6 @@ export const TURNSTILE_PASS_KEY: TurnstileTestKey = {
   note: "The widget renders and clears itself.",
 };
 
-/** Cloudflare's dummy sitekeys — the only keys the playground offers. @public */
 export const TURNSTILE_TEST_KEYS: readonly TurnstileTestKey[] = [
   TURNSTILE_PASS_KEY,
   {
@@ -34,10 +32,8 @@ export const TURNSTILE_TEST_KEYS: readonly TurnstileTestKey[] = [
   { id: "invisible", siteKey: "1x00000000000000000000BB", label: "Invisible — always passes", note: "Nothing is drawn; the token arrives anyway." },
 ];
 
-/** The action the verify route requires a token to carry, and so the widget's `data-action` by default. @public */
 export const TURNSTILE_VERIFY_ACTION = "playground";
 
-/** What the page renders when the query string says nothing. @public */
 export const TURNSTILE_DEMO_DEFAULTS: TurnstileDemoOptions = {
   key: "pass",
   size: "normal",
@@ -58,7 +54,6 @@ function pick<T extends string>(params: URLSearchParams, name: string, allowed: 
   return allowed.find((value) => value === raw) ?? fallback;
 }
 
-/** Reads the playground's options off the query string, rejecting anything the controls cannot produce. @public */
 export function loadTurnstileOptions(params: URLSearchParams): TurnstileDemoOptions {
   const key = TURNSTILE_TEST_KEYS.find((candidate) => candidate.id === params.get("key"));
   const action = params.get("action") ?? TURNSTILE_DEMO_DEFAULTS.action;

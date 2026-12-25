@@ -295,7 +295,6 @@ const ChromeDockSection: FC = () => (
   </CatalogSection>
 );
 
-/** The chrome band: the configuration-driven Toolbar, Navbar and Dock. @internal */
 export const ChromeDemos: FC = () => (
   <div class='space-y-10'>
     <ChromeDockSection />

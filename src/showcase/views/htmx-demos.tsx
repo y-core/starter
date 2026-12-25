@@ -17,21 +17,19 @@ import { SHOWCASE_PATHS } from "../model/paths";
 import type { DialogData, FeedData, HeadersData, OobData, ValidateFormData } from "../model/types";
 import { CatalogNote, CatalogPanel } from "./catalog";
 
-/** @public */ export const SHOW_FEED_ID = "show-feed";
-/** @public */ export const SHOW_DIALOG_ID = "show-async-dialog";
-/** @public */ export const SHOW_DIALOG_BODY_ID = "show-async-dialog-body";
-/** @public */ export const SHOW_OOB_LOG_ID = "show-oob-log";
-/** @public */ export const SHOW_OOB_BADGE_ID = "show-oob-badge";
-/** @public */ export const SHOW_VALIDATE_FORM_ID = "show-validate-form-result";
-/** @public */ export const SHOW_HEADERS_ID = "show-headers-result";
-/** @public */ export const SHOW_HEADERS_EVENT = "show-headers-stepped";
+export const SHOW_FEED_ID = "show-feed";
+export const SHOW_DIALOG_ID = "show-async-dialog";
+export const SHOW_DIALOG_BODY_ID = "show-async-dialog-body";
+export const SHOW_OOB_LOG_ID = "show-oob-log";
+export const SHOW_OOB_BADGE_ID = "show-oob-badge";
+export const SHOW_VALIDATE_FORM_ID = "show-validate-form-result";
+export const SHOW_HEADERS_ID = "show-headers-result";
+export const SHOW_HEADERS_EVENT = "show-headers-stepped";
 
-/** The success message the validation-errors form answers when both fields pass. @public */
-export const VALIDATE_FORM_SUCCESS = "Looks good — nothing was saved.";
+const VALIDATE_FORM_SUCCESS = "Looks good — nothing was saved.";
 
 const feedRowClass = cn("rounded-lg border border-border bg-card px-3 py-2 text-sm text-card-foreground");
 
-/** One page of the infinite list's rows; the last row of a page before the end loads the next when revealed. @public */
 export const FeedFragment: FC<{ data: FeedData }> = ({ data }) => {
   const { items, next } = data;
   return (
@@ -52,7 +50,6 @@ export const FeedFragment: FC<{ data: FeedData }> = ({ data }) => {
   );
 };
 
-/** The async dialog's body for one topic. @public */
 export const DialogBodyFragment: FC<{ data: DialogData }> = ({ data }) => (
   <>
     <h3 class='text-sm font-semibold text-foreground'>{data.title}</h3>
@@ -60,7 +57,6 @@ export const DialogBodyFragment: FC<{ data: DialogData }> = ({ data }) => (
   </>
 );
 
-/** Two out-of-band elements: a row appended to the log and the badge replaced whole. @public */
 export const OobFragment: FC<{ data: OobData }> = ({ data }) => (
   <>
     <div {...createOobAppendAttrs(`#${SHOW_OOB_LOG_ID}`)}>
@@ -72,14 +68,12 @@ export const OobFragment: FC<{ data: OobData }> = ({ data }) => (
   </>
 );
 
-/** The validation-errors form's result: every failed field's message, or the success banner. @public */
 export const ValidateFormFragment: FC<{ data: ValidateFormData }> = ({ data }) => (
   <>{data.errors.length > 0 ? renderValidationErrors(data.errors) : renderSuccess(VALIDATE_FORM_SUCCESS)}</>
 );
 
 const shown = (value: string) => (value === "" ? "—" : value);
 
-/** The `HX-*` request headers the response-headers route read, beside the step it pushed. @public */
 export const HeadersFragment: FC<{ data: HeadersData }> = ({ data }) => {
   const rows: readonly [string, string][] = [
     ["Step", data.step],
@@ -103,7 +97,6 @@ export const HeadersFragment: FC<{ data: HeadersData }> = ({ data }) => {
   );
 };
 
-/** Infinite scroll demo: the list loads its next page as its last row scrolls into view. @public */
 export const InfiniteScrollSection: FC = () => (
   <CatalogPanel id='demo-infinite-scroll' title='Infinite Scroll' description='Scroll the list — its last row loads the next page via HTMX GET.'>
     <ul id={SHOW_FEED_ID} class='max-h-64 space-y-2 overflow-y-auto rounded-xl border border-border p-2'>
@@ -115,7 +108,6 @@ export const InfiniteScrollSection: FC = () => (
   </CatalogPanel>
 );
 
-/** Async dialog demo: each trigger opens the dialog and loads its body. @public */
 export const AsyncDialogSection: FC = () => (
   <CatalogPanel id='demo-async-dialog' title='Async Dialog' description='Open a topic — the dialog opens at once and its body loads via HTMX GET.'>
     <div class='flex flex-wrap gap-3'>
@@ -152,7 +144,6 @@ export const AsyncDialogSection: FC = () => (
   </CatalogPanel>
 );
 
-/** Out-of-band demo: one response appends to a log and replaces a badge elsewhere on the page. @public */
 export const OobSection: FC = () => (
   <CatalogPanel id='demo-oob' title='Out-of-band Swaps' description='Add an item — one response updates the log and the badge via HTMX GET.'>
     <div class='flex flex-wrap gap-3'>
@@ -172,7 +163,6 @@ export const OobSection: FC = () => (
   </CatalogPanel>
 );
 
-/** Validation errors demo: the form answers 422 with every failed field, or 200 with a success banner. @public */
 export const ValidationErrorsSection: FC = () => (
   <CatalogPanel
     id='demo-validation-errors'
@@ -203,7 +193,6 @@ export const ValidationErrorsSection: FC = () => (
   </CatalogPanel>
 );
 
-/** Response headers demo: each step pushes its URL and fires an event that a listener turns into a toast. @public */
 export const ResponseHeadersSection: FC = () => (
   <CatalogPanel
     id='demo-response-headers'

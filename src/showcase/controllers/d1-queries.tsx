@@ -28,7 +28,6 @@ async function failedBoard(c: AppContext<AppEnv>, topic: NoteTopic, failure: D1F
   return createFragmentResponse(await renderToString(board), 503);
 }
 
-/** The D1 queries page: a topic's newest notes read through the key query and the row loader, or 503 naming how the read failed. */
 export function createD1QueriesController() {
   return definePage(showcaseRouteMap.d1Queries, {
     cache: "no-store",
@@ -58,7 +57,6 @@ export function createD1QueriesController() {
   });
 }
 
-/** The note form's action: files the note and answers the board, 409 with the board when the note is a duplicate, or 503 naming how D1 failed. */
 export function createD1QueriesWriteController() {
   return defineAction(showcaseRouteMap.d1QueriesWrite, {
     schema: NoteFormSchema,

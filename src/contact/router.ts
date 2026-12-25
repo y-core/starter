@@ -10,12 +10,10 @@ import { createContactAction } from "./controllers/submit";
 import { content } from "./model/contact.content";
 import { contactRouteMap } from "./routes";
 
-/** Mounts the contact slice on the app, its submissions mailed through `mailer`, MailChannels when none is given. */
 export function registerContact(app: Forge<AppEnv>, mailer?: Mailer): void {
   app.map(contactRouteMap, createController(contactRouteMap, { actions: { submit: createContactAction(mailer) } }));
 }
 
-/** The contact slice's bar and footer links. */
 export const contactNav: AppNavContribution<"contact"> = {
   items: [{ label: "Contact", href: "contact" }],
   // The bar is in the shared layout, so a bare `#contact` would point at nothing off the home page.
@@ -23,7 +21,6 @@ export const contactNav: AppNavContribution<"contact"> = {
   footer: [{ label: "Contact", href: "contact" }],
 };
 
-/** The contact slice's hero calls to action and home section. */
 export const contactHome: { home: readonly HomeContribution[] } = {
   home: [
     {

@@ -11,7 +11,6 @@ import { agreementPdf } from "../views/agreement-pdf";
 import { invoicePdf } from "../views/invoice-pdf";
 import { reportPdf } from "../views/report-pdf";
 
-/** Serves the showcase invoice inline as a PDF rendered in the base-14 faces. */
 export function createInvoicePdfController() {
   const { document, options } = invoicePdf(summarizeInvoice(SHOWCASE_INVOICE));
   const renderer = createPdfRenderer(options);
@@ -25,7 +24,6 @@ export function createInvoicePdfController() {
   });
 }
 
-/** Serves the showcase report inline as a tagged multi-page PDF, drawing the artwork the asset build wrote. */
 export function createReportPdfController() {
   const disposition = new ContentDisposition({ type: "inline", filename: "render-report.pdf" }).toString();
   return definePage(showcaseRouteMap.pdfReport, {
@@ -40,7 +38,6 @@ export function createReportPdfController() {
   });
 }
 
-/** Serves the showcase agreement inline as a tagged PDF authored through the PDF JSX runtime. */
 export function createAgreementPdfController() {
   const { document, options } = agreementPdf(SHOWCASE_AGREEMENT);
   const renderer = createPdfRenderer(options);

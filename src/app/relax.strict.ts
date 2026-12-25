@@ -1,4 +1,4 @@
 import type { DevWiring } from "./types";
 
-/** The wiring every build but `forge cf dev` resolves `#app/relax` to, which adds nothing. */
+/** What every build but `forge cf dev` resolves `#app/relax` to. */
 export const devWiring = (): DevWiring => ({ csp: {} });

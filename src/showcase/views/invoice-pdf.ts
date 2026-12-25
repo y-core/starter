@@ -5,7 +5,6 @@ import { formatEuro } from "../model/invoice";
 import type { InvoiceSummary } from "../model/types";
 import type { InvoicePdf } from "./types";
 
-/** The showcase invoice as a PDF document, with the base-14 options it is rendered and audited under. @public */
 export function invoicePdf(summary: InvoiceSummary): InvoicePdf {
   const title = `Invoice ${summary.number}`;
   return {
@@ -38,7 +37,6 @@ export function invoicePdf(summary: InvoiceSummary): InvoicePdf {
   };
 }
 
-/** The showcase invoice as a PDF carrying one data file as an attachment. @public */
 export function attachedInvoicePdf(summary: InvoiceSummary, data: PdfAttachment): InvoicePdf {
   const { document, options } = invoicePdf(summary);
   return { document, options: { ...options, attachments: [data] } };

@@ -42,12 +42,10 @@ function mount(el: Element, statusRef: string, loaded: string): void {
   if (el.querySelector("ul") === null) el.appendChild(createLazyPanel(el));
 }
 
-/** Marks the lazy demo panel as loaded and renders the module's payload into it. @internal */
 export function mountLazyPanel(el: Element): void {
   mount(el, LAZY_DEMO_STATUS_REF, LAZY_DEMO_LOADED);
 }
 
-/** The same payload, for the anchor whose earlier attempts rejected. @internal */
 export function mountRetryPanel(el: Element): void {
   mount(el, LAZY_RETRY_STATUS_REF, lazyRetryLoaded);
 }

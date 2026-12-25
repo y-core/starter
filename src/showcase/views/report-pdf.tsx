@@ -58,7 +58,6 @@ function sectionOf(section: ReportSection, figures: PdfContent): PdfContent {
   );
 }
 
-/** The showcase report as a tagged multi-page PDF, with the base-14 options it is rendered and audited under. @public */
 export function reportPdf(report: Report, artwork: ReportArtwork): ReportPdf {
   const palette = createPdfPalette(report.inks);
   if (!palette.ok) throw new Error(`showcase report palette: ${palette.error.message}`);

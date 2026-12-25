@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-A Cloudflare Workers application on `@y-core/forge` — the fleet's **starter**, and its proof that the shared library is sufficient for a Worker app
-on its own: fetch-router, Tailwind v4 and HTMX, rendered SSR. While `config/features.config.ts` exists, this working tree is the
+A Cloudflare Workers application on `@y-core/forge`: the fleet's **starter**, and its proof that the shared library alone is sufficient for a Worker
+app. It uses fetch-router, Tailwind v4 and HTMX, rendered SSR. While `config/features.config.ts` exists, this working tree is the
 **demonstrator**: the starter plus the optional features that manifest lists.
 
 The rules are the governing documents: the canon, which ships in the installed package under `warden/canon/` (`warden/CATALOGUE.md` lists it),
@@ -9,6 +9,8 @@ and forge's consumer docs in the installed package's `docs/`. Cite the canon by 
 adds no governing document and keeps no `docs/` and no register**, because it owns no ruling another repository would cite. A ruling that binds
 only this app is a budgeted comment at the code it governs, and one that would bind every forge app is filed against forge. Put each fact in its
 one home (`AGENT_GUIDE.md` §8).
+
+**An export whose name and type say everything carries no TSDoc, and no comment carries a `@public` or `@internal` tag.**
 
 Agents are `cc-plan` → `cc-dev` → `cc-test`, with `cc-doc`, `cc-tester`, `cc-prereview` and `cc-reviewer`. A task moved to review ends with the
 `handoff` skill, which records its scope, `uncommitted` or `HEAD~<n>..HEAD`, and dispatches `cc-reviewer` to review it in place. On a clean verdict
@@ -37,30 +39,26 @@ that every later tier fails. `verify:scheduled` belongs to the release command a
 asked for. `warden check --diff HEAD` runs the register's review patterns over the uncommitted change.
 
 Use `bun lint` (not `oxlint` or `eslint`), `bun fmt` (not `prettier` or `oxfmt`), `bun check` (not `tsc`), and the hand-written `.types/`
-stubs — never `bun-types`, which overrides DOM's `fetch` type. `bun run dev` (`scripts/dev.ts`) starts the Workers the app's bindings reach,
-then builds assets and starts `forge cf dev`, passing it any flags after `--`; `bun run build:assets` is the production asset build.
+stubs — never `bun-types`, which overrides DOM's `fetch` type. `bun run dev` starts the Workers the app's bindings reach, then builds assets and
+starts `forge cf dev`, passing it any flags after `--`.
 
-**`@y-core/forge` is the released tarball `bun i` installs, and nothing else.** To work on forge and this app together, `bun run dev:forge` packs
-`/src/forge` as it would publish and extracts the tarball over `node_modules/@y-core/forge`; re-run it after every `bun i` and every forge edit,
-and undo it with `bun i`.
-Never point the dependency at a `codeload.github.com` snapshot, which ships forge's tests and configs, or at a `file:` directory, whose symlinks
-an editor outside the container cannot follow.
+**`@y-core/forge` is the released tarball `bun i` installs, and nothing else.** To work on forge and this app together, run `bun run dev:forge`,
+which extracts a packed `/src/forge` over `node_modules/@y-core/forge`. Re-run it after every `bun i` and every forge edit, and undo it with
+`bun i`. Never point the dependency at a `codeload.github.com` snapshot, which ships forge's tests and configs, or at a `file:` directory, whose
+symlinks an editor outside the container cannot follow.
 
 ## Architecture
 
 **One composition root.** `createWorker` in `src/worker.ts` (`APP_ARCHITECTURE.md` §1) is built per isolate from the first request's `env`;
 a test builds its own against the env it drives and reaches `app.request`. What development adds comes through `#app/relax`: its `forge-dev`
 target is `src/app/relax.dev.ts` and its `default` is `src/app/relax.strict.ts` (`APP_ARCHITECTURE.md` §1c). **A `*.dev.ts` module is what only
-that target mounts**, and `validate-dev-boundary` and `validate-dev-bundle` keep every one out of a deploy. An enumerable fact is read off the
-file that owns it: routes in `src/routes.ts`, config in `src/app/config.ts`, bindings in `wrangler.jsonc`, the guard chain in
-`src/app/middleware.ts`, tokens in `src/assets/tailwind.css`.
+that target mounts**, and `validate-dev-boundary` and `validate-dev-bundle` keep every one out of a deploy.
 
 - **Optional features are vertical slices, and `config/features.config.ts` is their one list while it exists.** Each owns its `src/<feature>/`,
-  which mirrors the layer names inside itself, and its specs in `tests/<set>/<feature>/`, plus the lines in the seam files the manifest names, each
-  ending in a `feature:<feature>` comment or inside a `begin`/`end` region. `bunx forge curate --list` prints the graph. The core never imports a
-  slice, save the `crossings` in `config/steps.config.ts`, which `validate-import-boundary` holds. A slice joins any config entries into
-  `src/app/config.ts` by an `Object.assign` statement, and contributes through the nav, the `home` slot, the health checks and the
-  `MiddlewareContribution` list that `src/worker.ts` builds.
+  which mirrors the layer names inside itself, and its specs in `tests/<set>/<feature>/`. It also owns lines in the seam files the manifest names,
+  each ending in a `feature:<feature>` comment or inside a `begin`/`end` region. The core never imports a slice, save the `crossings` in
+  `config/steps.config.ts`. A slice joins any config entries into `src/app/config.ts` by an `Object.assign` statement. It contributes through the
+  nav, the `home` slot, the health checks and the `MiddlewareContribution` list that `src/worker.ts` builds.
 
 <!-- feature:showcase:begin -->
 
@@ -70,15 +68,13 @@ file that owns it: routes in `src/routes.ts`, config in `src/app/config.ts`, bin
 <!-- feature:showcase:end -->
 <!-- feature:contact:begin -->
 
-- **`src/contact/`**: the enquiry form, and the enquiry it composes and hands to the email slice.
+- **`src/contact/`** composes the enquiry; the email slice delivers it.
 
 <!-- feature:contact:end -->
 <!-- feature:email:begin -->
 
-- **`src/email/`**: the mailer, forge's MailChannels transport signed with this deployment's sender
-  name, and the `EMAIL_*` configuration; `src/app/relax.dev.ts` mounts its dev mailer. The armed dev build
-  delivers no mail: it sends into forge's dev mailbox at `/__dev/mail`, read with the
-  `DEV_MAILBOX_TOKEN` bearer.
+- **`src/email/`**: the armed dev build delivers no mail. It sends into forge's dev mailbox at `/__dev/mail`,
+  read with the `DEV_MAILBOX_TOKEN` bearer.
 
 <!-- feature:email:end -->
 <!-- feature:turnstile:begin -->
@@ -90,37 +86,34 @@ file that owns it: routes in `src/routes.ts`, config in `src/app/config.ts`, bin
 <!-- feature:turnstile:end -->
 <!-- feature:auth:begin -->
 
-- **`src/auth/`**: the relying half of central auth over forge's `createAuthRelying` kit (`AUTH_CENTRAL.md`
-  in forge's docs). Accounts, sign-in, passkeys and the first administrator live on the auth host
-  `AUTH_ISSUER` names, reached over the `AUTH` service binding, and every URI handed to it is built on
-  `SITE_ORIGIN`. `src/worker.ts` hands `createAuthMiddleware` the kit and the refusal pages, so the middleware
-  imports no controller, and runs the kit's deletion pull on the worker module's `scheduled` member.
+- **`src/auth/`**: the relying half of central auth (`AUTH_CENTRAL.md` in forge's docs). Accounts, sign-in,
+  passkeys and the first administrator live on the auth host `AUTH_ISSUER` names, reached over the `AUTH`
+  service binding. `src/worker.ts` hands `createAuthMiddleware` the refusal pages, so the middleware imports
+  no controller.
 
 <!-- feature:auth:end -->
 <!-- feature:db:begin -->
 
-- **`src/db/`**: the `DB` binding, with its middleware in the global chain and its check on the health route; `config/db/`
-  holds its migrations, seeds and snapshot, which a curated copy composes afresh.
+- **`src/db/`**: `config/db/` holds its migrations, seeds and snapshot, which a curated copy composes afresh.
 
 <!-- feature:db:end -->
 <!-- feature:rate-limit:begin -->
 
-- **`src/rate-limit/`**: `rateLimitPolicy`, the strict per-caller budget, and the `RATE_LIMITER` binding it
-  contributes to the global chain (`WORKERS_PLATFORM.md` §3b).
+- **`src/rate-limit/`**: `rateLimitPolicy` is the strict per-caller budget (`WORKERS_PLATFORM.md` §3b).
 
 <!-- feature:rate-limit:end -->
 
 ## Where new code goes
 
-Put code in the layer its concern belongs to — concern first, then latency, then thread cost (`APP_ARCHITECTURE.md` §4) — reuse an export
-before adding one, and never duplicate a capability forge provides (`FORGE_CONSUMPTION.md` §1a). **Tests live in `tests/`, one directory per
-question:** `tests/unit/` a module alone, `tests/seam/` through the composition root, `tests/workerd/` under wrangler's harness, `tests/browser/`
-in a real browser; a spec's filename matches the source it covers. A dotted compound names a variant of a module (`home.content.ts`,
-`secrets.fixtures.ts`); anything else multi-word is kebab-case.
+Put code in the layer its concern belongs to: concern first, then latency, then thread cost (`APP_ARCHITECTURE.md` §4). Reuse an export before
+adding one, and never duplicate a capability forge provides (`FORGE_CONSUMPTION.md` §1a).
+
+**Tests live in `tests/`, one directory per question:** `tests/unit/` a module alone, `tests/seam/` through the composition root, `tests/workerd/`
+under wrangler's harness, `tests/browser/` in a real browser. A spec's filename matches the source it covers. A dotted compound names a variant of
+a module (`home.content.ts`, `secrets.fixtures.ts`); anything else multi-word is kebab-case.
 <!-- feature:auth:begin -->
-`tests/integration/auth/` is the cross-Worker set, a real browser against starter and a real auth-forge, and its `README.md` is the manual
-playbook. Its scheduled row `test:integration` fails where `AUTH_FORGE_DIR` (default `../auth-forge`) holds no checkout, so `verify:scheduled`
-needs one wherever the release or the cron runs.
+`tests/integration/auth/` is the cross-Worker set, a real browser against starter and a real auth-forge. Its scheduled row `test:integration`
+fails where `AUTH_FORGE_DIR` (default `../auth-forge`) holds no checkout, so `verify:scheduled` needs one wherever the release or the cron runs.
 <!-- feature:auth:end -->
 
 | Adding… | Goes to | Recipe |
@@ -141,12 +134,12 @@ needs one wherever the release or the cron runs.
 | a capability a second application would want | upstream in `@y-core/forge`, not a local helper | `FORGE_CONSUMPTION.md` §3a |
 | a rule, a ruling, a catalog or an accepted risk | a budgeted comment at the code it governs, or upstream in forge | `AGENT_GUIDE.md` §6d |
 
-`config/` ships to no runtime: `tsconfig.config.json`, the build-time program, compiles it with `playwright.config.ts`, outside both the
-Worker program over `src/` and the node program over `tests/` (`CONFIG_BASELINE.md` §1).
-
 <!-- feature:db:begin -->
 
 - **A schema change goes to a desired-state `.sql` file**, which the app's first table adds to
   `config/db.config.ts`'s `schemas`, then `bun run db:compose` — a migration is never hand-written.
 
 <!-- feature:db:end -->
+
+`config/` ships to no runtime: `tsconfig.config.json` compiles it, apart from the Worker program over `src/` and the node program over `tests/`
+(`CONFIG_BASELINE.md` §1).

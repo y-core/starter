@@ -36,7 +36,6 @@ const RowTable: FC = () => (
   </table>
 );
 
-/** One collection in its four states — populated, empty, loading and failed — shown as siblings. @public */
 export const CollectionSurface: FC = () => (
   <CatalogStack id='composition-collection' title='A collection, in all four of its states'>
     <div class='grid gap-4 md:grid-cols-2'>
@@ -99,7 +98,6 @@ export const CollectionSurface: FC = () => (
   </CatalogStack>
 );
 
-/** A settings form: `FormField` where a value is validated, `Field` where a row is only laid out. @public */
 export const SettingsSurface: FC = () => (
   <CatalogStack id='composition-form' title='A form that settles the collection above'>
     <Card>
@@ -145,7 +143,6 @@ export const SettingsSurface: FC = () => (
   </CatalogStack>
 );
 
-/** Two near-neighbor choices made side by side: `Alert` against `Toast`, `Spinner` against `Skeleton`. @public */
 export const FeedbackSurface: FC = () => (
   <CatalogStack id='composition-feedback' title='Two out loud near neighbors'>
     <Card>
@@ -190,7 +187,6 @@ export const FeedbackSurface: FC = () => (
   </CatalogStack>
 );
 
-/** The composition band: the catalog's primitives assembled into the surfaces an application ships. @public */
 export const CompositionsSection: FC = () => (
   <section id='compositions' class='scroll-mt-24 space-y-6'>
     <h2 class='border-b border-border pb-2 text-xl font-semibold text-foreground'>Compositions</h2>

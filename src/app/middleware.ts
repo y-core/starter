@@ -16,7 +16,7 @@ const LOGS_CONTRIBUTION: MiddlewareContribution<AppEnv> = {
   bindings: [{ name: "LOGS_KV", methods: ["get", "put", "list"], label: "a KV namespace binding", optional: true }],
 };
 
-/** Registers the one global chain, merging every contribution into it in array order, under one CSRF policy spanning every scope. */
+/** Contributions merge in array order. */
 export function registerMiddleware(
   app: Forge<AppEnv>,
   security: SecurityHeadersOptions,

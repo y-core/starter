@@ -8,13 +8,11 @@ import { backupsController } from "./controllers/backups";
 import { AUTH_MENU_SLOTS, createAuthMenuState } from "./controllers/menu";
 import { adminPageRouteMap } from "./routes";
 
-/** Mounts the kit's relying routes, signing out globally over the back channel, and the backups page. */
 export function registerAuth(app: Forge<AppEnv>, kit: AuthKit): void {
   kit.register(app);
   app.map(adminPageRouteMap.backups, createController(adminPageRouteMap.backups, { actions: { list: backupsController } }));
 }
 
-/** The auth slice's Account menu on the primary navbar: sign-in and sign-up links, or the account page, the backups and the kit's sign-out. */
 export function createAuthAccountNav(kit: AuthKit): AppNavContribution<string> {
   return {
     items: [

@@ -1,6 +1,5 @@
 import type { Agreement } from "./types";
 
-/** The one agreement the showcase sets as a PDF authored in JSX. @public */
 export const SHOWCASE_AGREEMENT: Agreement = {
   title: "Service agreement",
   reference: "FS-AGR-0007",

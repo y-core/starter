@@ -1,9 +1,7 @@
 import type { Report } from "./types";
 
-/** Where the asset build writes the report's letterhead mark and its chart, under the public asset prefix. @public */
 export const REPORT_ASSETS = { mark: "marks/report-mark.json", chart: "img/report-chart.png" } as const;
 
-/** The one multi-page report the showcase renders as a tagged PDF. @public */
 export const SHOWCASE_REPORT: Report = {
   title: "Render report",
   subject: "How the showcase renders a tagged, multi-page PDF on the server",

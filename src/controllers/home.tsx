@@ -13,13 +13,11 @@ import type { HeroCta } from "../model/types";
 import { routes } from "../routes";
 import { HomeView } from "../views/home";
 
-/** What one feature adds to the home page: hero calls to action, and a section rendered per request. @public */
 export interface HomeContribution {
   ctas: readonly HeroCta[];
   section: (c: ForgeAppContext<AppEnv>, config: AppConfig) => Promise<JSXNode>;
 }
 
-/** The home page, a plain hero until a contribution adds calls to action and sections. */
 export function createHomeController(slots: ContributionSlots<{ home: HomeContribution }>) {
   return definePage(routes.home, {
     cache: "no-store",
