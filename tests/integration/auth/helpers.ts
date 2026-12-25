@@ -115,12 +115,9 @@ export async function enrollNewAccount(page: Page): Promise<void> {
   await expect(page).toHaveURL(startsWith(`${authOrigin}/auth/enroll/totp`));
   await page.getByRole("button", { name: "Set up authenticator app" }).click();
   const secret = (await page.getByRole("button", { name: "Copy key" }).getAttribute(COPY_BUTTON_ATTRS.value)) ?? "";
-  // Read a step ahead: enrollment takes this step and verification the next, each within one step of the clock when submitted.
-  const codes = await deriveTotpCodes(`otpauth://totp/app?secret=${secret}`, Date.now() + STEP_MS);
-  await page.getByLabel("Enter the 6-digit code from the app").fill(codes.previous);
+  const { current } = await deriveTotpCodes(`otpauth://totp/app?secret=${secret}`, Date.now());
+  await page.getByLabel("Enter the 6-digit code from the app").fill(current);
   await submitOnceArmed(page, "Confirm the code");
-  await expect(page).toHaveURL(startsWith(`${authOrigin}/auth/verify`));
-  await confirmCode(page, "Authenticator app code", codes.current);
   await expect(page).toHaveURL(startsWith(`${authOrigin}/account/recovery-codes`));
   await page.getByRole("button", { name: "Generate recovery codes" }).click();
   await page.getByLabel("I have saved my recovery codes").check();

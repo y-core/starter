@@ -112,8 +112,7 @@ Workers.
    `Authorization: Bearer <token>` lists it. Without it, run `tail -f .wrangler/auth-forge.log` in `/src/starter`
    and find the `mail.deliver` line, whose `text` holds `Your sign-in code is NNNNNN`. On "Check your email", enter it and choose "Verify code".
 3. **Enroll the authenticator app.** It is mandatory. Choose "Set up authenticator app", scan the QR code (or, under "Can't scan it? Enter this
-   key", use "Copy key") and enter the app's code in "Enter the 6-digit code from the app", then "Confirm the code". Verify with the **next**
-   step's code and "Verify code": the one just used is refused as a replay.
+   key", use "Copy key") and enter the app's code in "Enter the 6-digit code from the app", then "Confirm the code".
 4. **Generate recovery codes.** Choose "Generate recovery codes" and save the set that "Save your recovery codes" shows, then select "I have saved
    my recovery codes" and "Continue". The browser returns to starter's page signed in, at the address it had.
 5. **Claim auth-forge's first administrator.** Open `https://starter-8786.devbox.test:8443/admin/elevate`. It asks for the administrator code,
