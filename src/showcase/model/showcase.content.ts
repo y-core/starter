@@ -56,6 +56,10 @@ export const KV_CACHE = {
     title: "SHOWCASE_KV is not bound",
     description: "resolveKVStore answered no store, so nothing was cached. Bind the namespace in wrangler.jsonc to see getOrSet hit and miss.",
   },
+  failed: {
+    title: "The namespace call failed",
+    description: "SHOWCASE_KV could not be read just now. The log holds the cause; try again in a few minutes.",
+  },
 } as const;
 
 export const R2_OBJECTS = {
@@ -66,6 +70,10 @@ export const R2_OBJECTS = {
   download: "Download the object",
   write: "Write the object",
   empty: { title: "No object yet", description: "SHOWCASE_BUCKET holds no showcase object. Write one to see its facts and a signed link to it." },
+  failed: {
+    title: "The bucket call failed",
+    description: "SHOWCASE_BUCKET could not be read or written just now. The log holds the cause; try again in a few minutes.",
+  },
 } as const;
 
 export const D1_QUERIES = {

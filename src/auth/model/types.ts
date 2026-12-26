@@ -15,3 +15,5 @@ export interface BackupEntry {
   /** `null` for a dump whose sidecar was never written, which is listed but not offered. */
   readonly pullCommand: string | null;
 }
+
+export type BackupsPageData = { readonly failed: true } | { readonly failed: false; readonly backups: readonly BackupEntry[] };

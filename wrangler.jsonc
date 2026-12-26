@@ -53,8 +53,9 @@
   "assets": {
     "binding": "ASSETS",
     "directory": "./public",
-    // `validate-asset-root` holds this list to `config/assets.config.ts` in both directions.
-    "run_worker_first": ["/*", "!/static/*", "!/favicon.ico", "!/sw.js"],
+    // `validate-asset-root` holds this list to the icons, site files and service worker the build emits. It does not check `!/assets/*`,
+    // without which every stylesheet and script request runs the Worker.
+    "run_worker_first": ["/*", "!/assets/*", "!/static/*", "!/favicon.ico", "!/sw.js"],
     "not_found_handling": "none",
   },
   // feature:db:begin
@@ -76,9 +77,9 @@
   "services": [{ "binding": "AUTH", "service": "auth-forge", "entrypoint": "AuthBackChannel" }],
   // feature:auth:end
   "ratelimits": [
-    { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }, // feature:rate-limit
-    { "name": "SHOWCASE_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }, // feature:showcase
-    { "name": "AUTH_RATE_LIMITER", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }, // feature:auth
+    { "name": "RATE_LIMITER", "namespace_id": "1301", "simple": { "limit": 5, "period": 60 } }, // feature:rate-limit
+    { "name": "SHOWCASE_RATE_LIMITER", "namespace_id": "1302", "simple": { "limit": 60, "period": 60 } }, // feature:showcase
+    { "name": "AUTH_RATE_LIMITER", "namespace_id": "1303", "simple": { "limit": 20, "period": 60 } }, // feature:auth
   ],
   "r2_buckets": [
     { "binding": "BACKUPS", "bucket_name": "forge-starter-backups" }, // feature:db
@@ -133,9 +134,9 @@
       // feature:db:end
       "services": [{ "binding": "AUTH", "service": "auth-forge-dev", "entrypoint": "AuthBackChannel" }], // feature:auth
       "ratelimits": [
-        { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }, // feature:rate-limit
-        { "name": "SHOWCASE_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }, // feature:showcase
-        { "name": "AUTH_RATE_LIMITER", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }, // feature:auth
+        { "name": "RATE_LIMITER", "namespace_id": "1301", "simple": { "limit": 5, "period": 60 } }, // feature:rate-limit
+        { "name": "SHOWCASE_RATE_LIMITER", "namespace_id": "1302", "simple": { "limit": 60, "period": 60 } }, // feature:showcase
+        { "name": "AUTH_RATE_LIMITER", "namespace_id": "1303", "simple": { "limit": 20, "period": 60 } }, // feature:auth
       ],
       "r2_buckets": [
         { "binding": "BACKUPS", "bucket_name": "forge-starter-backups" }, // feature:db
@@ -191,9 +192,9 @@
       "services": [{ "binding": "AUTH", "service": "auth-forge-test", "entrypoint": "AuthBackChannel" }], // feature:auth
       // Every spec reaches the server from one address, so each budget is sized for a whole run rather than a visitor.
       "ratelimits": [
-        { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 1000, "period": 60 } }, // feature:rate-limit
-        { "name": "SHOWCASE_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 1000, "period": 60 } }, // feature:showcase
-        { "name": "AUTH_RATE_LIMITER", "namespace_id": "1003", "simple": { "limit": 1000, "period": 60 } }, // feature:auth
+        { "name": "RATE_LIMITER", "namespace_id": "1301", "simple": { "limit": 1000, "period": 60 } }, // feature:rate-limit
+        { "name": "SHOWCASE_RATE_LIMITER", "namespace_id": "1302", "simple": { "limit": 1000, "period": 60 } }, // feature:showcase
+        { "name": "AUTH_RATE_LIMITER", "namespace_id": "1303", "simple": { "limit": 1000, "period": 60 } }, // feature:auth
       ],
       "r2_buckets": [
         { "binding": "BACKUPS", "bucket_name": "forge-starter-backups" }, // feature:db

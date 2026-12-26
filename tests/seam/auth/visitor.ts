@@ -20,7 +20,7 @@ export function createAuthEnv(issuer = createAuthHost(), overrides: Record<strin
   return { env, issuer };
 }
 
-export function createVisitor(env: AppEnv) {
+export function createVisitor(env: AppEnv, through = app) {
   const jar = new Map<string, string>();
   async function send(path: string, init: RequestInit = {}): Promise<Response> {
     const cookie = [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
@@ -29,7 +29,7 @@ export function createVisitor(env: AppEnv) {
       ...(init.headers as Record<string, string> | undefined),
       ...(cookie === "" ? {} : { cookie }),
     };
-    const res = await app.request(`${SITE_ORIGIN}${path}`, { redirect: "manual", ...init, headers }, env);
+    const res = await through.request(`${SITE_ORIGIN}${path}`, { redirect: "manual", ...init, headers }, env);
     for (const set of res.headers.getSetCookie()) {
       const [pair = ""] = set.split(";");
       const name = pair.slice(0, pair.indexOf("="));

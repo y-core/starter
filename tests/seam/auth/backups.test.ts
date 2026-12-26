@@ -1,20 +1,23 @@
 import { describe, expect, it } from "bun:test";
 
-import { createFakeR2, findElement, readInnerMarkup } from "@y-core/forge/testing";
+import { createFakeR2, findElement, readAttributes, readInnerMarkup } from "@y-core/forge/testing";
 
+import { app, createLoggedApp } from "../app";
 import { backupObjects } from "../bindings";
 import { createAuthEnv, createVisitor } from "./visitor";
 
 const COMPLETE_KEY = "d1-backups/db_local/2026-11-20T03:00:00.000Z-00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683.sql";
 const INCOMPLETE_KEY = "d1-backups/db_local/2026-11-21T03:00:00.000Z-00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683.sql";
 
-async function backupsPage(objects: Record<string, string> = backupObjects("2026-11-20T03:00:00.000Z")): Promise<Response> {
-  const { env, issuer } = createAuthEnv(undefined, { BACKUPS: createFakeR2(objects) });
+async function pageOver(BACKUPS: unknown, through = app): Promise<Response> {
+  const { env, issuer } = createAuthEnv(undefined, { BACKUPS });
   issuer.state.role = "admin";
-  const visitor = createVisitor(env);
+  const visitor = createVisitor(env, through);
   await visitor.signIn();
   return visitor.send("/admin/backups");
 }
+
+const backupsPage = (objects: Record<string, string> = backupObjects("2026-11-20T03:00:00.000Z")) => pageOver(createFakeR2(objects));
 
 function refOf(html: string, tag: string, ref: string): string {
   return findElement(html, tag, `data-ref="${ref}"`);
@@ -53,5 +56,25 @@ describe("GET /admin/backups — what an administrator sees", () => {
 
     expect(readInnerMarkup(refOf(html, "p", "backups-empty"))).toBe("No backup of this database has been taken yet.");
     expect(refOf(html, "tr", "backup-row")).toBe("");
+  });
+});
+
+describe("GET /admin/backups — a bucket it cannot read", () => {
+  it("answers 503 uncached with the failed notice, and logs the cause once, when the listing fails", async () => {
+    const { logged, causes } = createLoggedApp();
+    const down = { ...createFakeR2(), list: () => Promise.reject(new Error("R2 LIST failed: 503")) };
+
+    const res = await pageOver(down, logged);
+    const html = await res.text();
+
+    expect([res.status, res.headers.get("cache-control")]).toEqual([503, "no-store"]);
+    expect(readAttributes(html, 'data-slot="alert"')).toEqual({ "data-slot": "alert", "data-tone": "destructive", "data-appearance": "soft" });
+    expect(readInnerMarkup(findElement(html, "div", 'data-slot="alert-title"'))).toBe("The backups cannot be listed");
+    expect(refOf(html, "p", "backups-empty")).toBe("");
+    expect(causes()).toMatchObject([{ level: "error", message: "Backups listing failed", data: { error: { detail: "R2 LIST failed: 503" } } }]);
+  });
+
+  it("fails closed with 500 when the bucket is not bound, since that is a misconfiguration and not an outage", async () => {
+    expect((await pageOver(undefined)).status).toBe(500);
   });
 });

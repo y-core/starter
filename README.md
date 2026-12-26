@@ -208,7 +208,7 @@ forge's `src/tooling/cf/README.md`, section "Running the checks in the deploy pi
 | Permission | Needed by |
 | --- | --- |
 | `Account → Workers Scripts → Edit` | the secrets, sync and deploy steps |
-| `Zone → Zone WAF → Edit` and `Zone → Dynamic Redirect → Edit`, with `Zone → Zone → Read` | the zone step |
+| `Zone → Zone WAF → Edit` and `Zone → Dynamic Redirect → Edit`, with `Zone → Zone → Read` and `Account → Account Rulesets → Edit` | the zone step |
 | Edit on each other resource type `wrangler.jsonc` declares, and `Workers CI → Write` | the sync step, as forge's `src/tooling/cf/README.md`, section "Setting up credentials", lists them |
 
 **The pipeline never deletes a secret.** To delete a stale one, run `forge cf sync --commit --prune` with its name. For a key

@@ -254,8 +254,12 @@ export interface KvCacheStamp {
 
 export type KvCacheReading = { bound: false } | { bound: true; outcome: "hit" | "miss"; stamp: KvCacheStamp; ageSeconds: number };
 
+export type KvCachePageData = { failed: true } | { failed: false; reading: KvCacheReading };
+
 /** `expiresAt` is in epoch milliseconds. */
 export type R2ObjectReading = { stored: false } | { stored: true; key: string; size: number; link: string; expiresAt: number };
+
+export type R2ObjectsPageData = { csrfToken: string } & ({ failed: true } | { failed: false; reading: R2ObjectReading });
 
 export interface ContextReading {
   pattern: string;

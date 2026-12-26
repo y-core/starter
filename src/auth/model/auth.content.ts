@@ -22,6 +22,7 @@ export const content = {
     title: "Backups",
     description: "Every dump of this database in the backups bucket, newest first. A complete one is copied to disk with the command beside it.",
     empty: "No backup of this database has been taken yet.",
+    failed: { title: "The backups cannot be listed", description: "The backups bucket could not be read just now. Try again in a few minutes." },
     table: "Database backups",
     columns: { takenAt: "Taken", size: "Size", status: "Status", copy: "Copy to disk" },
     complete: "Complete",

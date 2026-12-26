@@ -33,8 +33,8 @@ const healthSecret = secret("HEALTH_SECRET");
 
 export const AppConfigSchema = v.object({
   site: v.object({
-    // Never default this to a placeholder host: `allowedOrigins` derives from it, so the wrong one
-    // 403s every mutation with the misconfiguration invisible.
+    // Set `SITE_ORIGIN` or edit the literal above for each deployment: `allowedOrigins` derives from it, so a deployment
+    // served anywhere else answers every mutation with 403.
     url: v.pipe(v.optional(v.string(), SITE_ORIGIN), BaseUrlConfigSchema),
     indexable: v.pipe(
       v.unknown(),

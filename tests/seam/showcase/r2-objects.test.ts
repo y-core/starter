@@ -6,7 +6,7 @@ import { readAttribute, readAttributes, findElement, findElements, createFakeR2,
 
 import type { AppEnv } from "../../../src/app/types";
 import { APP_KEY } from "../../env";
-import { app } from "../app";
+import { app, createLoggedApp } from "../app";
 import { createShowcaseEnv } from "./env";
 
 const NOW = 1_795_348_800_000;
@@ -21,8 +21,8 @@ const FORM_POST = { "Content-Type": "application/x-www-form-urlencoded", "Sec-Fe
 
 const writeToken = () => issueTestCsrfToken(APP_KEY, new URL(WRITE_URL).pathname);
 
-async function write(env: AppEnv, headers: Record<string, string> = {}): Promise<Response> {
-  return app.request(
+async function write(env: AppEnv, headers: Record<string, string> = {}, to = app): Promise<Response> {
+  return to.request(
     WRITE_URL,
     { method: "POST", body: "", headers: { ...FORM_POST, ...CALLER, "X-CSRF-Token": await writeToken(), ...headers } },
     env,
@@ -278,6 +278,50 @@ describe("GET /showcase/platform/r2/download — refused links", () => {
 
     expect(res.status).toBe(403);
     expect(await res.text()).toBe("Forbidden");
+  });
+});
+
+describe("an R2 outage", () => {
+  const DESTRUCTIVE_ALERT = { "data-slot": "alert", "data-tone": "destructive", "data-appearance": "soft" };
+
+  it("answers the page with 503 and the failed notice, and logs the cause once, when the object cannot be read", async () => {
+    const { logged, causes } = createLoggedApp();
+    const down = { ...createFakeR2(), head: () => Promise.reject(new Error("R2 HEAD failed: 503")) };
+
+    const res = await logged.request(PAGE_URL, {}, createShowcaseEnv({ SHOWCASE_BUCKET: down }));
+
+    expect([res.status, res.headers.get("cache-control")]).toEqual([503, "no-store"]);
+    const main = findElement(await res.text(), "main");
+    expect([readAttributes(main, 'data-slot="alert"'), alertTitleOf(main)]).toEqual([DESTRUCTIVE_ALERT, "The bucket call failed"]);
+    expect(factsOf(main)).toEqual([]);
+    expect(causes()).toMatchObject([
+      { level: "error", message: "Showcase R2 object read failed", data: { error: { detail: "R2 HEAD failed: 503" } } },
+    ]);
+  });
+
+  it("answers a write with 503 and the page to retry from, not a redirect, and logs the cause once, when the object cannot be written", async () => {
+    const { logged, causes } = createLoggedApp();
+    const down = { ...createFakeR2(), put: () => Promise.reject(new Error("R2 PUT failed: 503")) };
+
+    const res = await write(createShowcaseEnv({ SHOWCASE_BUCKET: down }), {}, logged);
+
+    expect([res.status, res.headers.get("location")]).toEqual([503, null]);
+    const main = findElement(await res.text(), "main");
+    expect([readAttributes(main, 'data-slot="alert"'), alertTitleOf(main)]).toEqual([DESTRUCTIVE_ALERT, "The bucket call failed"]);
+    expect(readAttribute(findElement(main, "form"), "action")).toBe(new URL(WRITE_URL).pathname);
+    expect(causes()).toMatchObject([
+      { level: "error", message: "Showcase R2 object write failed", data: { error: { detail: "R2 PUT failed: 503" } } },
+    ]);
+  });
+
+  it("carries a token on the failed write's page that the retried write accepts", async () => {
+    const down = { ...createFakeR2(), put: () => Promise.reject(new Error("R2 PUT failed: 503")) };
+    const page = await (await write(createShowcaseEnv({ SHOWCASE_BUCKET: down }))).text();
+    const token = readAttribute(page, "value", `name="${CSRF_FIELD_DEFAULT}"`);
+
+    const retried = await write(createShowcaseEnv({ SHOWCASE_BUCKET: createFakeR2() }), { "X-CSRF-Token": token });
+
+    expect(retried.status).toBe(303);
   });
 });
 

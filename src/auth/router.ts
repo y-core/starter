@@ -1,6 +1,7 @@
 import type { Forge } from "@y-core/forge/app";
 import { AUTH_NAV_ACCOUNT_SLOT, AUTH_NAV_FILTERS, AUTH_NAV_SIGNOUT_SLOT } from "@y-core/forge/auth/web";
-import { createController } from "@y-core/forge/router";
+import { createController, createMiddleware } from "@y-core/forge/router";
+import { validateR2Binding } from "@y-core/forge/storage/r2";
 
 import type { AppEnv, AppNavContribution } from "../app/types";
 import type { AuthKit } from "./app/auth";
@@ -10,7 +11,11 @@ import { adminPageRouteMap } from "./routes";
 
 export function registerAuth(app: Forge<AppEnv>, kit: AuthKit): void {
   kit.register(app);
-  app.map(adminPageRouteMap.backups, createController(adminPageRouteMap.backups, { actions: { list: backupsController } }));
+  const backups = createController(adminPageRouteMap.backups, {
+    middleware: createMiddleware(validateR2Binding("BACKUPS")),
+    actions: { list: backupsController },
+  });
+  app.map(adminPageRouteMap.backups, backups);
 }
 
 export function createAuthAccountNav(kit: AuthKit): AppNavContribution<string> {

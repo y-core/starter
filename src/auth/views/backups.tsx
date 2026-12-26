@@ -1,13 +1,13 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import type { FC } from "@y-core/forge/render/jsx";
-import { Badge, Card, EmptyState, Table } from "@y-core/forge/ui/core";
+import { Alert, Badge, Card, EmptyState, Table } from "@y-core/forge/ui/core";
 
-import type { BackupEntry, BackupsContent } from "../model/types";
+import type { BackupEntry, BackupsContent, BackupsPageData } from "../model/types";
 
 interface BackupsViewProps {
   readonly content: BackupsContent;
-  readonly backups: readonly BackupEntry[];
+  readonly data: BackupsPageData;
 }
 
 const BackupRow: FC<{ content: BackupsContent; backup: BackupEntry }> = ({ content, backup }) => (
@@ -43,7 +43,7 @@ const BackupRow: FC<{ content: BackupsContent; backup: BackupEntry }> = ({ conte
   </Table.Row>
 );
 
-export const BackupsView: FC<BackupsViewProps> = ({ content, backups }) => (
+export const BackupsView: FC<BackupsViewProps> = ({ content, data }) => (
   <Card class='w-full'>
     <Card.Header>
       <Card.Title>
@@ -52,7 +52,12 @@ export const BackupsView: FC<BackupsViewProps> = ({ content, backups }) => (
       <Card.Description>{content.description}</Card.Description>
     </Card.Header>
     <Card.Content>
-      {backups.length === 0 ? (
+      {data.failed ? (
+        <Alert tone='destructive'>
+          <Alert.Title>{content.failed.title}</Alert.Title>
+          <Alert.Description>{content.failed.description}</Alert.Description>
+        </Alert>
+      ) : data.backups.length === 0 ? (
         <EmptyState>
           <EmptyState.Description data-ref='backups-empty'>{content.empty}</EmptyState.Description>
         </EmptyState>
@@ -67,7 +72,7 @@ export const BackupsView: FC<BackupsViewProps> = ({ content, backups }) => (
             </Table.Row>
           </Table.Header>
           <Table.Body>
-            {backups.map((backup) => (
+            {data.backups.map((backup) => (
               <BackupRow key={backup.key} content={content} backup={backup} />
             ))}
           </Table.Body>
