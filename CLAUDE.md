@@ -120,7 +120,7 @@ fails where `AUTH_FORGE_DIR` (default `../auth-forge`) holds no checkout, so `ve
 | --- | --- | --- |
 | a page or a form endpoint | a route in `src/routes.ts`, bound to a controller in `src/controllers/` | `APP_ARCHITECTURE.md` §5a |
 | a route or helper only development may serve | a `*.dev.ts` beside its concern, reached through `#app/relax` | `APP_ARCHITECTURE.md` §1c |
-| a guard on a route | that route's middleware list — never inline in a controller | `BOUNDARIES.md` §2b |
+| a guard on a route | shape, origin or an address-keyed limit: a chain guard group; one route's identity, or a check needing the matched route: that route's middleware list — never inline in a controller | `BOUNDARIES.md` §2b |
 | global middleware | `src/app/middleware.ts`, in the order the boundaries doc sets | `BOUNDARIES.md` §2a |
 | a call to an external API | a module in `src/<feature>/services/`, taking typed domain shapes | `APP_ARCHITECTURE.md` §2a |
 | a domain shape or its validation schema | `src/model/` | `BOUNDARIES.md` §3a |
@@ -133,6 +133,9 @@ fails where `AUTH_FORGE_DIR` (default `../auth-forge`) holds no checkout, so `ve
 | a build-time config module — assets, gate step table | `config/<concern>.config.ts`; data those modules share, a plain `.ts` beside them | `CONFIG_BASELINE.md` §6 |
 | a capability a second application would want | upstream in `@y-core/forge`, not a local helper | `FORGE_CONSUMPTION.md` §3a |
 | a rule, a ruling, a catalog or an accepted risk | a budgeted comment at the code it governs, or upstream in forge | `AGENT_GUIDE.md` §6d |
+
+A chain guard group is declared in `src/app/middleware.ts` or in the owning slice's contribution. Guard a whole route map's identity in a group's
+`guards` (forge's `AUTH_MOUNTING.md` §4).
 
 <!-- feature:db:begin -->
 

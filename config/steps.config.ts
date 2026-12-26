@@ -61,7 +61,7 @@ export const stepsConfig = defineStepsConfig({
       createCloudflareWorkerSteps({
         // Not the default `process.cwd()`, so every row addresses this repository whatever directory the gate starts in.
         root,
-        sources: ["src/", "tests/", "config/", "playwright.config.ts"],
+        sources: ["src/", "tests/", "config/", "scripts/", "playwright.config.ts"],
         // `tests/workerd/` and `tests/browser/` start real processes, so the `scheduled` tier runs them instead.
         testSets: [
           { label: "test:unit", sources: ["tests/unit/"] },

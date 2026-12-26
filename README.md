@@ -169,8 +169,8 @@ bunx forge cf sync --commit   # create and write the ids
 
 The commit also creates `forge-starter-backups`, the `BACKUPS` bucket `bun run db:backup` writes its dumps to.
 
-A jurisdiction, a location hint and a preview database are forge's `src/tooling/cf/README.md`, section "Setting up a D1 database"; the
-`database_name` here is `forge-starter`.
+A jurisdiction and a preview database are optional. Forge's `src/tooling/cf/README.md`, section "Setting up a D1 database", says how to set each;
+the `database_name` here is `forge-starter`.
 
 **The deploy applies the deployed database's pending migrations** before it deploys (forge's `DATABASE_MANAGEMENT.md` §9a), so the build's
 token holds `Account → D1 → Edit` too. Before you merge a change that adds a migration, rehearse that step from your shell with such a token:
