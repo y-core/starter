@@ -7,7 +7,7 @@ import { findElement, readInnerMarkup, issueTestCsrfToken, createQuietChannel } 
 import type { AppEnv } from "../../../src/app/types";
 import { createTurnstileVerifyController } from "../../../src/showcase/controllers/turnstile-verify";
 import { showcaseRouteMap } from "../../../src/showcase/routes";
-import { APP_KEY, CONFIG_ENV } from "../../env";
+import { APP_KEY, CONFIG_ENV, createTestEnv } from "../../env";
 import { createAdmittingLimiter } from "../../limiter";
 
 const VERIFY_URL = "https://example.com/showcase/ui/api/turnstile-verify";
@@ -34,7 +34,7 @@ const createVerifyApp = () => {
   return app;
 };
 
-const guardedEnv = { ...CONFIG_ENV, SHOWCASE_RATE_LIMITER: createAdmittingLimiter() } as unknown as AppEnv;
+const guardedEnv = createTestEnv({ ...CONFIG_ENV, SHOWCASE_RATE_LIMITER: createAdmittingLimiter() });
 
 const post = async (fields: Record<string, string>) => {
   const body = new FormData();
@@ -63,17 +63,15 @@ describe("the Turnstile verify action, configured", () => {
     ]);
   });
 
-  it("refuses a token siteverify rejects with 422, and does not claim to be unconfigured", async () => {
+  it("refuses a token siteverify rejects with 422, naming the refusal", async () => {
     siteverifyAnswer = { success: false };
     const res = await post({ email: "ada@example.com", "cf-turnstile-response": "a-widget-token" });
-    const html = await res.text();
 
     expect(res.status).toBe(422);
-    expect(alertParts(html)).toEqual([
+    expect(alertParts(await res.text())).toEqual([
       "Refused by the turnstile guard",
       "Cloudflare refused the token. On the always-blocks key this is the expected answer.",
     ]);
-    expect(html.includes("No secret key is configured")).toBe(false);
   });
 
   it("refuses a token solved for another action with 422, naming the mismatch", async () => {

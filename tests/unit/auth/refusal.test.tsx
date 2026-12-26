@@ -11,7 +11,7 @@ import { AuthRefusalView } from "../../../src/auth/views/refusal";
 const CONTENT = { figure: "403", title: "Staff only", description: "Ask an administrator for access.", actionLabel: "Back to your account" };
 
 function view(content = CONTENT, actionHref = "/me") {
-  // The content type is the shipped copy itself, and this suite renders other copy.
+  // warden-allow forge-consumption-upgrade-cast — other copy than the shipped literal the content type is made of
   return render(<AuthRefusalView content={content as unknown as AuthRefusalContent} actionHref={actionHref} actionRef='refusal-action' />);
 }
 

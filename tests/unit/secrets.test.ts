@@ -16,7 +16,9 @@ describe("the secrets declaration", () => {
     const names = listSecretBindingNames(secrets.definitions);
     const { SHOWCASE_WEBHOOK_SECRET: _unset, ...withoutWebhook } = fixtures;
 
+    // warden-allow apps-code-review-substring-markup — membership in an array of secret names
     expect(names.optional).toContain("SHOWCASE_WEBHOOK_SECRET");
+    // warden-allow apps-code-review-substring-markup — membership in an array of secret names
     expect(names.required).not.toContain("SHOWCASE_WEBHOOK_SECRET");
     expect(checkSecretFixtures(secrets, withoutWebhook)).toEqual({ ok: true, data: undefined });
   });

@@ -198,7 +198,6 @@ describe("the Turnstile resilience band", () => {
     const messages = [...body.matchAll(/<p[^>]*data-ref="turnstile-(fallback|unsupported)"[^>]*>([\s\S]*?)<\/p>/g)];
     expect(messages.map((match) => match[1])).toEqual(["fallback", "unsupported"]);
     expect(messages.map((match) => readAttributes(match[0]).hidden)).toEqual(["", ""]);
-    expect(messages.map((match) => (match[0] ?? "").includes("hidden"))).toEqual([true, true]);
     expect(messages[0]?.[2]).toBe("Our bot check could not load. Turn off your blocker for this site and reload.");
     expect(messages[1]?.[2]).toBe("This browser is too old to run our bot check.");
   });

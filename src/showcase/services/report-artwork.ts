@@ -9,7 +9,9 @@ import { REPORT_ASSETS } from "../model/report";
 import type { ReportArtwork } from "../model/types";
 
 async function fetchBuiltAsset(c: AppContext<AppEnv>, key: string): Promise<Result<Response>> {
-  const fetched = await captureResult(c.env.ASSETS.fetch(new URL(assets.path(key), c.url)));
+  const url = new URL(assets.path(key), c.url);
+  // warden-allow workers-platform-no-public-file-route — the path is a built asset's own, never one taken from the request
+  const fetched = await captureResult(c.env.ASSETS.fetch(url)); // warden-allow apps-code-review-raw-env — an assets binding, not a setting
   if (!fetched.ok) return fetched;
   return fetched.data.ok ? fetched : err(new Error(`the report cannot load ${key}: ${fetched.data.status}`));
 }

@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { readTurnstileKey } from "@y-core/forge/app";
-import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
+import type { AppContext } from "@y-core/forge/context";
 import { issueCsrfToken } from "@y-core/forge/form";
 import type { JSXNode } from "@y-core/forge/render/jsx";
 
@@ -10,7 +10,7 @@ import { content } from "../model/contact.content";
 import { contactRouteMap } from "../routes";
 import { ContactSection } from "../views/section";
 
-export async function renderContactSection(c: ForgeAppContext<AppEnv>): Promise<JSXNode> {
+export async function renderContactSection(c: AppContext<AppEnv>): Promise<JSXNode> {
   const submitHref = contactRouteMap.submit.href();
   const csrfToken = await issueCsrfToken(c, submitHref);
   return <ContactSection content={content} csrfToken={csrfToken} turnstileSiteKey={await readTurnstileKey(c, "siteKey")} submitHref={submitHref} />;

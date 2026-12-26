@@ -8,12 +8,13 @@ import { captureLogs } from "@y-core/forge/testing"; /* feature:email */
 
 import { configStore } from "../../src/app/config";
 import { createDevWiring, devWiring } from "../../src/app/relax.dev";
+// warden-allow code-rules-import-alias — separates the strict wiring from the development one of the same name
 import { devWiring as strictDevWiring } from "../../src/app/relax.strict";
 import { fixtures } from "../../src/app/secrets.fixtures"; /* feature:email */
 import type { AppEnv } from "../../src/app/types";
 import { logsNav } from "../../src/controllers/logs.dev";
 import { devMailer } from "../../src/email/services/mail.dev"; /* feature:email */
-import { CONFIG_ENV } from "../env";
+import { CONFIG_ENV, createTestEnv } from "../env";
 
 const flags = globalThis as { __FORGE_DEV__?: unknown };
 
@@ -22,7 +23,7 @@ afterEach(() => {
 });
 
 function armedEnv(overrides: Record<string, unknown> = {}): AppEnv {
-  return { ...CONFIG_ENV, SITE_ORIGIN: "https://example.com", LOGS_KV: createFakeKV(), ...overrides } as unknown as AppEnv;
+  return createTestEnv({ ...CONFIG_ENV, SITE_ORIGIN: "https://example.com", LOGS_KV: createFakeKV(), ...overrides });
 }
 
 function mounted() {
@@ -43,6 +44,7 @@ describe("the wiring a `forge cf dev` build arms", () => {
 
     expect(Object.keys(csp)).toEqual(["scriptSrc"]);
     expect(csp.scriptSrc).toHaveLength(1);
+    // warden-allow apps-code-review-substring-markup — a CSP hash source, matched by its shape
     expect(csp.scriptSrc?.[0]).toMatch(/^'sha256-[A-Za-z0-9+/]{43}='$/);
   });
 

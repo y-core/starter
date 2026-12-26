@@ -62,9 +62,10 @@ test("serves the offline page from the worker when a navigation cannot reach the
   page,
   browserName,
 }) => {
+  // warden-allow apps-testing-split-not-dropped — one engine's skip, naming its task
   test.skip(
     browserName === "firefox",
-    "Firefox's offline emulation leaves the service worker's own fetch online, so the fallback is never reached",
+    "chore-261226-16: Firefox's offline emulation leaves the service worker's own fetch online, so the fallback is never reached",
   );
   await page.goto(ELSEWHERE);
   const heading = await page.getByRole("heading", { level: 1 }).textContent();

@@ -3,7 +3,17 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { readAttribute, readAttributeValues, findElement, findElements, readInnerMarkup, render, findTag, findTags } from "@y-core/forge/testing";
+import {
+  readAttribute,
+  readAttributeValues,
+  findElement,
+  findElements,
+  readInnerMarkup,
+  render,
+  findTag,
+  findTags,
+  readClasses,
+} from "@y-core/forge/testing";
 
 import { CollectionSurface, CompositionsSection, FeedbackSurface, SettingsSurface } from "../../../src/showcase/views/compositions";
 
@@ -71,9 +81,10 @@ describe("CollectionSurface", () => {
 describe("SettingsSurface", () => {
   it("carries exactly one primary action, with a secondary beside it", async () => {
     const out = await render(<SettingsSurface />);
-    const solidPrimary = [...out.matchAll(/<button[^>]*>/g)].filter(
-      (tag) => tag[0].includes("[--tone:var(--color-primary)]") && tag[0].includes("bg-(--tone) text-(--tone-fg)"),
-    );
+    const solidPrimary = [...out.matchAll(/<button[^>]*>/g)].filter((tag) => {
+      const classes = new Set(readClasses(tag[0]));
+      return ["[--tone:var(--color-primary)]", "bg-(--tone)", "text-(--tone-fg)"].every((token) => classes.has(token));
+    });
     expect(solidPrimary.length).toBe(1);
     expect(textsOf(out, "button")).toEqual(["Reset", "Save settings"]);
   });

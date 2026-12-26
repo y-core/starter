@@ -14,12 +14,12 @@ import { RATELIMITS } from "../../src/app/env.schema";
 import { registerMiddleware } from "../../src/app/middleware";
 import type { AppCsrfScope, AppEnv, AppLogChannels } from "../../src/app/types";
 import { createRateLimitMiddleware, rateLimitPolicy } from "../../src/rate-limit/app/middleware";
-import { APP_KEY, CONFIG_ENV } from "../env";
+import { APP_KEY, CONFIG_ENV, createTestEnv } from "../env";
 import { createAdmittingLimiter, createSpentLimiter } from "../limiter";
 
 const SITE_ORIGIN = "https://example.com";
 
-const ENV = { SITE_ORIGIN, ...CONFIG_ENV } as unknown as AppEnv;
+const configEnv = createTestEnv({ SITE_ORIGIN, ...CONFIG_ENV });
 
 const CALLER_IP = "203.0.113.1";
 
@@ -58,20 +58,20 @@ function appWith(contributions: readonly MiddlewareContribution<AppEnv>[], scope
 
 type ProbeApp = ReturnType<typeof appWith>;
 
-async function trailOf(contributions: readonly MiddlewareContribution<AppEnv>[], env: AppEnv = ENV): Promise<unknown> {
+async function trailOf(contributions: readonly MiddlewareContribution<AppEnv>[], env: AppEnv = configEnv): Promise<unknown> {
   const res = await appWith(contributions).request("/probe", {}, env);
   expect(res.status).toBe(200);
   return res.json();
 }
 
 async function sessionOf(app: ProbeApp): Promise<{ cookie: string; id: string }> {
-  const res = await app.request("/session", {}, ENV);
+  const res = await app.request("/session", {}, configEnv);
   const cookie = res.headers.getSetCookie()[0]?.split(";")[0];
   if (cookie === undefined) throw new Error("the session contribution issued no cookie");
   return { cookie, id: await res.text() };
 }
 
-function postTo(app: ProbeApp, path: string, headers: Record<string, string>, env: AppEnv = ENV, body = "a=1"): Promise<Response> {
+function postTo(app: ProbeApp, path: string, headers: Record<string, string>, env: AppEnv = configEnv, body = "a=1"): Promise<Response> {
   return app.request(path, { method: "POST", headers: { "content-type": FORM, ...SAME_ORIGIN, ...headers }, body }, env);
 }
 
@@ -200,7 +200,7 @@ describe("registerMiddleware — a mutation no route answers", () => {
   });
 
   it("answers a GET of the same unmapped path with 404, so the 403 above is the policy's", async () => {
-    expect((await app.request("/nowhere", {}, ENV)).status).toBe(404);
+    expect((await app.request("/nowhere", {}, configEnv)).status).toBe(404);
   });
 });
 
@@ -209,7 +209,7 @@ describe("registerMiddleware — CORS on /api", () => {
   mapHandler(app, "GET", "/api/probe", () => new Response("ok"));
 
   const allowOriginFor = async (origin: string) =>
-    (await app.request("/api/probe", { headers: { Origin: origin } }, ENV)).headers.get("Access-Control-Allow-Origin");
+    (await app.request("/api/probe", { headers: { Origin: origin } }, configEnv)).headers.get("Access-Control-Allow-Origin");
 
   it("allows the origin this request's config derives", async () => {
     expect(await allowOriginFor(SITE_ORIGIN)).toBe(SITE_ORIGIN);
@@ -223,7 +223,7 @@ describe("registerMiddleware — CORS on /api", () => {
 const echoRefusal: RefuseHook<AppEnv> = (_c, refusal) => Response.json(refusal, { status: refusal.status });
 
 function limiterEnv(RATE_LIMITER: unknown): AppEnv {
-  return { ...ENV, RATE_LIMITER } as unknown as AppEnv;
+  return createTestEnv({ ...configEnv, RATE_LIMITER });
 }
 
 const LIMITED_GROUP: MiddlewareGuardGroup<AppEnv> = { paths: [POST_PATH], origin: originPolicy, rateLimit: rateLimitPolicy, onRefuse: echoRefusal };
@@ -291,7 +291,7 @@ describe("registerMiddleware — what a group's refusal hook is handed", () => {
   });
 
   it("answers 503 for the binding's absence, never asking a limiter", async () => {
-    const res = await postTo(app, POST_PATH, {}, ENV);
+    const res = await postTo(app, POST_PATH, {}, configEnv);
 
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ guard: "rate-limit", status: 503, reason: "binding-absent" });
@@ -325,7 +325,7 @@ type StoredRecord = { level: string; message: string; data: Record<string, unkno
 
 async function recordsOf(app: ProbeApp, env: AppEnv, headers: Record<string, string>): Promise<StoredRecord[]> {
   const kv = createFakeKV();
-  await postTo(app, POST_PATH, headers, { ...env, LOGS_KV: kv } as unknown as AppEnv);
+  await postTo(app, POST_PATH, headers, createTestEnv({ ...env, LOGS_KV: kv }));
   const { keys } = await kv.list();
   return Promise.all(keys.map(async (key) => JSON.parse((await kv.get(key.name, { type: "text" })) ?? "null") as StoredRecord));
 }
@@ -357,7 +357,7 @@ describe("registerMiddleware — the refusal log", () => {
 
   it("logs an absent limiter binding as security.rate-limit.refused at error", async () => {
     const app = appWith([createRateLimitMiddleware(), { guards: [LIMITED_GROUP] }]);
-    const records = await recordsOf(app, ENV, {});
+    const records = await recordsOf(app, configEnv, {});
 
     expect(refusalLines(records)).toEqual([
       { level: "error", message: "security.rate-limit.refused", guard: "rate-limit", status: 503, reason: "binding-absent" },
@@ -365,7 +365,7 @@ describe("registerMiddleware — the refusal log", () => {
   });
 
   it("logs a token-less mutation as security.csrf.refused at warn", async () => {
-    const records = await recordsOf(appWith([]), ENV, {});
+    const records = await recordsOf(appWith([]), configEnv, {});
 
     expect(refusalLines(records)).toEqual([
       { level: "warn", message: "security.csrf.refused", guard: "csrf", status: 403, reason: "missing-token" },
@@ -377,16 +377,16 @@ describe("registerMiddleware — contributed bindings", () => {
   const REQUIRED: MiddlewareContribution<AppEnv> = { bindings: [{ name: "PROBE_KV", methods: ["get"], label: "a probe binding" }] };
 
   it("serves a request carrying the binding a contribution requires", async () => {
-    expect(await trailOf([REQUIRED], { ...ENV, PROBE_KV: { get: () => null } } as unknown as AppEnv)).toEqual([]);
+    expect(await trailOf([REQUIRED], createTestEnv({ ...configEnv, PROBE_KV: { get: () => null } }))).toEqual([]);
   });
 
   it("refuses to serve when the binding a contribution requires is absent", async () => {
-    const res = await appWith([REQUIRED]).request("/probe", {}, ENV);
+    const res = await appWith([REQUIRED]).request("/probe", {}, configEnv);
     expect(res.status).toBe(500);
   });
 
   it("refuses to serve when the binding a contribution requires has the wrong shape", async () => {
-    const res = await appWith([REQUIRED]).request("/probe", {}, { ...ENV, PROBE_KV: {} } as unknown as AppEnv);
+    const res = await appWith([REQUIRED]).request("/probe", {}, createTestEnv({ ...configEnv, PROBE_KV: {} }));
     expect(res.status).toBe(500);
   });
 });
@@ -423,7 +423,7 @@ describe("registerMiddleware — log redaction", () => {
       return new Response(null, { status: 204 });
     });
     const kv = createFakeKV();
-    const res = await app.request("/probe-log", {}, { ...ENV, LOGS_KV: kv } as unknown as AppEnv);
+    const res = await app.request("/probe-log", {}, createTestEnv({ ...configEnv, LOGS_KV: kv }));
     expect(res.status).toBe(204);
     const { keys } = await kv.list();
     records = await Promise.all(keys.map(async (key) => JSON.parse((await kv.get(key.name, { type: "text" })) ?? "null") as StoredRecord));

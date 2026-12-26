@@ -32,6 +32,7 @@ import { createShowcaseMiddleware, showcaseCsrf } from "./showcase/app/middlewar
 import { registerShowcase, showcaseNav } from "./showcase/router"; /* feature:showcase */
 
 const productionChannels: AppLogChannels = (env) =>
+  // warden-allow apps-code-review-raw-env — a KV namespace binding, not a secret or a scalar setting
   env.LOGS_KV ? [createConsoleChannel(), createKvLogChannel(env.LOGS_KV)] : [createConsoleChannel()];
 
 // `env` is the first request's: a slice whose wiring reads a var at registration is built once per isolate from it.
@@ -100,4 +101,5 @@ export function createScheduled(logChannels: AppLogChannels = productionChannels
 const workerModule: ExportedHandler<AppEnv> = createWorkerModule((env) => createWorker(securityHeaders, env));
 workerModule.scheduled = createScheduled(); // feature:auth
 
+// warden-allow code-rules-named-exports — the Worker entry, which the runtime reads by its default export
 export default workerModule;

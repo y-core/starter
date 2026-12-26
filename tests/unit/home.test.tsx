@@ -11,6 +11,7 @@ import type { HomeContribution } from "../../src/controllers/home";
 import type { HomeContent } from "../../src/model/types";
 import { HomeView } from "../../src/views/home";
 
+// warden-allow forge-consumption-upgrade-cast — other copy, holding only the fields the view reads
 const CONTENT = { hero: { headline: "Ship <fast> & well", subtext: 'Notes on "craft"' } } as unknown as HomeContent;
 
 function hero(ctaRow = ""): string {

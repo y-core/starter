@@ -6,6 +6,7 @@ import { createTestContext, createFakeAssetsFetcher } from "@y-core/forge/testin
 
 import type { AppEnv } from "../../../src/app/types";
 import { loadReportArtwork } from "../../../src/showcase/services/report-artwork";
+import { createTestEnv } from "../../env";
 
 const MARK = { width: 40, height: 40, paths: [{ commands: [{ op: "rect", x: 0, y: 0, width: 40, height: 40 }], fill: [0, 0, 0] }] };
 
@@ -18,7 +19,7 @@ type BuiltFiles = Parameters<typeof createFakeAssetsFetcher>[0];
 
 function contextServing(files: BuiltFiles) {
   return createTestContext<AppEnv>(new Request("https://example.com/showcase/pdf/report"), {
-    env: { ASSETS: createFakeAssetsFetcher(files) } as unknown as AppEnv,
+    env: createTestEnv({ ASSETS: createFakeAssetsFetcher(files) }),
   });
 }
 
@@ -59,7 +60,7 @@ describe("loadReportArtwork", () => {
 
   it("fails rather than throwing when the ASSETS fetch rejects", async () => {
     const ASSETS = { fetch: async () => Promise.reject(new Error("binding unavailable")) };
-    const c = createTestContext<AppEnv>(new Request("https://example.com/showcase/pdf/report"), { env: { ASSETS } as unknown as AppEnv });
+    const c = createTestContext<AppEnv>(new Request("https://example.com/showcase/pdf/report"), { env: createTestEnv({ ASSETS }) });
     expect(await loadReportArtwork(c)).toEqual({ ok: false, error: new Error("binding unavailable") });
   });
 });

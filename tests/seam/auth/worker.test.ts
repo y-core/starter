@@ -6,7 +6,7 @@ import { openBunD1 } from "@y-core/forge/testing/d1/bun";
 
 import type { AppEnv } from "../../../src/app/types";
 import workerModule, { createScheduled } from "../../../src/worker";
-import { CONFIG_ENV } from "../../env";
+import { CONFIG_ENV, createTestEnv } from "../../env";
 import { quietChannels } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 import { createAuthHost } from "./host";
@@ -22,7 +22,7 @@ async function scheduledRun(issuer = createAuthHost(), seed?: string, channels =
   if (seed !== undefined) await db.binding.exec(seed);
   const afters: number[] = [];
   const binding: AuthBackChannelBinding = { ...issuer.binding, deletions: (input) => (afters.push(input.after), issuer.binding.deletions(input)) };
-  const env = { ...createMinimumEnv(), AUTH: binding, DB: db.binding } as unknown as AppEnv;
+  const env = createTestEnv({ ...createMinimumEnv(), AUTH: binding, DB: db.binding });
   const run = createScheduled(channels)({} as ScheduledController, env, createFakeExecutionContext());
   return { run, afters, issuer, db: db.binding, dispose: () => db.dispose() };
 }
@@ -111,7 +111,7 @@ describe("the worker module's fetch when the auth kit cannot read its env", () =
     const home = (env: AppEnv) => unbuilt.fetch?.(request, env, createFakeExecutionContext());
 
     try {
-      const failed = await home({ ...createMinimumEnv(), AUTH_ISSUER: undefined } as unknown as AppEnv);
+      const failed = await home(createTestEnv({ ...createMinimumEnv(), AUTH_ISSUER: undefined }));
 
       expect(failed?.status).toBe(500);
       expect(failed?.headers.get("content-security-policy")).toBe("default-src 'none'");

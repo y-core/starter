@@ -27,4 +27,5 @@ function buildFixtureApp(env: AppEnv) {
   return fixtureApp;
 }
 
+// warden-allow code-rules-named-exports — a fixture Worker's entry, which the runtime reads by its default export
 export default createWorkerModule(buildFixtureApp);

@@ -4,6 +4,7 @@ import { createTestContext, createFakeKV } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { readKvCache } from "../../../src/showcase/services/kv-cache";
+import { createTestEnv } from "../../env";
 
 const START = 1_795_348_800_000;
 
@@ -11,7 +12,7 @@ function cacheAt(start: number) {
   let clock = start;
   const now = () => clock;
   const kv = createFakeKV(undefined, { now });
-  const c = createTestContext<AppEnv>(new Request("https://example.com/showcase/platform/kv"), { env: { SHOWCASE_KV: kv } as unknown as AppEnv });
+  const c = createTestContext<AppEnv>(new Request("https://example.com/showcase/platform/kv"), { env: createTestEnv({ SHOWCASE_KV: kv }) });
   return {
     kv,
     read: () => readKvCache(c, { ttl: 60, now }),

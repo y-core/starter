@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
-import { findElement, createFakeKV } from "@y-core/forge/testing";
+import { findElement, createFakeKV, findTags } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../src/app/types";
-import { HEALTH_SECRET } from "../env";
+import { HEALTH_SECRET, createTestEnv } from "../env";
 import { app } from "./app";
 import { createMinimumEnv } from "./bindings";
 import { productionCsp, cspNonce, normalizedCsp } from "./headers";
@@ -92,7 +92,7 @@ describe("GET /", () => {
   });
 });
 
-const logsEnv = { ...minimumEnv, LOGS_KV: createFakeKV() } as unknown as AppEnv;
+const logsEnv = createTestEnv({ ...minimumEnv, LOGS_KV: createFakeKV() });
 
 describe("GET /logs — the production entry", () => {
   it("serves no log viewer outside a forge cf dev build, answering the app's not-found page", async () => {
@@ -100,7 +100,7 @@ describe("GET /logs — the production entry", () => {
     const text = await res.text();
     expect(res.status).toBe(404);
     expect(findElement(text, "title")).toBe("<title>Page not found — Forge Studio</title>");
-    expect(text).not.toContain("log-tbody");
+    expect(findTags(text, 'id="log-tbody"')).toEqual([]);
   });
 
   it("serves no HTMX partial either", async () => {

@@ -1,4 +1,5 @@
 import { fixtures } from "../src/app/secrets.fixtures";
+import type { AppEnv } from "../src/app/types";
 import { SHOWCASE_OUTSIDE_FORM } from "../src/showcase/model/paths"; // feature:showcase
 
 export const APP_KEY = fixtures.APP_KEY_A;
@@ -22,3 +23,8 @@ WIDGET_ORIGINS.push("https://challenges.cloudflare.com"); // feature:turnstile
 export const FORM_ACTION_ORIGINS: string[] = [];
 FORM_ACTION_ORIGINS.push(SHOWCASE_OUTSIDE_FORM.origin); // feature:showcase
 FORM_ACTION_ORIGINS.push(CONFIG_ENV.AUTH_ISSUER ?? ""); // feature:auth
+
+export function createTestEnv(bindings: object): AppEnv {
+  // warden-allow forge-consumption-upgrade-cast — the one cast for a test env, which binds only what its suite drives, or a wrong value on purpose
+  return bindings as unknown as AppEnv;
+}

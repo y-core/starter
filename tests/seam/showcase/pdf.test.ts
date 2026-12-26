@@ -12,6 +12,7 @@ import { SHOWCASE_REPORT } from "../../../src/showcase/model/report";
 import { agreementPdf } from "../../../src/showcase/views/agreement-pdf";
 import { invoicePdf } from "../../../src/showcase/views/invoice-pdf";
 import { reportPdf } from "../../../src/showcase/views/report-pdf";
+import { createTestEnv } from "../../env";
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
 
@@ -55,6 +56,7 @@ describe("GET /showcase/pdf", () => {
   });
 
   it("carries the invoice title in its uncompressed XMP packet", async () => {
+    // warden-allow apps-code-review-substring-markup — XMP metadata inside a PDF's bytes, which no markup helper reads
     expect(latin1(await bytesOf(await fetchPdf()))).toContain('<rdf:li xml:lang="x-default">Invoice FS-2026-0042</rdf:li>');
   });
 
@@ -129,7 +131,7 @@ const chartBytes = new Uint8Array(readFileSync("src/showcase/assets/report-chart
 
 const BUILT_ASSETS = { "/assets/marks/report-mark.json": markJson, "/assets/img/report-chart.png": chartBytes };
 
-const reportEnv = { ...minimumEnv, ASSETS: createFakeAssetsFetcher(BUILT_ASSETS) } as unknown as AppEnv;
+const reportEnv = createTestEnv({ ...minimumEnv, ASSETS: createFakeAssetsFetcher(BUILT_ASSETS) });
 
 const fetchReport = (env: AppEnv = reportEnv) => app.request(REPORT_URL, {}, env);
 
@@ -163,7 +165,9 @@ describe("GET /showcase/pdf/report", () => {
 
   it("carries the report title and its pdfuaid part in the uncompressed XMP packet", async () => {
     const body = latin1(await bytesOf(await fetchReport()));
+    // warden-allow apps-code-review-substring-markup — XMP metadata inside a PDF's bytes, which no markup helper reads
     expect(body).toContain('<rdf:li xml:lang="x-default">Render report</rdf:li>');
+    // warden-allow apps-code-review-substring-markup — XMP metadata inside a PDF's bytes, which no markup helper reads
     expect(body).toContain("<pdfuaid:part>1</pdfuaid:part>");
   });
 
@@ -176,7 +180,7 @@ describe("GET /showcase/pdf/report", () => {
   it("answers the HTML error page rather than a PDF when the asset build's mark is not artwork", async () => {
     const notArtwork = { ...BUILT_ASSETS, "/assets/marks/report-mark.json": JSON.stringify({ width: 40 }) };
     const env = { ...minimumEnv, ASSETS: createFakeAssetsFetcher(notArtwork) };
-    const res = await fetchReport(env as unknown as AppEnv);
+    const res = await fetchReport(createTestEnv(env));
     expect([res.status, res.headers.get("content-type")]).toEqual([500, "text/html; charset=utf-8"]);
   });
 });

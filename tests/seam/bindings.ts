@@ -2,7 +2,7 @@ import { createFakeAssetsFetcher } from "@y-core/forge/testing";
 import { createFakeD1, createFakeR2 } from "@y-core/forge/testing"; // feature:db
 
 import type { AppEnv } from "../../src/app/types";
-import { CONFIG_ENV } from "../env";
+import { CONFIG_ENV, createTestEnv } from "../env";
 import { createAuthHost } from "./auth/host"; /* feature:auth */
 
 // feature:db:begin
@@ -41,5 +41,5 @@ export const SITE_ORIGIN = "https://example.com";
 
 /** Fresh per call, so no spec reads another's store; its assets serve no path. */
 export function createMinimumEnv(): AppEnv {
-  return { ASSETS: createFakeAssetsFetcher({}), SITE_ORIGIN, ...CONFIG_ENV, ...createTestBindings() } as unknown as AppEnv;
+  return createTestEnv({ ASSETS: createFakeAssetsFetcher({}), SITE_ORIGIN, ...CONFIG_ENV, ...createTestBindings() });
 }

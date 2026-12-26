@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
-import { readAttributes, findElement, findTag } from "@y-core/forge/testing";
+import { readAttributes, findElement, findTag, findElements, readInnerMarkup } from "@y-core/forge/testing";
 import { FORM_MAX_BYTES_DEFAULT } from "@y-core/forge/testing/form";
 
-import type { AppEnv } from "../../../src/app/types";
+import { createTestEnv } from "../../env";
 import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { createShowcaseEnv } from "./env";
@@ -85,7 +85,8 @@ describe("the markdown page", () => {
   });
 
   it("emits no live script element anywhere on the page, though the sample carries two", async () => {
-    expect(await (await app.request(PAGE_URL, {}, minimumEnv)).text()).not.toContain("<script>alert");
+    const html = await (await app.request(PAGE_URL, {}, minimumEnv)).text();
+    expect(findElements(html, "script").filter((script) => readInnerMarkup(script).startsWith("alert"))).toEqual([]);
   });
 
   it("prints the sample's raw script as escaped text in the preview", async () => {
@@ -201,10 +202,10 @@ describe("the markdown preview action's guards", () => {
   });
 
   it("refuses a post the limiter has no budget for with 429", async () => {
-    const env = {
+    const env = createTestEnv({
       ...minimumEnv,
       SHOWCASE_RATE_LIMITER: await createSpentLimiter(`${CALLER["CF-Connecting-IP"]}:${new URL(PREVIEW_URL).pathname}`),
-    } as unknown as AppEnv;
+    });
     const res = await app.request(
       PREVIEW_URL,
       { method: "POST", body: form({ source: "a" }), headers: { "Sec-Fetch-Site": "same-origin", ...CALLER } },
@@ -216,7 +217,7 @@ describe("the markdown preview action's guards", () => {
   it("spends the showcase limiter under <ip>:<route pattern>, never RATE_LIMITER", async () => {
     const showcase = createAdmittingLimiter();
     const shared = createAdmittingLimiter();
-    const env = { ...minimumEnv, SHOWCASE_RATE_LIMITER: showcase, RATE_LIMITER: shared } as unknown as AppEnv;
+    const env = createTestEnv({ ...minimumEnv, SHOWCASE_RATE_LIMITER: showcase, RATE_LIMITER: shared });
 
     const res = await app.request(
       PREVIEW_URL,
@@ -228,8 +229,8 @@ describe("the markdown preview action's guards", () => {
   });
 
   it("answers 503 when SHOWCASE_RATE_LIMITER is absent, though the shared RATE_LIMITER is bound", async () => {
-    const { SHOWCASE_RATE_LIMITER: _absent, ...rest } = minimumEnv as unknown as Record<string, unknown>;
-    const env = { ...rest, RATE_LIMITER: createAdmittingLimiter() } as unknown as AppEnv;
+    const { SHOWCASE_RATE_LIMITER: _absent, ...rest } = minimumEnv;
+    const env = createTestEnv({ ...rest, RATE_LIMITER: createAdmittingLimiter() });
 
     const res = await app.request(
       PREVIEW_URL,

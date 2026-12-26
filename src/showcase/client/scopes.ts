@@ -1,3 +1,4 @@
+// warden-allow apps-code-review-client-import — this file is itself a browser module, which no Worker file imports
 import { mountMarkdownTextarea } from "@y-core/forge/render/markdown/editor/textarea/client";
 import {
   registerAfterTransitions,
@@ -18,7 +19,9 @@ import {
   readOwnerWindow,
   registerScope,
   resumeScope,
+  // warden-allow apps-code-review-client-import — this file is itself a browser module, which no Worker file imports
 } from "@y-core/forge/ui/client";
+// warden-allow apps-code-review-client-import — a type-only import, erased from the build
 import type { SignalRecord } from "@y-core/forge/ui/client";
 import { COPY_BUTTON_ATTRS, NAVBAR_FILTERS_EVENT, NAVBAR_SCOPE } from "@y-core/forge/ui/contracts";
 import {

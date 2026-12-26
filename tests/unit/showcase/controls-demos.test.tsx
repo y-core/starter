@@ -95,8 +95,8 @@ describe("ControlsDemos", () => {
         demo.axes.flatMap(({ marker }) => {
           if (marker.kind !== "pattern") return [];
           const slot = marker.source.split('"')[1] ?? "";
-          const fields = readAttributeValues(body(demo.section), "data-field", `data-slot="${slot}"`);
-          return fields.includes(BOUND_FIELD[demo.section] ?? "") ? [] : [`${demo.section}: ${slot}`];
+          const fields = new Set(readAttributeValues(body(demo.section), "data-field", `data-slot="${slot}"`));
+          return fields.has(BOUND_FIELD[demo.section] ?? "") ? [] : [`${demo.section}: ${slot}`];
         }),
       );
 
@@ -140,7 +140,10 @@ describe("ControlsDemos", () => {
   it("checks exactly the radio the state aligns to", () => {
     const items = findTags(body("controls-toggle-group"), 'data-slot="toggle-group-input"');
     expect(items.map((item) => readAttribute(item, "data-value"))).toEqual(["left", "center", "right", "regular", "medium", "bold"]);
-    expect(items.filter((item) => item.includes(" checked")).map((item) => readAttribute(item, "data-value"))).toEqual(["center", "bold"]);
+    expect(items.filter((item) => readAttributes(item).checked !== undefined).map((item) => readAttribute(item, "data-value"))).toEqual([
+      "center",
+      "bold",
+    ]);
   });
 
   it("renders one readout per bound field, formatted by the contract", () => {

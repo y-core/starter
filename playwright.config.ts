@@ -57,6 +57,7 @@ integration.projects.push({
   ...createChromiumProject(
     { baseURL: STARTER_ORIGIN, ignoreHTTPSErrors: true, serviceWorkers: "block", connectOptions: local.connectOptions },
     // An account signing in again waits out the TOTP step its last sign-in spent, up to 30s.
+    // warden-allow apps-testing-browser-dir-name — the cross-Worker integration set, not the browser set
     { testDir: "./tests/integration/auth", testMatch: "**/*.integration.ts", fullyParallel: false, timeout: 90_000 },
   ),
   name: INTEGRATION,
@@ -85,6 +86,7 @@ export default defineConfig({
     { ...createChromiumProject(SITE_USE, { testMatch: ORIGIN_SPEC }), name: "origin" },
     createChromiumProject(SITE_USE, AFTER_ORIGIN),
     ...createCrossEngineProjects(compat, SITE_USE, AFTER_ORIGIN),
+    // warden-allow apps-testing-browser-dir-name — the Worker-runtime set, not the browser set
     createWorkerdProject({ testDir: "./tests/workerd" }),
     // Always registered: a worker process re-reads this config without the runner's `--project`, so it must find the project.
     ...integration.projects,

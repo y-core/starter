@@ -13,6 +13,7 @@ import { logsRoutes } from "../routes";
 // Open to every request, because the route carries no auth guard and only `forge cf dev` builds mount it.
 const logsController = definePage(logsRoutes.logs, {
   loader: (c, _config) =>
+    // warden-allow apps-code-review-raw-env — a KV namespace binding, not a secret or a scalar setting
     loadLogViewer(c, { channel: (cc) => createKvLogChannel(cc.env.LOGS_KV), access: () => true, icon: CoreIcon, basePath: logsRoutes.logs.href() }),
   view: (_c, _cfg, state) => state.data,
 });

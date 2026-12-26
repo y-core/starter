@@ -8,6 +8,7 @@ import { securityHeaders } from "../../../src/app/config";
 import type { AppEnv, AppLogChannels } from "../../../src/app/types";
 import { rateLimitPolicy } from "../../../src/rate-limit/app/middleware";
 import { createWorker } from "../../../src/worker";
+import { createTestEnv } from "../../env";
 import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { quietChannels } from "../app";
 import { createMinimumEnv } from "../bindings";
@@ -30,7 +31,7 @@ const CALLER_IP = "203.0.113.1";
 function limiterEnv(limiter?: unknown): AppEnv {
   const env: Record<string, unknown> = { ...createMinimumEnv() };
   if (limiter !== undefined) env.RATE_LIMITER = limiter;
-  return env as unknown as AppEnv;
+  return createTestEnv(env);
 }
 
 function probe(app: ReturnType<typeof createProbeApp>, env: AppEnv, headers: Record<string, string> = { "CF-Connecting-IP": CALLER_IP }) {

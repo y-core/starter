@@ -1,13 +1,14 @@
 import { describe, expect, it } from "bun:test";
 
 import type { AppEnv } from "../../src/app/types";
+import { createTestEnv } from "../env";
 import { app } from "./app";
 import { SITE_ORIGIN, createMinimumEnv } from "./bindings";
 
 const minimumEnv = createMinimumEnv();
 
 function envWith(overrides: Record<string, string>): AppEnv {
-  return { ...minimumEnv, ...overrides } as unknown as AppEnv;
+  return createTestEnv({ ...minimumEnv, ...overrides });
 }
 
 const DISALLOW_ALL = "User-agent: *\nDisallow: /\n";

@@ -1,6 +1,6 @@
 import type { Forge, MiddlewareCsrfPolicy } from "@y-core/forge/app";
 import type { AuthBackChannelBinding } from "@y-core/forge/auth/relying"; /* feature:auth */
-import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
+import type { AppContext } from "@y-core/forge/context";
 import type { LogChannel } from "@y-core/forge/logging";
 import type { SecurityHeadersOptions } from "@y-core/forge/security";
 import type { NavContribution, NavState, PrimaryNav } from "@y-core/forge/ui/chrome";
@@ -12,9 +12,9 @@ import type { Env } from "./env.schema";
 
 export type AppConfig = v.InferOutput<typeof AppConfigSchema>;
 
-export type AppPrimaryNav = PrimaryNav<ForgeAppContext<AppEnv>, NavState>;
+export type AppPrimaryNav = PrimaryNav<AppContext<AppEnv>, NavState>;
 
-export type AppNavContribution<K extends string> = NavContribution<K, ForgeAppContext<AppEnv>, NavState>;
+export type AppNavContribution<K extends string> = NavContribution<K, AppContext<AppEnv>, NavState>;
 
 export interface RenderContext {
   baseUrl?: string | undefined;

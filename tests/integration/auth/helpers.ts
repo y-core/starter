@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 
+// warden-allow code-rules-import-alias — this module exports its own `test`, extended from Playwright's
 import { test as base, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { DevMailboxMessage } from "@y-core/forge/services/mail/dev";

@@ -2,6 +2,7 @@ import { CSRF_FIELD_DEFAULT } from "@y-core/forge/form";
 import { findTag, readAttribute } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
+import { createTestEnv } from "../../env";
 import { createAdmittingLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
@@ -10,13 +11,13 @@ import { ISSUER, createAuthHost } from "./host";
 export const VISITOR_IP = "203.0.113.7";
 
 export function createAuthEnv(issuer = createAuthHost(), overrides: Record<string, unknown> = {}) {
-  const env = {
+  const env = createTestEnv({
     ...createMinimumEnv(),
     AUTH: issuer.binding,
     RATE_LIMITER: createAdmittingLimiter(),
     AUTH_RATE_LIMITER: createAdmittingLimiter(),
     ...overrides,
-  } as unknown as AppEnv;
+  });
   return { env, issuer };
 }
 

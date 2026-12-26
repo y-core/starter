@@ -89,6 +89,7 @@ describe("DIAL_COPY", () => {
   });
 
   it("draws each dial's short name out of its full label", () => {
+    // warden-allow apps-code-review-substring-markup — label copy, not markup
     expect(Object.entries(DIAL_COPY).filter(([, copy]) => !copy.label.toLowerCase().includes(copy.short.toLowerCase()))).toEqual([]);
   });
 });

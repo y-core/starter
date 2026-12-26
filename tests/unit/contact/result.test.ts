@@ -33,6 +33,7 @@ async function loadResultScope() {
 describe("the contact result channel", () => {
   it("is none of forge's announce channels, so announcing the contact outcome never cancels one of forge's announcements", async () => {
     const { CONTACT_RESULT_CHANNEL } = await loadResultScope();
+    // warden-allow apps-code-review-substring-markup — membership in an array of channel names
     expect(FORGE_CHANNELS).not.toContain(CONTACT_RESULT_CHANNEL);
   });
 });

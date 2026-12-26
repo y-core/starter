@@ -16,6 +16,7 @@ import type { AppEnv } from "./types";
 /** The fallback when the environment's `SITE_ORIGIN` is unset. */
 export const SITE_ORIGIN = "https://forge-starter.workers.dev";
 
+// warden-allow code-rules-module-state — filled once at load from constants, never by a request
 const WIDGET_ORIGINS: string[] = [];
 WIDGET_ORIGINS.push(TURNSTILE_CSP); /* feature:turnstile */
 

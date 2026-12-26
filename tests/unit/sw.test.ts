@@ -46,6 +46,7 @@ describe("the built public/sw.js", () => {
   it("installs one cache, named after the build's SHA-256 digest of what it deploys", async () => {
     const names = await caches.keys();
     expect(names).toHaveLength(1);
+    // warden-allow apps-code-review-substring-markup — a cache name ending in a digest, matched by its shape
     expect(names[0]).toMatch(/ [0-9a-f]{64}$/);
   });
 

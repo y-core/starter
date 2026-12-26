@@ -14,6 +14,7 @@ const page = () => render(<ShowcaseContent data={{ turnstile: TURNSTILE_DEMO_DEF
 const bodyOf = async (id: string) => sectionBodies(await page()).get(id) ?? "";
 
 const slotTags = (html: string, slot: string) =>
+  // warden-allow apps-code-review-substring-markup — membership in an array of class or slot tokens
   findTags(html, "data-slot").filter((tag) => readAttribute(tag, "data-slot").split(" ").includes(slot));
 
 function rails(body: string): Record<"rail" | "top" | "right" | "bottom", string> {
@@ -103,6 +104,7 @@ describe("ChromeToolbarSection", () => {
 describe("ChromeNavbarSection", () => {
   it("renders all four placements and pins every demo bar into the page flow, not to the viewport", async () => {
     const bars = slotTags(await bodyOf("chrome-navbar"), "navbar");
+    // warden-allow apps-code-review-substring-markup — membership in an array of class or slot tokens
     expect(bars.map((tag) => [readAttribute(tag, "id"), readClasses(tag).includes("static"), readClasses(tag).includes("sticky")])).toEqual([
       ["show-navbar-top", true, false],
       ["show-navbar-rail", true, false],
@@ -156,6 +158,7 @@ describe("ChromeNavbarSection", () => {
       "NavSlot",
       "NavSlot",
     ]);
+    // warden-allow apps-code-review-substring-markup — the slot key's absence from anywhere in the section
     expect(body.includes("status")).toBe(false);
   });
 

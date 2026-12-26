@@ -6,14 +6,14 @@ import { createTestContext, createFakeR2 } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
 import { readObjectWithLink, serveStoredObject, writeShowcaseObject } from "../../../src/showcase/services/r2-objects";
-import { APP_KEY_SLOTS } from "../../env";
+import { APP_KEY_SLOTS, createTestEnv } from "../../env";
 
 const NOW = 1_795_348_800_000;
 const LINK_BASE = "https://example.com/showcase/platform/r2/download";
 const BODY = "Written by the forge showcase at 2026-11-22T12:00:00.000Z.\n";
 
 function contextOver(bucket: ReturnType<typeof createFakeR2>, url = "https://example.com/showcase/platform/r2") {
-  return createTestContext<AppEnv>(new Request(url), { env: { SHOWCASE_BUCKET: bucket } as unknown as AppEnv });
+  return createTestContext<AppEnv>(new Request(url), { env: createTestEnv({ SHOWCASE_BUCKET: bucket }) });
 }
 
 beforeEach(() => {

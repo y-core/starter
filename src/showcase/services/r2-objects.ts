@@ -12,6 +12,7 @@ const OBJECT_KEY = "r2-object.txt";
 const LINK_SECONDS = 15 * 60;
 
 function showcaseStore(c: AppContext<AppEnv>): ObjectStore {
+  // warden-allow apps-code-review-raw-env — an R2 bucket binding, not a secret or a scalar setting
   return createObjectStore(createR2Backend(c.env.SHOWCASE_BUCKET), { prefix: "showcase" });
 }
 

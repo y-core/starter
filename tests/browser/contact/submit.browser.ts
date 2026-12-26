@@ -60,6 +60,7 @@ test("speaks the 422 refusal once, through forge's failure announcement alone", 
   // A second speaker would have queued on the same swap, so one more settle is all it could take.
   await page.waitForTimeout(ANNOUNCE_SETTLE_MS * 2);
 
+  // warden-allow forge-consumption-upgrade-cast — a property this spec's own init script puts on `window`
   const writes = await page.evaluate(() => (window as unknown as { announcerWrites: string[] }).announcerWrites);
   expect(writes.filter((write) => write.includes("Please correct the following fields."))).toEqual([
     `${ANNOUNCER_REGION_SLOTS.assertive}: Please correct the following fields.`,

@@ -3,7 +3,17 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { readAttribute, readAttributeValues, findElement, findElements, readInnerMarkup, render, findTag, findTags } from "@y-core/forge/testing";
+import {
+  readAttribute,
+  readAttributeValues,
+  findElement,
+  findElements,
+  readInnerMarkup,
+  render,
+  findTag,
+  findTags,
+  readAttributes,
+} from "@y-core/forge/testing";
 import { COPY_BUTTON_ATTRS, COPY_BUTTON_SCOPE } from "@y-core/forge/ui/contracts";
 import { buildTheme, DIALS, SCHEME_PRESETS, listScalePairs, formatSchemeCss } from "@y-core/forge/ui/contracts/theme";
 import { CopyButton, deriveFieldId } from "@y-core/forge/ui/core";
@@ -340,6 +350,7 @@ describe("CustomizeContent", () => {
   it("emits a scheme file whose shape is a scheme file", async () => {
     const dials = readDials(new URLSearchParams("?gh=256&gc=45"));
     const emitted = readInnerMarkup(findElement(await page("?gh=256&gc=45"), "pre", "data-scheme-output"));
+    // warden-allow apps-testing-escaped-markup — the raw apostrophe is the replacement's input; the expected markup holds it escaped
     expect(emitted).toBe(`<code>${formatSchemeCss(buildTheme(dials), dials).replaceAll("'", "&#39;")}</code>`);
     expect(emitted.split(":root {").length - 1).toBe(1);
     expect(emitted.split(".dark {").length - 1).toBe(0);
@@ -382,7 +393,7 @@ describe("CustomizeContent", () => {
       expect(readAttribute(out, COPY_BUTTON_ATTRS.failed, button)).toBe(target.failed);
       expect(readInnerMarkup(findElement(out, "button", button))).toBe(target.label);
     }
-    expect(out.includes(`role="status"`)).toBe(false);
+    expect(findTags(out, 'role="status"')).toEqual([]);
   });
 
   it("builds each copy control at the smallest size the scale offers", async () => {
@@ -397,7 +408,9 @@ describe("CustomizeContent", () => {
   it("names each copy control by its own visible text and nothing else (WCAG 2.5.3 Label in Name)", async () => {
     const out = await page();
     for (const target of OUTPUT_TARGETS) {
-      expect(findTag(out, `${OUTPUT_TARGET_ATTR}="${target.id}"`)).not.toContain("aria-label");
+      const attributes = readAttributes(out, `${OUTPUT_TARGET_ATTR}="${target.id}"`);
+      expect(attributes["aria-label"]).toBeUndefined();
+      expect(attributes["aria-labelledby"]).toBeUndefined();
     }
   });
 
@@ -426,24 +439,30 @@ describe("formatSchemeCss", () => {
       }
     }
     expect(css.split(":root {").length - 1).toBe(1);
+    // warden-allow apps-code-review-substring-markup — generated CSS text, not markup
     expect(css).not.toContain(".dark {");
   });
 
   it("is standalone-complete, carrying the contrast step that pairs with its own accent", () => {
     const dials = { grayHue: 0, grayChroma: 0, accentHue: 267, accentChroma: 195, radius: 10, radiusField: 10, radiusBox: 16, controlH: 40 };
+    // warden-allow apps-code-review-substring-markup — generated CSS text, not markup
     expect(formatSchemeCss(buildTheme(dials), dials)).toContain("--accent-contrast: light-dark(var(--gray-1), var(--gray-12));");
   });
 
   it("reproduces theme-neutral.css at the default dials", () => {
     const dials = { grayHue: 0, grayChroma: 0, accentHue: 267, accentChroma: 115, radius: 10, radiusField: 10, radiusBox: 16, controlH: 40 };
     const css = formatSchemeCss(buildTheme(dials), dials);
+    // warden-allow apps-code-review-substring-markup — generated CSS text, not markup
     expect(css).toContain("--gray-1: light-dark(oklch(98.21% 0 0), oklch(17.76% 0 0));");
+    // warden-allow apps-code-review-substring-markup — generated CSS text, not markup
     expect(css).toContain("--gray-11: light-dark(oklch(50.32% 0 0), oklch(76.99% 0 0));");
+    // warden-allow apps-code-review-substring-markup — generated CSS text, not markup
     expect(css).toContain("--gray-12: light-dark(oklch(24.35% 0 0), oklch(94.91% 0 0));");
+    // warden-allow apps-code-review-substring-markup — generated CSS text, not markup
     expect(css).toContain("--accent-9: light-dark(oklch(52.00% 0.1150 267.0), oklch(50.75% 0.1150 267.0));");
   });
 
-  it("carries no comment but the waiver, the dials travelling in the share URL instead", () => {
+  it("carries no comment but the waiver, the dials traveling in the share URL instead", () => {
     const dials = { grayHue: 256, grayChroma: 45, accentHue: 267, accentChroma: 195, radius: 10, radiusField: 10, radiusBox: 16, controlH: 40 };
     expect(formatSchemeCss(buildTheme(dials), dials).split("/*").length - 1).toBe(1);
   });
@@ -454,8 +473,10 @@ describe("shape emission", () => {
 
   it("follows the scheme with a shape block a reader can save as its own file", () => {
     const css = formatSchemeCss(buildTheme(dials), dials);
+    // warden-allow apps-code-review-substring-markup — generated CSS text, not markup
     expect(css).toContain("/* Shape — save as shape-custom.css beside the scheme, or fold into it */");
     // At a 16px root: `--radius` 10px, each radius as its offset from it, the control heights in rem.
+    // warden-allow apps-code-review-substring-markup — generated CSS text, not markup
     expect(css.slice(css.indexOf("/* Shape"))).toContain(
       "  --radius: 0.625rem;\n  --radius-field: calc(var(--radius) - 0.25rem);\n  --radius-box: calc(var(--radius) - 0.125rem);\n  --control-h-sm: 2.5rem;\n  --control-h-md: 3rem;\n  --control-h-lg: 3.5rem;\n",
     );
@@ -463,8 +484,11 @@ describe("shape emission", () => {
 
   it("heads the shape block with --radius and declares nothing the dials do not drive", () => {
     const css = formatSchemeCss(buildTheme(dials), dials);
+    // warden-allow apps-code-review-substring-markup — generated CSS text, not markup
     expect(css.slice(css.indexOf("/* Shape"))).toContain(":root {\n  --radius: 0.625rem;\n");
+    // warden-allow apps-code-review-substring-markup — generated CSS text, not markup
     expect(css).not.toContain("--radius-selector");
+    // warden-allow apps-code-review-substring-markup — generated CSS text, not markup
     expect(css).not.toContain("--border-width");
   });
 });

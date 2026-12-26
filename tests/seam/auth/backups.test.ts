@@ -47,6 +47,7 @@ describe("GET /admin/backups — what an administrator sees", () => {
     expect(readInnerMarkup(refOf(incomplete, "span", "backup-status"))).toBe("Incomplete");
     expect(readInnerMarkup(refOf(incomplete, "span", "backup-incomplete"))).toBe("The run never finished, so this is not a backup.");
     expect(refOf(incomplete, "code", "backup-pull")).toBe("");
+    // warden-allow apps-code-review-substring-markup — the key's absence from anywhere in the row, whichever element could hold it
     expect(incomplete).not.toContain(INCOMPLETE_KEY);
     expect(readInnerMarkup(refOf(complete, "code", "backup-pull"))).toBe(`forge db backup pull ${COMPLETE_KEY}`);
   });

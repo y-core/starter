@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { findElement, findElements, readInnerMarkup } from "@y-core/forge/testing";
 
-import type { AppEnv } from "../../../src/app/types";
+import { createTestEnv } from "../../env";
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
 
@@ -52,7 +52,9 @@ describe("GET /showcase/platform/signing", () => {
 
     const [pseudonym] = valueOf(rows, "Pseudonym");
     const [otherPseudonym] = valueOf(rows, "Under another purpose");
+    // warden-allow apps-code-review-substring-markup — a derived hex digest, matched by its shape
     expect(pseudonym).toMatch(/^[0-9a-f]{64}$/);
+    // warden-allow apps-code-review-substring-markup — a derived hex digest, matched by its shape
     expect(otherPseudonym).toMatch(/^[0-9a-f]{64}$/);
     expect(otherPseudonym).not.toBe(pseudonym);
   });
@@ -62,10 +64,10 @@ describe("GET /showcase/platform/signing", () => {
       "absent",
       () => {
         const { SHOWCASE_WEBHOOK_SECRET: _absent, ...rest } = createMinimumEnv();
-        return rest as unknown as AppEnv;
+        return createTestEnv(rest);
       },
     ],
-    ["empty", () => ({ ...createMinimumEnv(), SHOWCASE_WEBHOOK_SECRET: "" }) as unknown as AppEnv],
+    ["empty", () => createTestEnv({ ...createMinimumEnv(), SHOWCASE_WEBHOOK_SECRET: "" })],
   ] as const) {
     it(`renders the unset notice in the webhook panel, and every other panel, when SHOWCASE_WEBHOOK_SECRET is ${unset}`, async () => {
       const res = await app.request(PAGE_URL, {}, env());
@@ -82,11 +84,12 @@ describe("GET /showcase/platform/signing", () => {
   }
 
   it("answers 500 when SHOWCASE_WEBHOOK_SECRET is not a whsec_ secret", async () => {
-    const env = { ...createMinimumEnv(), SHOWCASE_WEBHOOK_SECRET: "not-a-webhook-secret" } as unknown as AppEnv;
+    const env = createTestEnv({ ...createMinimumEnv(), SHOWCASE_WEBHOOK_SECRET: "not-a-webhook-secret" });
 
     const res = await app.request(PAGE_URL, {}, env);
 
     expect(res.status).toBe(500);
+    // warden-allow apps-code-review-substring-markup — the secret's absence from anywhere in the error page
     expect(await res.text()).not.toContain("not-a-webhook-secret");
   });
 });

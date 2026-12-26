@@ -1,4 +1,5 @@
 /** A base32 test fixture, piped to `forge auth user add`. */
+// warden-allow workers-platform-no-hardcoded-secret — a fixed secret for accounts seeded only on a local test server
 export const SEEDED_TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
 
 /** At forge's SHA-1, six-digit, 30-second defaults. */

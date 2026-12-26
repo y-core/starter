@@ -3,13 +3,14 @@ import { describe, expect, it } from "bun:test";
 import { readAttributes, findElement, createFakeKV, readInnerMarkup } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
+import { createTestEnv } from "../../env";
 import { app, createLoggedApp } from "../app";
 import { createMinimumEnv } from "../bindings";
 
 const PAGE_URL = "https://example.com/showcase/platform/kv";
 
 function envWith(bindings: Record<string, unknown>): AppEnv {
-  return { ...createMinimumEnv(), ...bindings } as unknown as AppEnv;
+  return createTestEnv({ ...createMinimumEnv(), ...bindings });
 }
 
 const outcomeOf = (main: string) => /<dt[^>]*>Outcome<\/dt>\s*<dd[^>]*>([^<]*)<\/dd>/.exec(main)?.[1];

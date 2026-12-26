@@ -27,7 +27,9 @@ describe("configStore — SITE_ORIGIN falls through to the literal", () => {
 
   it("never falls back to a placeholder host", () => {
     const config = configStore.get(envWithout("SITE_ORIGIN"));
+    // warden-allow apps-code-review-substring-markup — a hostname, not markup
     expect(config.site.url.hostname).not.toContain("yourdomain.com");
+    // warden-allow apps-code-review-substring-markup — a hostname, not markup
     expect(config.site.url.hostname).not.toContain("example.com");
   });
 
@@ -57,7 +59,9 @@ describe("configStore — SITE_ORIGIN from the environment", () => {
   });
 
   it("accepts the proxy-less loopback origin", () => {
+    // warden-allow apps-testing-origin-spelling — the value the config parser is given; no browser run sends it
     const config = configStore.get({ ...COMPLETE_ENV, SITE_ORIGIN: "https://localhost:8787" });
+    // warden-allow apps-testing-origin-spelling — the value the config parser is given; no browser run sends it
     expect(config.site.url.origin).toBe("https://localhost:8787");
   });
 });

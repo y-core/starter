@@ -1,3 +1,4 @@
+// warden-allow apps-code-review-client-import — this file is itself a browser module, which no Worker file imports
 import { announce } from "@y-core/forge/ui/client";
 import { ANNOUNCE_FAILURE_ATTR } from "@y-core/forge/ui/contracts";
 

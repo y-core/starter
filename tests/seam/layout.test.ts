@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { assets } from "@assets";
-import { readAttribute, readAttributes, readClasses, findElement, findTag } from "@y-core/forge/testing";
+import { readAttribute, readAttributes, readClasses, findElement, findTag, findTags } from "@y-core/forge/testing";
 
 import { app } from "./app";
 import { createMinimumEnv } from "./bindings";
@@ -52,16 +52,17 @@ describe("Layout — page meta", () => {
 describe("Layout — dead mobile-nav-markup regression guards", () => {
   it("contains no data-ref nav-toggle/nav-menu/nav-link markup in double-quoted form", async () => {
     const text = await getHomeHtml();
-    expect(text).not.toContain('data-ref="nav-toggle"');
-    expect(text).not.toContain('data-ref="nav-menu"');
-    expect(text).not.toContain('data-ref="nav-link"');
+    expect(findTags(text, 'data-ref="nav-toggle"')).toEqual([]);
+    expect(findTags(text, 'data-ref="nav-menu"')).toEqual([]);
+    expect(findTags(text, 'data-ref="nav-link"')).toEqual([]);
   });
 
   it("contains no data-ref nav-toggle/nav-menu/nav-link markup in single-quoted form", async () => {
     const text = await getHomeHtml();
-    expect(text).not.toContain("data-ref='nav-toggle'");
-    expect(text).not.toContain("data-ref='nav-menu'");
-    expect(text).not.toContain("data-ref='nav-link'");
+    for (const ref of ["nav-toggle", "nav-menu", "nav-link"]) {
+      // warden-allow apps-code-review-substring-markup — single-quoted markup, which the markup helpers do not read
+      expect(text).not.toContain(`data-ref='${ref}'`);
+    }
   });
 
   it('renders data-slot="navbar" on the <details> the CSS and viewport-collapse controller key off', async () => {
@@ -91,7 +92,7 @@ describe("Layout — nav landmark structure", () => {
 
   it('does not render a duplicate aria-label="Mobile" landmark', async () => {
     const text = await getHomeHtml();
-    expect(text).not.toContain('aria-label="Mobile"');
+    expect(findTags(text, 'aria-label="Mobile"')).toEqual([]);
   });
 
   it('renders id="primary-nav" on the navbar', async () => {

@@ -39,6 +39,7 @@ describe("MarkdownDemo", () => {
   });
 
   it("styles the preview with forge's markdown sheet", async () => {
+    // warden-allow apps-code-review-substring-markup — membership in an array of class or slot tokens
     expect(readAttribute(findTag(await page(), 'id="show-markdown-preview"'), "class").split(" ")).toContain("markdown");
   });
 

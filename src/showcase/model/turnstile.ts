@@ -10,6 +10,7 @@ export const LANGUAGES = ["auto", "en", "de", "fr", "es", "ja", "ar"] as const;
 // widget rendered under this origin's name, and no demonstration needs that.
 export const TURNSTILE_PASS_KEY: TurnstileTestKey = {
   id: "pass",
+  // warden-allow workers-platform-no-hardcoded-secret — Cloudflare's published testing site key, public by design
   siteKey: "1x00000000000000000000AA",
   label: "Visible — always passes",
   note: "The widget renders and clears itself.",
@@ -19,16 +20,19 @@ export const TURNSTILE_TEST_KEYS: readonly TurnstileTestKey[] = [
   TURNSTILE_PASS_KEY,
   {
     id: "block",
+    // warden-allow workers-platform-no-hardcoded-secret — Cloudflare's published testing site key, public by design
     siteKey: "2x00000000000000000000AB",
     label: "Visible — always blocks",
     note: "The widget renders and fails; the error callback fires.",
   },
   {
     id: "interactive",
+    // warden-allow workers-platform-no-hardcoded-secret — Cloudflare's published testing site key, public by design
     siteKey: "3x00000000000000000000FF",
     label: "Visible — forces a challenge",
     note: "The widget always asks the visitor to interact.",
   },
+  // warden-allow workers-platform-no-hardcoded-secret — Cloudflare's published testing site key, public by design
   { id: "invisible", siteKey: "1x00000000000000000000BB", label: "Invisible — always passes", note: "Nothing is drawn; the token arrives anyway." },
 ];
 

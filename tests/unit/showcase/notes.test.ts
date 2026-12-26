@@ -70,6 +70,7 @@ describe("listNotes", () => {
 
   it("answers the classified failure of the row loader's statement", async () => {
     const db = createFakeD1((sql) => (sql.startsWith("SELECT id FROM") ? [{ id: "a" }] : []), {
+      // warden-allow apps-code-review-substring-markup — SQL text, not markup
       failOn: (sql) => (sql.includes("json_each") ? new Error("D1_ERROR: D1 DB is overloaded. Too many requests queued.") : null),
     });
 

@@ -4,6 +4,7 @@ import { registerDevMailbox } from "@y-core/forge/services/mail/dev"; /* feature
 import { logsNav, mountLogViewer } from "../controllers/logs.dev";
 import { devMailbox, devMailer } from "../email/services/mail.dev"; /* feature:email */
 import { configStore } from "./config"; /* feature:email */
+// warden-allow code-rules-import-alias — separates the strict wiring from the development one of the same name
 import { devWiring as strictDevWiring } from "./relax.strict";
 import type { DevWiring } from "./types";
 

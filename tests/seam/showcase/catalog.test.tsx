@@ -126,6 +126,7 @@ describe("the Flash band's createFlash action", () => {
       res.headers
         .getSetCookie()
         .find((header) => header.startsWith("show-flash="))
+        // warden-allow apps-code-review-substring-markup — a `Set-Cookie` header, not markup
         ?.includes("Max-Age=0"),
     ).toBe(true);
   });

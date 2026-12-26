@@ -9,16 +9,20 @@ import "../../../src/showcase/client/scopes";
 function createFakeScopeRoot(state: string): HTMLElement {
   return {
     dataset: { scope: SHOW_SCOPES.filter, [islandStateKey]: state },
+    // warden-allow forge-consumption-upgrade-cast — a DOM stub holding only what a scope's setup reads
     querySelectorAll: () => [] as unknown as NodeListOf<HTMLElement>,
     querySelector: () => null,
+    // warden-allow forge-consumption-upgrade-cast — a DOM stub holding only what a scope's setup reads
   } as unknown as HTMLElement;
 }
 
 function createFakeStatelessRoot(scope: string): HTMLElement {
   return {
     dataset: { scope },
+    // warden-allow forge-consumption-upgrade-cast — a DOM stub holding only what a scope's setup reads
     querySelectorAll: () => [] as unknown as NodeListOf<HTMLElement>,
     querySelector: () => null,
+    // warden-allow forge-consumption-upgrade-cast — a DOM stub holding only what a scope's setup reads
   } as unknown as HTMLElement;
 }
 

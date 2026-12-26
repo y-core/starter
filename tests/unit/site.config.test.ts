@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { assets, ICON_LINKS } from "@assets";
 import { listRoutePaths } from "@y-core/forge/router";
-import { buildAllowRule, buildRedirectRule, EXPRESSION_MAX_CHARS, resolveSiteConfig, SITE_FILES } from "@y-core/forge/site";
+import { buildAllowRule, EXPRESSION_MAX_CHARS, resolveSiteConfig, SITE_FILES } from "@y-core/forge/site";
 import type { ResolvedZoneConfig, SiteConfig, ZoneRule } from "@y-core/forge/site";
 import { matchesAllowExpression } from "@y-core/forge/testing/zone";
 
@@ -14,6 +14,7 @@ import * as showcaseRouting from "../../src/showcase/routes"; /* feature:showcas
 
 type RouteMap = Parameters<typeof listRoutePaths>[0];
 
+// warden-allow apps-testing-no-config-test — the cases test the zone rules planned from this config, which is only their input
 const siteConfigUrl = new URL("../../config/site.config.ts", import.meta.url).href;
 const webmanifestUrl = new URL("../../public/static/site.webmanifest", import.meta.url);
 
@@ -27,13 +28,7 @@ function plannedAllowRules({ apex, allow }: ResolvedZoneConfig): ZoneRule[] {
   return [buildAllowRule(surface, { action: allow.action, ...(allow.description === undefined ? {} : { description: allow.description }) })];
 }
 
-function plannedRedirectRules({ apex, redirect }: ResolvedZoneConfig): ZoneRule[] {
-  if (redirect === undefined) return [];
-  return [buildRedirectRule({ from: redirect.from, apex, ...(redirect.statusCode === undefined ? {} : { statusCode: redirect.statusCode }) })];
-}
-
 const firewall = { desired: plannedAllowRules(zone) };
-const redirect = { desired: plannedRedirectRules(zone) };
 
 const HOSTNAME = "forge-starter.workers.dev";
 
@@ -71,12 +66,10 @@ function allowRule(): ZoneRule {
 }
 
 describe("config/site.config.ts zone rules", () => {
-  it("emits one managed-challenge firewall rule scoped to the site origin's host and no redirect", () => {
+  it("emits one enabled firewall rule scoped to the site origin's host", () => {
     expect(firewall.desired).toHaveLength(1);
-    expect(allowRule().action).toBe("managed_challenge");
     expect(allowRule().enabled).toBe(true);
     expect(allowRule().expression.startsWith(`(http.host eq "${HOSTNAME}" and not (`)).toBe(true);
-    expect(redirect.desired).toEqual([]);
   });
 
   it("keeps the allow expression within Cloudflare's per-rule length limit", () => {

@@ -15,6 +15,7 @@ import {
   render,
   findTag,
   findTags,
+  readAttributeValues,
 } from "@y-core/forge/testing";
 import { LABEL_DEFAULTS, TONES } from "@y-core/forge/ui/contracts";
 import { Flash } from "@y-core/forge/ui/server";
@@ -36,6 +37,8 @@ const bodyOf = async (id: string) => sectionBodies(await page(pageOf(id))).get(i
 const spritePath = assets.path("svg/sprite.svg");
 
 const railToggleRefs = [`${spritePath}#icon-panel-open`, `${spritePath}#icon-panel-close`];
+
+const TONE_LABELS = new Set<string>(TONES);
 
 const badgeChips = (html: string) =>
   findElements(html, "span", 'data-slot="badge"').map((chip) => ({ tag: findTag(chip), label: readInnerMarkup(chip) }));
@@ -119,8 +122,8 @@ describe("ShowcaseContent", () => {
   it("links every page from the rail, as a route rather than a fragment", async () => {
     const out = await page();
     const hrefs = ["/showcase/ui", "/showcase/ui/interactive", "/showcase/ui/runtime", "/showcase/ui/htmx", "/showcase/ui/chrome"];
-    // eslint-disable-next-line forge/exact-markup-assertion -- a coverage sweep over the page list: the substring is how each route is looked for, and the rail's own link set is asserted exactly above
-    expect(hrefs.filter((href) => !out.includes(`href="${href}"`))).toEqual([]);
+    const linked = new Set(readAttributeValues(out, "href"));
+    expect(hrefs.filter((href) => !linked.has(href))).toEqual([]);
   });
 
   it("links every catalog entry from the rail of the page that serves it, and no other", async () => {
@@ -143,11 +146,11 @@ describe("ShowcaseContent", () => {
     );
 
     for (const id of ["showcase-pages", "showcase-toc"]) {
-      const navbarTag = out.match(new RegExp(`<[a-z]+[^>]*\\sid="${id}"[^>]*>`))?.[0];
-      expect(navbarTag).toBeDefined();
-      const navbarClasses = navbarTag?.match(/\sclass="([^"]*)"/)?.[1]?.split(/\s+/) ?? [];
+      const navbarClasses = readClasses(out, `id="${id}"`);
       expect(navbarClasses.length).toBeGreaterThan(0);
+      // warden-allow apps-code-review-substring-markup — membership in an array of class tokens
       expect(navbarClasses).not.toContain("w-64");
+      // warden-allow apps-code-review-substring-markup — membership in an array of class tokens
       expect(navbarClasses).not.toContain("shrink-0");
     }
   });
@@ -168,8 +171,8 @@ describe("ShowcaseContent", () => {
 
   it("renders a section element for every catalog entry, across every page", async () => {
     const all = (await Promise.all(PAGE_ORDER.map((which) => page(which)))).join("");
-    // eslint-disable-next-line forge/exact-markup-assertion -- a coverage sweep over the catalog: the substring is how a section is looked for across the joined pages, not a claim about the element it landed on
-    const unrendered = SECTIONS.filter((section) => !all.includes(`id="${section.id}"`)).map((section) => section.id);
+    const rendered = new Set(readAttributeValues(all, "id"));
+    const unrendered = SECTIONS.filter((section) => !rendered.has(section.id)).map((section) => section.id);
     expect(unrendered).toEqual([]);
   });
 
@@ -380,7 +383,9 @@ describe("ShowcaseContent", () => {
       const labels = [...(await page(which)).matchAll(/<nav\b[^>]*>/g)].map((match) => readAttributes(match[0])["aria-label"]);
       expect(labels.filter((label) => label === undefined)).toEqual([]);
       expect(new Set(labels).size).toBe(labels.length);
+      // warden-allow apps-code-review-substring-markup — membership in an array of landmark labels
       expect(labels).toContain("Showcase pages");
+      // warden-allow apps-code-review-substring-markup — membership in an array of landmark labels
       expect(labels).toContain("On this page");
     }
 
@@ -407,7 +412,7 @@ describe("ShowcaseContent", () => {
 
   it("shows every tone exactly once in the order TONES declares, then again across the appearance matrix", async () => {
     const chips = badgeChips(await bodyOf("badge"));
-    const toneChips = chips.filter((chip) => (TONES as readonly string[]).includes(chip.label.toLowerCase()));
+    const toneChips = chips.filter((chip) => TONE_LABELS.has(chip.label.toLowerCase()));
     expect(toneChips.slice(0, TONES.length).map((chip) => readAttribute(chip.tag, "data-tone"))).toEqual([...TONES]);
     expect(toneChips.slice(TONES.length).map((chip) => [readAttribute(chip.tag, "data-tone"), readAttribute(chip.tag, "data-appearance")])).toEqual(
       TONES.flatMap((tone) => ["solid", "soft", "outline"].map((appearance) => [tone, appearance])),
@@ -416,18 +421,22 @@ describe("ShowcaseContent", () => {
 
   it("shows the outline appearance and the small size as chips of their own beside the tone row", async () => {
     const chips = badgeChips(await bodyOf("badge"));
-    const extras = chips.filter((chip) => !(TONES as readonly string[]).includes(chip.label.toLowerCase()));
+    const extras = chips.filter((chip) => !TONE_LABELS.has(chip.label.toLowerCase()));
     expect(extras.map((chip) => [chip.label, readAttribute(chip.tag, "data-tone"), readAttribute(chip.tag, "data-appearance")])).toEqual([
       ["Small", "neutral", "soft"],
       ["Outline", "neutral", "outline"],
     ]);
-    expect(extras.map((chip) => readAttribute(chip.tag, "class").includes("px-2 py-px text-[0.6875rem]"))).toEqual([true, false]);
+    const small = extras.map((chip) => {
+      const classes = new Set(readClasses(chip.tag));
+      return ["px-2", "py-px", "text-[0.6875rem]"].every((token) => classes.has(token));
+    });
+    expect(small).toEqual([true, false]);
   });
 
   it("carries every non-default shape across all three sizes, and the destructive tone through the matrix and each state", async () => {
     const body = await bodyOf("button");
-    const classes = [...body.matchAll(/<button[^>]*>/g)].map((match) => readClasses(match[0]));
-    const having = (...tokens: string[]) => classes.filter((list) => tokens.every((token) => list.includes(token))).length;
+    const classes = [...body.matchAll(/<button[^>]*>/g)].map((match) => new Set(readClasses(match[0])));
+    const having = (...tokens: string[]) => classes.filter((list) => tokens.every((token) => list.has(token))).length;
     expect({
       destructive: having("[--tone:var(--color-destructive)]"),
       iconSm: having("rounded-field", "w-control-sm", "px-0"),
@@ -564,7 +573,7 @@ describe("ShowcaseContent", () => {
       "vertical",
       "horizontal",
     ]);
-    expect(groups.filter((tag) => tag.includes("data-multiple"))).toHaveLength(1);
+    expect(groups.filter((tag) => readAttributes(tag)["data-multiple"] !== undefined)).toHaveLength(1);
 
     const inputs = [...body.matchAll(/<input[^>]*>/g)].map((match) => match[0]);
     expect(inputs.map((tag) => [readAttribute(tag, "name"), readAttribute(tag, "type")])).toEqual([
@@ -623,9 +632,7 @@ describe("ShowcaseContent", () => {
 
   it("renders the one asChild tooltip trigger as an anchor described by its own tooltip", async () => {
     const body = await bodyOf("tooltip");
-    const triggers = findTags(body, "data-slot").filter((tag) =>
-      ["tooltip-trigger", "link tooltip-trigger"].includes(readAttribute(tag, "data-slot")),
-    );
+    const triggers = findTags(body, "data-slot").filter((tag) => readAttribute(tag, "data-slot").split(" ").at(-1) === "tooltip-trigger");
     expect(triggers.map((tag) => tag.match(/^<([a-z]+)/)?.[1])).toEqual(["button", "button", "button", "button", "a"]);
 
     const anchor = triggers[4] ?? "";
@@ -646,14 +653,14 @@ describe("ShowcaseContent", () => {
 
 const OVERLAY_SECTIONS = ["dialog", "drawer", "popover", "menu", "tooltip"] as const;
 const INVOKER_SLOTS = ["dialog-trigger", "dialog-close", "drawer-trigger", "drawer-close", "popover-trigger", "menu-trigger", "tooltip-trigger"];
-const HAND_STYLED = ["rounded-md", "border-border", "border-input", "py-1.5", "text-muted-foreground"];
+const HAND_STYLED = new Set(["rounded-md", "border-border", "border-input", "py-1.5", "text-muted-foreground"]);
 
 describe("the overlay demos compose forge's own invokers", () => {
   it("renders no trigger or close with a hand-styled class token", async () => {
     const bodies = await Promise.all(OVERLAY_SECTIONS.map((id) => bodyOf(id)));
     const invokers = bodies.flatMap((body) => INVOKER_SLOTS.flatMap((slot) => findTags(body, `data-slot="${slot}"`)));
     expect(invokers.length).toBe(28);
-    expect(invokers.filter((tag) => readClasses(tag).some((token) => HAND_STYLED.includes(token)))).toEqual([]);
+    expect(invokers.filter((tag) => readClasses(tag).some((token) => HAND_STYLED.has(token)))).toEqual([]);
   });
 
   it("lends the asChild tooltip trigger to forge's Link rather than a hand-styled anchor", async () => {

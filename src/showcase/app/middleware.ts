@@ -91,5 +91,6 @@ export const contextRequestLogger = createRequestLogger<AppEnv>({ prefix: "showc
 function memoryChannelOn(c: AppContext<AppEnv>): LogChannel {
   const records: LogRecord[] = [];
   contextRecordsCtx.set(c, records);
+  // warden-allow workers-platform-waituntil-covers-work — `push` is synchronous, so no promise is dropped
   return { write: (record) => void records.push(record) };
 }

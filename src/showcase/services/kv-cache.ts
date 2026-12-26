@@ -11,7 +11,9 @@ const STAMP_KEY = "kv-cache-stamp";
 /** `ttl` is in seconds. */
 export async function readKvCache(c: AppContext<AppEnv>, { ttl, now }: { ttl: number; now: () => number }): Promise<Result<KvCacheReading>> {
   const store = resolveKVStore<AppEnv, KvCacheStamp>(c, {
+    // warden-allow apps-code-review-raw-env — a KV namespace binding, not a secret or a scalar setting
     binding: (cc) => cc.env.SHOWCASE_KV,
+    // warden-allow apps-boundaries-required-false — a demo cache, which guards nothing; the page shows a notice while it is unbound
     required: false,
     store: { prefix: "showcase", codec: createJsonCodec<KvCacheStamp>() },
   });

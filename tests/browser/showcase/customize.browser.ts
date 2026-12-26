@@ -446,6 +446,7 @@ test.describe("the customizer's text output", () => {
         window.requestAnimationFrame = real;
         return count;
       },
+      // warden-allow forge-consumption-upgrade-cast — mutable pairs, which `evaluate` takes, from a readonly literal
       moves as unknown as [string, string][],
     );
     await settle(page);

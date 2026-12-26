@@ -2,7 +2,7 @@
 /** @jsxImportSource @y-core/forge/render/jsx */
 import { renderShell } from "@y-core/forge/app";
 import type { ContributionSlots } from "@y-core/forge/app";
-import type { AppContext as ForgeAppContext } from "@y-core/forge/context";
+import type { AppContext } from "@y-core/forge/context";
 import type { JSXNode } from "@y-core/forge/render/jsx";
 
 import { definePage } from "../app/handlers";
@@ -15,7 +15,7 @@ import { HomeView } from "../views/home";
 
 export interface HomeContribution {
   ctas: readonly HeroCta[];
-  section: (c: ForgeAppContext<AppEnv>, config: AppConfig) => Promise<JSXNode>;
+  section: (c: AppContext<AppEnv>, config: AppConfig) => Promise<JSXNode>;
 }
 
 export function createHomeController(slots: ContributionSlots<{ home: HomeContribution }>) {

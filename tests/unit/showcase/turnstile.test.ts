@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
+// warden-allow code-rules-import-alias — forge and the showcase each export a `TURNSTILE_TEST_KEYS`
 import { TURNSTILE_TEST_KEYS as CLOUDFLARE_TEST_KEYS } from "@y-core/forge/testing/form";
 
 import { loadTurnstileOptions, TURNSTILE_TEST_KEYS } from "../../../src/showcase/model/turnstile";

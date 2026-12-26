@@ -18,6 +18,7 @@ export function createContextController() {
     handler: definePage(showcaseRouteMap.context, {
       cache: "no-store",
       loader: (c) => {
+        // warden-allow apps-boundaries-log-pii — a fixed demo address, logged to show the redaction mask it
         requestLog.get(c).info("Context page rendered", { email: DEMO_EMAIL, sample: c.params.sample ?? null });
         return {
           pattern: matchedRoutePattern.get(c),

@@ -6,7 +6,7 @@ import { createFakeR2, findElements, issueTestCsrfToken, readAttribute } from "@
 import { RATELIMITS } from "../../../src/app/env.schema";
 import type { AppEnv } from "../../../src/app/types";
 import { SHOWCASE_OUTSIDE_FORM, SHOWCASE_PATHS } from "../../../src/showcase/model/paths";
-import { APP_KEY, FORM_ACTION_ORIGINS } from "../../env";
+import { APP_KEY, FORM_ACTION_ORIGINS, createTestEnv } from "../../env";
 import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
@@ -113,9 +113,9 @@ describe("the showcase POSTs' guard order: origin, then rate limit, then CSRF", 
   });
 
   it("answers 503 on every showcase POST when SHOWCASE_RATE_LIMITER is absent", async () => {
-    const { SHOWCASE_RATE_LIMITER: _absent, ...env } = limiterEnv(createAdmittingLimiter()) as unknown as Record<string, unknown>;
+    const { SHOWCASE_RATE_LIMITER: _absent, ...env } = limiterEnv(createAdmittingLimiter());
 
-    expect(await tokenlessAnswers(env as unknown as AppEnv)).toEqual(everyPost({ status: 503, body: "Service Unavailable", retryAfter: null }));
+    expect(await tokenlessAnswers(createTestEnv(env))).toEqual(everyPost({ status: 503, body: "Service Unavailable", retryAfter: null }));
   });
 
   it("refuses a same-origin token-less post the limiter admits with 403 on every state-changing POST, and lets the render-only previews through to their schema", async () => {
@@ -197,6 +197,7 @@ describe("the showcase's off-site form destination", () => {
       const res = await app.request(`${SITE_ORIGIN}${path}`, {}, showcaseEnv);
       expect(formActionOf(res)).toBe(expected);
     }
+    // warden-allow apps-code-review-substring-markup — membership in an array of origins
     expect(FORM_ACTION_ORIGINS).toContain(SHOWCASE_OUTSIDE_FORM.origin);
   });
 

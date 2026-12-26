@@ -1,5 +1,7 @@
 import { parseMarkdown, walkMarkdown } from "@y-core/forge/render/markdown";
+// warden-allow apps-code-review-client-import — this file is itself a browser module, which no Worker file imports
 import { mountMarkdownViewport } from "@y-core/forge/render/markdown/editor/client";
+// warden-allow apps-code-review-client-import — a type-only import, erased from the build
 import type { DialectSpan, ViewportRendering } from "@y-core/forge/render/markdown/editor/client";
 
 import { renderShowcaseViewportHtml } from "../model/markdown";

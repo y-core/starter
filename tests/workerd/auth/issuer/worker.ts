@@ -23,4 +23,5 @@ export const AuthBackChannel = createAuthBackChannelEntrypoint<Record<string, un
   userExists: (input, call) => serve().userExists(input, call),
 });
 
+// warden-allow code-rules-named-exports — a fixture Worker's entry, which the runtime reads by its default export
 export default { fetch: () => new Response("Not Found", { status: 404 }) } satisfies ExportedHandler;

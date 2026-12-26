@@ -35,6 +35,7 @@
   // fill it before Workers Builds turns previews on, or a preview has only the `ASSETS` binding.
   "previews": {},
   "routes": [],
+  // warden-allow apps-testing-port-in-runner — the dev server's own port, not an override for the browser run
   "dev": { "ip": "0.0.0.0", "port": 8787, "local_protocol": "https" },
   // Stated, not defaulted: a deployment with no block takes whatever the account default is.
   "observability": { "enabled": true, "head_sampling_rate": 1 },

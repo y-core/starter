@@ -13,6 +13,7 @@ import { BackupsView } from "../views/backups";
 export const backupsController = definePage(adminPageRouteMap.backups.list, {
   cache: "no-store",
   loader: async (c, config): Promise<BackupsPageData> => {
+    // warden-allow apps-code-review-raw-env — an R2 bucket binding, not a secret or a scalar setting
     const listed = await listBackups(c.env.BACKUPS, config.database.id);
     if (listed.ok) return { failed: false, backups: listed.data };
     requestLog.get(c).error("Backups listing failed", { error: serializeError(listed.error) });

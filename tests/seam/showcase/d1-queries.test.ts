@@ -5,7 +5,7 @@ import { createUuidv7 } from "@y-core/forge/storage/db";
 import { readAttributes, findElement, findElements, createFakeD1, readInnerMarkup, issueTestCsrfToken, findTag } from "@y-core/forge/testing";
 
 import type { AppEnv } from "../../../src/app/types";
-import { APP_KEY } from "../../env";
+import { APP_KEY, createTestEnv } from "../../env";
 import { createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
@@ -39,8 +39,10 @@ function notesDb(seed: StoredNote[] = [], failOn: (sql: string) => Error | null 
         const newest = rows.filter((row) => row.topic === topic).toSorted((a, b) => b.id.localeCompare(a.id));
         return newest.slice(0, Number(limit)).map(({ id }) => ({ id }));
       }
+      // warden-allow apps-code-review-substring-markup — SQL text, not markup
       if (sql.includes("json_each")) {
         const keys = JSON.parse(String(params[0])) as string[];
+        // warden-allow apps-code-review-substring-markup — membership in an array of ids
         return rows.filter((row) => keys.includes(row.id));
       }
       return [];
@@ -130,6 +132,7 @@ describe("GET /showcase/platform/d1", () => {
 
     await app.request(pageUrl, {}, createShowcaseEnv({ DB: db }));
 
+    // warden-allow apps-code-review-substring-markup — SQL text, not markup
     expect(db.calls.filter((call) => call.sql.includes("showcase_notes")).map((call) => call.sql)).toEqual([IDS_SQL, ROWS_SQL]);
   });
 
@@ -178,6 +181,7 @@ describe("POST /showcase/platform/d1/notes", () => {
       { body: "A fresh idea", meta: metaOf(filed) },
       { body: "Already here", meta: metaOf(seed) },
     ]);
+    // warden-allow apps-code-review-substring-markup — a generated id, matched by its shape
     expect(filed.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 
@@ -236,7 +240,7 @@ describe("POST /showcase/platform/d1/notes", () => {
       [
         "a post over the showcase budget with 429",
         async (env) =>
-          post({ ...env, SHOWCASE_RATE_LIMITER: await createSpentLimiter(`${FORM_POST["CF-Connecting-IP"]}:${WRITE_PATH}`) } as unknown as AppEnv, {
+          post(createTestEnv({ ...env, SHOWCASE_RATE_LIMITER: await createSpentLimiter(`${FORM_POST["CF-Connecting-IP"]}:${WRITE_PATH}`) }), {
             topic: "idea",
             body: "x",
           }),
@@ -245,8 +249,8 @@ describe("POST /showcase/platform/d1/notes", () => {
       [
         "a post when SHOWCASE_RATE_LIMITER is absent with 503",
         (env) => {
-          const { SHOWCASE_RATE_LIMITER: _absent, ...unbound } = env as unknown as Record<string, unknown>;
-          return post(unbound as unknown as AppEnv, { topic: "idea", body: "x" });
+          const { SHOWCASE_RATE_LIMITER: _absent, ...unbound } = env;
+          return post(createTestEnv(unbound), { topic: "idea", body: "x" });
         },
         503,
       ],

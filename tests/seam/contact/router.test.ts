@@ -15,13 +15,12 @@ import {
 import { TURNSTILE } from "@y-core/forge/ui/contracts";
 import { Button } from "@y-core/forge/ui/core";
 
-import type { AppEnv } from "../../../src/app/types";
-import { APP_KEY } from "../../env";
+import { APP_KEY, createTestEnv } from "../../env";
 import { createAdmittingLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 
-const minimumEnv = { ...createMinimumEnv(), RATE_LIMITER: createAdmittingLimiter() } as unknown as AppEnv;
+const minimumEnv = createTestEnv({ ...createMinimumEnv(), RATE_LIMITER: createAdmittingLimiter() });
 
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
@@ -37,6 +36,7 @@ beforeAll(() => {
   savedFetch = globalThis.fetch;
   globalThis.fetch = async (url, ...args) => {
     if (url.toString() === EMAIL_API_URL) return new Response(null, { status: 202 });
+    // warden-allow apps-testing-origin-spelling — the hostname siteverify answers, not an origin
     if (url.toString() === turnstileUrl) return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
     return savedFetch(url, ...args);
   };

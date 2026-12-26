@@ -16,9 +16,9 @@ import {
 
 import { securityHeaders } from "../../src/app/config";
 import { fixtures } from "../../src/app/secrets.fixtures"; /* feature:email */
-import type { AppEnv } from "../../src/app/types";
 import { routes } from "../../src/routes";
 import workerModule, { createWorker } from "../../src/worker";
+import { createTestEnv } from "../env";
 import { app } from "./app";
 import { SITE_ORIGIN, createMinimumEnv } from "./bindings";
 import { productionCsp, normalizedCsp } from "./headers";
@@ -65,6 +65,7 @@ describe("GET /", () => {
     const res = await app.request("/", {}, minimumEnv);
     const text = await res.text();
     const script = findTag(text, 'type="application/ld+json"');
+    // warden-allow apps-code-review-substring-markup — a random nonce, matched by its shape
     expect(readAttribute(script, "nonce")).toMatch(/^[A-Za-z0-9_-]{22}$/);
     expect(script.replace(/ nonce="[^"]*"/, "")).toBe('<script type="application/ld+json">');
   });
@@ -112,7 +113,7 @@ describe("GET /* (404 catch-all)", () => {
   });
 
   it("renders the same page when the ASSETS binding is absent", async () => {
-    const res = await app.request("/unknown-page", {}, { ...minimumEnv, ASSETS: undefined } as unknown as AppEnv);
+    const res = await app.request("/unknown-page", {}, createTestEnv({ ...minimumEnv, ASSETS: undefined }));
     expect(res.status).toBe(404);
     expect(findElement(await res.text(), "h1")).toBe(NOT_FOUND_HEADING);
   });
@@ -131,6 +132,7 @@ describe("GET /* (404 catch-all)", () => {
 
   it("never echoes the request path", async () => {
     const res = await app.request("/unknown-page-echo-probe", {}, minimumEnv);
+    // warden-allow apps-code-review-substring-markup — the path's absence from anywhere in the page
     expect(await res.text()).not.toContain("unknown-page-echo-probe");
   });
 
@@ -200,7 +202,7 @@ describe("CORS on /api/*", () => {
 
     expect(res.status).toBe(204);
     expect(res.headers.get("access-control-allow-origin")).toBe(SITE_ORIGIN);
-    expect(res.headers.get("access-control-allow-methods")).toContain("POST");
+    expect(res.headers.get("access-control-allow-methods")).toBe("GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS");
   });
 
   it("allows no other origin", async () => {

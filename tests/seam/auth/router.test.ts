@@ -17,8 +17,7 @@ import {
 } from "@y-core/forge/testing";
 
 import { RATELIMITS } from "../../../src/app/env.schema";
-import type { AppEnv } from "../../../src/app/types";
-import { CONFIG_ENV, FORM_ACTION_ORIGINS } from "../../env";
+import { CONFIG_ENV, FORM_ACTION_ORIGINS, createTestEnv } from "../../env";
 import { createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN } from "../bindings";
@@ -55,6 +54,7 @@ describe("GET /auth/signin", () => {
       code_challenge: "C",
       code_challenge_method: "S256",
     });
+    // warden-allow apps-code-review-substring-markup — a random challenge in a query string, matched by its shape
     expect(query.code_challenge).toMatch(BASE64URL_SHA256);
   });
 
@@ -88,8 +88,8 @@ describe("GET /auth/signin", () => {
   });
 
   it("answers 503 to a sign-in when the AUTH_RATE_LIMITER binding is absent, sending no one to the auth host", async () => {
-    const { AUTH_RATE_LIMITER: _limiter, ...env } = createAuthEnv().env as unknown as Record<string, unknown>;
-    const res = await createVisitor(env as unknown as AppEnv).send("/auth/signin");
+    const { AUTH_RATE_LIMITER: _limiter, ...env } = createAuthEnv().env;
+    const res = await createVisitor(createTestEnv(env)).send("/auth/signin");
 
     expect({ status: res.status, body: await res.text() }).toEqual({ status: 503, body: "Service Unavailable" });
     expect(res.headers.get("location")).toBeNull();
@@ -288,6 +288,7 @@ describe("POST /auth/signout", () => {
       .find((directive) => directive.startsWith("form-action"));
 
     expect(formAction).toBe(["form-action 'self'", ...FORM_ACTION_ORIGINS].join(" "));
+    // warden-allow apps-code-review-substring-markup — membership in an array of origins
     expect(FORM_ACTION_ORIGINS).toContain(ISSUER);
   });
 
@@ -309,6 +310,7 @@ describe("POST /auth/signout", () => {
 
     expect(res.status).toBe(403);
     expect(await res.text()).toBe("Forbidden");
+    // warden-allow apps-code-review-substring-markup — membership in an array of method names
     expect(issuer.calls.map((call) => call.method)).not.toContain("revoke");
     expect(issuer.sessions.size).toBe(1);
   });
@@ -324,6 +326,7 @@ describe("POST /auth/signout", () => {
     });
 
     expect(res.status).toBe(403);
+    // warden-allow apps-code-review-substring-markup — membership in an array of method names
     expect(issuer.calls.map((call) => call.method)).not.toContain("revoke");
     expect(issuer.sessions.size).toBe(1);
   });
@@ -371,6 +374,7 @@ describe("POST /auth/signout", () => {
     });
 
     expect({ status: res.status, body: await res.text() }).toEqual({ status: 415, body: "Unsupported Media Type" });
+    // warden-allow apps-code-review-substring-markup — membership in an array of method names
     expect(issuer.calls.slice(before).map((call) => call.method)).not.toContain("revoke");
     expect(issuer.sessions.size).toBe(1);
   });

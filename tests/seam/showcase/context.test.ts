@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { findElement, findElements } from "@y-core/forge/testing";
+import { findElement, findElements, readInnerMarkup } from "@y-core/forge/testing";
 
 import { app } from "../app";
 import { createMinimumEnv } from "../bindings";
@@ -41,9 +41,10 @@ describe("GET /showcase/platform/context", () => {
     const records = recordsOf(findElement(html, "main"));
 
     expect(records).toHaveLength(1);
-    expect(records[0]).toContain("info · showcase-context · Context page rendered");
+    expect(readInnerMarkup(findElement(records[0] ?? "", "p"))).toBe("info · showcase-context · Context page rendered");
     expect(factOf(records[0] ?? "", "email")).toBe("[redacted]");
     expect(factOf(records[0] ?? "", "sample")).toBe("null");
+    // warden-allow apps-code-review-substring-markup — the address's absence from anywhere in the page
     expect(html).not.toContain("ada@example.com");
   });
 

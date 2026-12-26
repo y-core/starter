@@ -14,7 +14,7 @@ import { RATELIMITS } from "../../../src/app/env.schema";
 import type { AppConfig, AppEnv } from "../../../src/app/types";
 import { createContactAction } from "../../../src/contact/controllers/submit";
 import { ContactSchema } from "../../../src/contact/model/schema";
-import { APP_KEY, CONFIG_ENV } from "../../env";
+import { APP_KEY, CONFIG_ENV, createTestEnv } from "../../env";
 import { createAdmittingLimiter, createSpentLimiter } from "../../limiter";
 import { app } from "../app";
 import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
@@ -52,12 +52,12 @@ function refusedPanel(message: string): string {
   return `<div data-announce-failure="${message}"><div class="relative grid gap-1.5 rounded-box border-field py-3 ps-4 pe-4 text-sm [--tone-fg:var(--color-destructive-foreground)] [--tone-soft-border:var(--color-status-danger-border)] [--tone-soft-fg:var(--color-status-danger-subtle-foreground)] [--tone-soft:var(--color-status-danger-subtle)] [--tone-text:var(--color-destructive-text)] [--tone:var(--color-destructive)] border-(--tone-soft-border) bg-(--tone-soft) text-(--tone-soft-fg) [--focus-ring:var(--color-ring)]" data-announce-failure="${message}"><p>${message}</p></div></div>`;
 }
 
-const minimumEnv = {
+const minimumEnv = createTestEnv({
   ...createMinimumEnv(),
   // Present because an absent `RATE_LIMITER` is a 503 on the production entry rather than a skipped
   // guard; the cases that judge the limiter replace it.
   RATE_LIMITER: createAdmittingLimiter(),
-} as unknown as AppEnv;
+});
 
 const CALLER_IP = "203.0.113.1";
 
@@ -71,6 +71,7 @@ beforeAll(async () => {
       return new Response(null, { status: 202 });
     }
     if (url.toString() === TURNSTILE_URL) {
+      // warden-allow apps-testing-origin-spelling — the hostname siteverify answers, not an origin
       return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
     }
     return _savedFetch(url, ...args);
@@ -96,7 +97,7 @@ async function submitWith(mail: MailTransport, form = validFormWithToken, logger
   try {
     const request = buildRequest("/api/contact", { baseUrl: SITE_ORIGIN, method: "POST", headers: HTMX_HEADERS, body: form.toString() });
     const c = createTestContext<AppEnv, AppConfig>(request, {
-      env: CONFIG_ENV as unknown as AppEnv,
+      env: createTestEnv(CONFIG_ENV),
       config: baseTestConfig,
       ...(logger === undefined ? {} : { logger }),
     });
@@ -522,6 +523,7 @@ describe("POST /api/contact — boundary values", () => {
   it("rejects a single-label domain, which no reply could be delivered to", async () => {
     const body = new URLSearchParams({
       name: "Jane Example",
+      // warden-allow apps-testing-origin-spelling — an email address with a single-label domain, not an origin
       email: "ada@localhost",
       phone: "",
       message: "Valid message content for a digital product project.",
@@ -587,7 +589,7 @@ describe("POST /api/contact — Turnstile verification", () => {
     buildRequest("/api/contact", { baseUrl: SITE_ORIGIN, method: "POST", headers: HTMX_HEADERS, body: body.toString() });
 
   it("refuses with a guard-anonymous 422 when the cf-turnstile-response token is missing", async () => {
-    const c = createTestContext<AppEnv, AppConfig>(makeRequest(validForm), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
+    const c = createTestContext<AppEnv, AppConfig>(makeRequest(validForm), { env: createTestEnv(CONFIG_ENV), config: baseTestConfig });
     const response = await createContactAction()(c);
 
     expect(response.status).toBe(422);
@@ -601,7 +603,7 @@ describe("POST /api/contact — Turnstile verification", () => {
     body.set("cf-turnstile-response", "bad-token");
 
     try {
-      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
+      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: createTestEnv(CONFIG_ENV), config: baseTestConfig });
       const response = await createContactAction()(c);
 
       expect(response.status).toBe(422);
@@ -611,7 +613,7 @@ describe("POST /api/contact — Turnstile verification", () => {
   });
 
   it("renders a guard refusal byte-identical to a validation refusal", async () => {
-    const c = createTestContext<AppEnv, AppConfig>(makeRequest(validForm), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
+    const c = createTestContext<AppEnv, AppConfig>(makeRequest(validForm), { env: createTestEnv(CONFIG_ENV), config: baseTestConfig });
     const response = await createContactAction()(c);
 
     // `name` is the schema's first declared field — the guard names it whatever actually failed.
@@ -621,6 +623,7 @@ describe("POST /api/contact — Turnstile verification", () => {
   it("refuses a token solved for another form's action with the uniform 422 refusal", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (url) => {
+      // warden-allow apps-code-review-substring-markup — a request URL, not markup
       if (url.toString().includes("challenges.cloudflare.com")) {
         return new Response(JSON.stringify({ success: true, hostname: "example.com", action: "auth-signin" }));
       }
@@ -631,7 +634,7 @@ describe("POST /api/contact — Turnstile verification", () => {
     body.set("cf-turnstile-response", "valid-token");
 
     try {
-      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: CONFIG_ENV as unknown as AppEnv, config: baseTestConfig });
+      const c = createTestContext<AppEnv, AppConfig>(makeRequest(body), { env: createTestEnv(CONFIG_ENV), config: baseTestConfig });
       const response = await createContactAction()(c);
 
       expect(response.status).toBe(422);
@@ -653,7 +656,7 @@ describe("POST /api/contact — Turnstile verification", () => {
 });
 
 describe("POST /api/contact — Cloudflare's Turnstile testing secret", () => {
-  const TESTING_ENV = { ...minimumEnv, TURNSTILE_SECRET_KEY: TURNSTILE_TEST_KEYS.secret.pass } as unknown as AppEnv;
+  const TESTING_ENV = createTestEnv({ ...minimumEnv, TURNSTILE_SECRET_KEY: TURNSTILE_TEST_KEYS.secret.pass });
 
   it("fails the production entry with a 500 before calling siteverify", async () => {
     const originalFetch = globalThis.fetch;
@@ -671,6 +674,7 @@ describe("POST /api/contact — Cloudflare's Turnstile testing secret", () => {
       );
 
       expect(response.status).toBe(500);
+      // warden-allow apps-code-review-substring-markup — membership in an array of requested URLs
       expect(called).not.toContain(TURNSTILE_URL);
     } finally {
       globalThis.fetch = originalFetch;
@@ -691,7 +695,7 @@ describe("POST /api/contact — rate limiting", () => {
   });
 
   it("admits the window's limit of messages from one address and refuses the next", async () => {
-    const env = { ...minimumEnv, RATE_LIMITER: createFakeRateLimit({ ...RATELIMITS.RATE_LIMITER, now: () => 0 }) } as unknown as AppEnv;
+    const env = createTestEnv({ ...minimumEnv, RATE_LIMITER: createFakeRateLimit({ ...RATELIMITS.RATE_LIMITER, now: () => 0 }) });
     const statuses: number[] = [];
     for (let sent = 0; sent < RATELIMITS.RATE_LIMITER.limit + 1; sent++) {
       const response = await app.request("/api/contact", { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() }, env);
@@ -702,12 +706,12 @@ describe("POST /api/contact — rate limiting", () => {
   });
 
   it("returns 503 when the RATE_LIMITER binding is absent on the production entry", async () => {
-    const { RATE_LIMITER: _limiter, ...env } = minimumEnv as unknown as Record<string, unknown>;
+    const { RATE_LIMITER: _limiter, ...env } = minimumEnv;
 
     const response = await app.request(
       "/api/contact",
       { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() },
-      env as unknown as AppEnv,
+      createTestEnv(env),
     );
 
     expect(response.status).toBe(503);
@@ -720,7 +724,7 @@ const LIMITED = "Too many messages from here. Please wait a moment and try again
 const UNAVAILABLE = "Something went wrong. Please try again or contact us directly.";
 
 function limiterEnv(RATE_LIMITER: unknown): AppEnv {
-  return { ...minimumEnv, RATE_LIMITER } as unknown as AppEnv;
+  return createTestEnv({ ...minimumEnv, RATE_LIMITER });
 }
 
 async function refusalOf(response: Response) {
@@ -769,11 +773,11 @@ describe("POST /api/contact — refusals answered in the form's result panel", (
   });
 
   it("swaps an absent limiter binding into #contact-result as 503", async () => {
-    const { RATE_LIMITER: _limiter, ...env } = minimumEnv as unknown as Record<string, unknown>;
+    const { RATE_LIMITER: _limiter, ...env } = minimumEnv;
     const response = await app.request(
       "/api/contact",
       { method: "POST", headers: postHeaders(), body: validFormWithToken.toString() },
-      env as unknown as AppEnv,
+      createTestEnv(env),
     );
 
     expect(await refusalOf(response)).toEqual({
@@ -951,6 +955,7 @@ describe("contact form — view ↔ schema contract", () => {
     const declared = Object.keys(ContactSchema.entries);
     const injected = [CSRF_FIELD_DEFAULT, TURNSTILE_FIELD_DEFAULT];
 
+    // warden-allow apps-code-review-substring-markup — membership in an array of field names
     expect(rendered.filter((name) => !injected.includes(name as string))).toEqual(declared);
   });
 });
@@ -1014,6 +1019,7 @@ describe("POST /api/contact — email delivery failure", () => {
     const savedFetch = globalThis.fetch;
     globalThis.fetch = async (url, ...args) => {
       if (url.toString() === EMAIL_API_URL) return new Response("Service Unavailable", { status: 503 });
+      // warden-allow apps-testing-origin-spelling — the hostname siteverify answers, not an origin
       if (url.toString() === TURNSTILE_URL) return new Response(JSON.stringify({ success: true, hostname: "localhost", action: "contact" }));
       return savedFetch(url, ...args);
     };
@@ -1050,14 +1056,18 @@ describe("POST /api/contact — email delivery failure", () => {
     const { stored } = await rejectedDelivery();
 
     expect(stored.length).toBeGreaterThan(0);
+    // warden-allow apps-code-review-substring-markup — log lines, not markup
     expect(stored.join("\n")).not.toContain(REJECTION);
+    // warden-allow apps-code-review-substring-markup — log lines, not markup
     expect(stored.some((record) => record.includes("mail.send.failed"))).toBe(true);
   });
 
   it("keeps it out of a channel beside the KV store too (BOUNDARIES §4a)", async () => {
     const { streamed } = await rejectedDelivery();
 
+    // warden-allow apps-code-review-substring-markup — log lines, not markup
     expect(streamed.join("\n")).not.toContain(REJECTION);
+    // warden-allow apps-code-review-substring-markup — log lines, not markup
     expect(streamed.some((line) => line.includes("mail.send.failed"))).toBe(true);
   });
 
@@ -1067,6 +1077,7 @@ describe("POST /api/contact — email delivery failure", () => {
 
     const everything = [...refused.stored, ...refused.streamed, ...accepted.stored, ...accepted.streamed].join("\n");
     for (const field of ["name", "phone", "message"] as const) {
+      // warden-allow apps-code-review-substring-markup — log lines, not markup
       expect(everything).not.toContain(validFormWithToken.get(field));
     }
   });

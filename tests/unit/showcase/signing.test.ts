@@ -66,12 +66,14 @@ describe("runSigningDemo — pseudonyms", () => {
   it("derives the same 64-hex pseudonym for the same id under one purpose", () => {
     expect(demo.pseudonym.value).toBe("user-123");
     expect(demo.pseudonym.purpose).toBe("showcase-log-user");
+    // warden-allow apps-code-review-substring-markup — a derived hex digest, matched by its shape
     expect(demo.pseudonym.pseudonym).toMatch(/^[0-9a-f]{64}$/);
     expect(demo.pseudonym.stable).toBe(true);
   });
 
   it("derives a different pseudonym for the same id under a different purpose", () => {
     expect(demo.pseudonym.otherPurpose).not.toBe(demo.pseudonym.purpose);
+    // warden-allow apps-code-review-substring-markup — a derived hex digest, matched by its shape
     expect(demo.pseudonym.otherPseudonym).toMatch(/^[0-9a-f]{64}$/);
     expect(demo.pseudonym.otherPseudonym).not.toBe(demo.pseudonym.pseudonym);
   });
@@ -83,6 +85,7 @@ describe("runSigningDemo — webhook signing", () => {
     expect(webhook.id).toBe(MESSAGE_ID);
     expect(webhook.headers["webhook-id"]).toBe(MESSAGE_ID);
     expect(webhook.headers["webhook-timestamp"]).toBe(String(NOW / 1000));
+    // warden-allow apps-code-review-substring-markup — a signature header, matched by its shape
     expect(webhook.headers["webhook-signature"]).toMatch(/^v1,[A-Za-z0-9+/]+=*$/);
     expect(webhook.verified).toBe("verified");
     expect(webhook.verifiedBody).toBe(`{"event":"note.created","id":"${MESSAGE_ID}"}`);
