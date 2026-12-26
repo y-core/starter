@@ -1,5 +1,5 @@
 import { assets } from "@assets";
-import { applyAssets, createApp, createContributionSlots, createErrorPage, createHealthChecks } from "@y-core/forge/app";
+import { applyAssets, createApp, createContributionSlots, createErrorPage, createHealthChecks, createWorkerModule } from "@y-core/forge/app";
 import type { MiddlewareContribution } from "@y-core/forge/app";
 import { createConsoleChannel, createKvLogChannel } from "@y-core/forge/logging";
 import { createLogger } from "@y-core/forge/logging"; // feature:auth
@@ -81,16 +81,6 @@ export function createWorker(security: SecurityHeadersOptions, env: AppEnv, logC
   wiring.mount?.(app);
   applyAssets(app);
   return app;
-}
-
-export function createWorkerModule(build: (env: AppEnv) => ReturnType<typeof createWorker>) {
-  let forge: ReturnType<typeof createWorker> | undefined;
-  return {
-    fetch: (request: Request, env: AppEnv, ctx: ExecutionContext) => {
-      forge ??= build(env);
-      return forge.fetch(request, env, ctx);
-    },
-  };
 }
 // feature:auth:begin
 

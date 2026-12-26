@@ -4,12 +4,8 @@ import {
   createAppContrastConfig,
   createCloudflareWorkerSteps,
   createCommentBudgetStep,
-  createConstantCasingStep,
   createCrossEngineStep,
-  createFakeNamesStep,
-  createReachableFilesStep,
   createTestImportsStep,
-  createUnusedExportsStep,
   DEFAULT_STEPS_CONFIG,
   defineStepsConfig,
   mergeTiers,
@@ -89,6 +85,21 @@ export const stepsConfig = defineStepsConfig({
         // whose specs hold deliberately self-conflicting class literals `validate-class-order` would fail.
         design: { stylesheet: "src/assets/tailwind.css", cssDir: "src/assets" },
         markdown: MARKDOWN,
+        unusedExports: { packageName: pkg.name },
+        reachableFiles: {
+          // Forge's commands load these by a default path; none past the first two is on a public subpath.
+          appModules: [
+            DEFAULT_STEPS_CONFIG,
+            DEFAULT_FEATURE_MANIFEST,
+            "config/env.config.ts",
+            "config/detector-excludes.config.ts",
+            "config/db.config.ts", // feature:db
+          ],
+          listEntries: () => [
+            ...(assetsConfig.js?.bundles ?? []).map((bundle) => bundle.entry),
+            ...(assetsConfig.js?.serviceWorker === undefined ? [] : [assetsConfig.js.serviceWorker.entry]),
+          ],
+        },
         // No `jsx`: the row demands a per-file pragma pair, duplicating the `jsxImportSource` that `tsconfig.json` states once.
       }),
       {
@@ -99,31 +110,7 @@ export const stepsConfig = defineStepsConfig({
             coverTracked: true,
           }),
           // No barrel-discipline row: app code imports declaring files, never an app `mod.ts`; only forge is reached by barrel.
-          createUnusedExportsStep({
-            root,
-            sources: ["src", "config", "tests", "scripts", "playwright.config.ts"],
-            exports: {},
-            packageName: pkg.name,
-          }),
-          createReachableFilesStep({
-            root,
-            sources: ["src", "tests", "config", "scripts"],
-            // Forge's commands load these by a default path; none past the first two is on a public subpath.
-            appModules: [
-              DEFAULT_STEPS_CONFIG,
-              DEFAULT_FEATURE_MANIFEST,
-              "config/env.config.ts",
-              "config/detector-excludes.config.ts",
-              "config/db.config.ts", // feature:db
-            ],
-            listEntries: () => [
-              ...(assetsConfig.js?.bundles ?? []).map((bundle) => bundle.entry),
-              ...(assetsConfig.js?.serviceWorker === undefined ? [] : [assetsConfig.js.serviceWorker.entry]),
-            ],
-          }),
           createTestImportsStep({ root, sources: ["tests"] }),
-          createConstantCasingStep({ root, sources: ["src", "config", "tests", "scripts", "playwright.config.ts"] }),
-          createFakeNamesStep({ root, sources: ["tests"] }),
         ],
         // `TESTING.md` §6e has an app merge this in itself: the preset's browser row is Chromium's alone.
         scheduled: [createCrossEngineStep()],

@@ -146,3 +146,35 @@ A chain guard group is declared in `src/app/middleware.ts` or in the owning slic
 
 `config/` ships to no runtime: `tsconfig.config.json` compiles it, apart from the Worker program over `src/` and the node program over `tests/`
 (`CONFIG_BASELINE.md` §1).
+
+## Which suite covers each guard
+
+Each suite below, in `tests/seam/`, holds a case the guard allows and a case it blocks (`TESTING.md` §5a). Update the entry when a guard or its
+suite moves.
+
+- `routes`: the health check's shared secret.
+- `worker`: the CORS origin allowlist on `/api/*`.
+
+<!-- feature:rate-limit:begin -->
+
+- `rate-limit/middleware`: the shared address-keyed limit.
+
+<!-- feature:rate-limit:end -->
+<!-- feature:contact:begin -->
+
+- `contact/submit`: client hints (htmx-only), CSRF, origin, rate limit, Turnstile, input validation, content type and body size.
+
+<!-- feature:contact:end -->
+<!-- feature:showcase:begin -->
+
+- `showcase/middleware`: content type, origin and rate limit, over every showcase POST.
+- `showcase/markdown`: input validation, content type and body size.
+- `showcase/r2-objects`: CSRF, and the signed download link.
+
+<!-- feature:showcase:end -->
+<!-- feature:auth:begin -->
+
+- `auth/middleware`: authentication, the administrator role, step-up and the console rate limit.
+- `auth/router`: the sign-in's rate limit, the callback's state and issuer, and the sign-out's CSRF, origin and content type.
+
+<!-- feature:auth:end -->

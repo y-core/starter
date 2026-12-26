@@ -1,17 +1,19 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 
 import type { AuthBackChannelBinding } from "@y-core/forge/auth/relying";
-import { captureLogs, createFakeExecutionContext } from "@y-core/forge/testing";
+import { buildRequest, captureLogs, createFakeExecutionContext } from "@y-core/forge/testing";
 import { openBunD1 } from "@y-core/forge/testing/d1/bun";
 
 import type { AppEnv } from "../../../src/app/types";
 import workerModule, { createScheduled } from "../../../src/worker";
 import { CONFIG_ENV } from "../../env";
 import { quietChannels } from "../app";
-import { createMinimumEnv } from "../bindings";
+import { SITE_ORIGIN, createMinimumEnv } from "../bindings";
 import { createAuthHost } from "./host";
 
 const CLIENT = { clientId: CONFIG_ENV.AUTH_CLIENT_ID, clientSecret: CONFIG_ENV.AUTH_CLIENT_SECRET };
+// `bun test` shares modules between files, so the query loads a copy that has built no app.
+const UNBUILT_WORKER = "../../../src/worker?unbuilt";
 const DELETED_USER = "01920000-0000-7000-8000-0000000000ff";
 const CURSOR_AT_41 = "INSERT INTO auth_deletion_cursor (id, last_seq, last_deleted_at, updated_at) VALUES (1, 41, 1, 0)";
 
@@ -97,5 +99,37 @@ describe("the auth slice's scheduled entry point", () => {
     await expect(run).rejects.toThrow("auth deletion pull failed at cursor");
     expect(issuer.calls).toEqual([]);
     await dispose();
+  });
+});
+
+describe("the worker module's fetch when the auth kit cannot read its env", () => {
+  it("answers the hardened 500 with one error record holding the cause, then serves once the env is good", async () => {
+    const written: Record<string, unknown>[] = [];
+    const log = spyOn(console, "log").mockImplementation((line: string) => void written.push(JSON.parse(line) as Record<string, unknown>));
+    const request = buildRequest("/", { baseUrl: SITE_ORIGIN }) as Request<unknown, IncomingRequestCfProperties>;
+    const { default: unbuilt } = (await import(UNBUILT_WORKER)) as { default: typeof workerModule };
+    const home = (env: AppEnv) => unbuilt.fetch?.(request, env, createFakeExecutionContext());
+
+    try {
+      const failed = await home({ ...createMinimumEnv(), AUTH_ISSUER: undefined } as unknown as AppEnv);
+
+      expect(failed?.status).toBe(500);
+      expect(failed?.headers.get("content-security-policy")).toBe("default-src 'none'");
+      expect(failed?.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(failed?.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(written.map(({ level, prefix, message, thrown }) => ({ level, prefix, message, thrown }))).toEqual([
+        {
+          level: "error",
+          prefix: "app",
+          message: "Unhandled error",
+          thrown: expect.objectContaining({ detail: "Invalid environment: auth.issuer: missing" }),
+        },
+      ]);
+
+      const served = await home(createMinimumEnv());
+      expect(served?.status).toBe(200);
+    } finally {
+      log.mockRestore();
+    }
   });
 });

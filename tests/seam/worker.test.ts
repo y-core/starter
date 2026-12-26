@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 
 import { assets } from "@assets";
 import { createController, get, route } from "@y-core/forge/router";
@@ -18,8 +18,8 @@ import { securityHeaders } from "../../src/app/config";
 import { fixtures } from "../../src/app/secrets.fixtures"; /* feature:email */
 import type { AppEnv } from "../../src/app/types";
 import { routes } from "../../src/routes";
-import { createWorker, createWorkerModule } from "../../src/worker";
-import { app, worker } from "./app";
+import workerModule, { createWorker } from "../../src/worker";
+import { app } from "./app";
 import { SITE_ORIGIN, createMinimumEnv } from "./bindings";
 import { productionCsp, normalizedCsp } from "./headers";
 
@@ -29,23 +29,18 @@ const NOT_FOUND_HEADING =
   '<h1 data-slot="empty-state-title" class="font-semibold font-serif text-4xl text-balance text-foreground">Page not found</h1>';
 
 describe("the worker module", () => {
-  it("exports the fetch entry point", () => {
-    expect(typeof worker.fetch).toBe("function");
-  });
+  it("serves a request through the fetch the deployment exports", async () => {
+    // The deployed entry logs to the console, which would print into the run.
+    const log = spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      const request = buildRequest("/", { baseUrl: SITE_ORIGIN }) as Request<unknown, IncomingRequestCfProperties>;
+      const res = await workerModule.fetch?.(request, minimumEnv, createFakeExecutionContext());
 
-  it("serves a request through the named app", async () => {
-    const res = await worker.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), minimumEnv, createFakeExecutionContext());
-    expect(res.status).toBe(200);
-  });
-
-  it("builds the app once per isolate, from the first request's env", async () => {
-    const built: AppEnv[] = [];
-    const module = createWorkerModule((env) => (built.push(env), app));
-    const first = createMinimumEnv();
-    await module.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), first, createFakeExecutionContext());
-    await module.fetch(buildRequest("/", { baseUrl: SITE_ORIGIN }), createMinimumEnv(), createFakeExecutionContext());
-
-    expect(built).toEqual([first]);
+      expect(res?.status).toBe(200);
+      expect(findElement((await res?.text()) ?? "", "title")).toBe("<title>Forge Studio</title>");
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 
